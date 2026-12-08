@@ -4690,8 +4690,16 @@ async function publikasiPastikanMuat(){
  if(PUBLIKASI_SERVER_SIAP || PUBLIKASI_SERVER_LOADING) return;
 
  PUBLIKASI_SERVER_LOADING=true;
+ var isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
 
  try {
+  if(isStaticHost){
+   var currentCfg = publikasiBaca();
+   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(currentCfg));
+   PUBLIKASI_SERVER_SIAP = true;
+   return;
+  }
+
   var response=await fetch('/api/website-konten/publikasi/admin',{
    method:'GET',
    credentials:'same-origin',
@@ -4712,14 +4720,29 @@ async function publikasiPastikanMuat(){
   PUBLIKASI_SERVER_SIAP=true;
 
  } catch(e) {
-  alert('Pengaturan publikasi gagal dimuat dari server: '+e.message);
+  if(isStaticHost){
+   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(publikasiBaca()));
+   PUBLIKASI_SERVER_SIAP = true;
+  } else {
+   alert('Pengaturan publikasi gagal dimuat dari server: '+e.message);
+  }
  } finally {
   PUBLIKASI_SERVER_LOADING=false;
   render();
  }
 }
 async function publikasiSimpan(d){
+ var isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
  try {
+  if(isStaticHost){
+   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(d));
+   PUBLIKASI_SERVER_SIAP = true;
+   if(typeof toast==='function') {
+    toast('Pengaturan publikasi tersimpan di penyimpanan lokal browser (mode GitHub Pages).');
+   }
+   return true;
+  }
+
   var response=await fetch('/api/website-konten/publikasi/admin',{
    method:'PUT',
    credentials:'same-origin',
