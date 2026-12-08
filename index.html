@@ -109,56 +109,179 @@ body{margin:0;font-family:"Plus Jakarta Sans","Segoe UI",Arial,sans-serif;backgr
 @media(max-width:900px){.qc-app-stats{grid-template-columns:1fr}.home-full-hero{min-height:auto}}
 @media(max-width:700px){.qc-row-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+
 <style id="pilkades-elegance-ui">
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
   :root {
-    --pk-navy: #0b1d3a;
-    --pk-navy-2: #132c54;
-    --pk-gold: #eab308;
+    --pk-surface: #071326;
+    --pk-card: rgba(13, 29, 56, 0.78);
+    --pk-border: rgba(255, 255, 255, 0.14);
+    --pk-gold: #f59e0b;
+    --pk-gold-soft: rgba(245, 158, 11, 0.16);
     --pk-emerald: #10b981;
   }
 
+  * {
+    box-sizing: border-box;
+  }
+
   body {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    overflow-x: hidden;
   }
 
-  /* Header lebih bersih, tidak terpotong, dan berkelas */
-  header, nav[aria-label*="Navigasi"], .topbar, .navbar {
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+  /* Perapihan khusus layar HP */
+  @media (max-width: 767px) {
+    header,
+    nav,
+    .topbar,
+    .navbar {
+      max-width: 100vw !important;
+      padding-left: 14px !important;
+      padding-right: 14px !important;
+      backdrop-filter: blur(16px) !important;
+      -webkit-backdrop-filter: blur(16px) !important;
+    }
+
+    /* Cegah judul header terpotong di layar sempit */
+    header h1,
+    header .font-extrabold,
+    header .font-bold,
+    nav .font-extrabold,
+    nav .font-bold {
+      font-size: 0.92rem !important;
+      line-height: 1.2 !important;
+      white-space: normal !important;
+      word-break: break-word !important;
+    }
+
+    header p,
+    header small,
+    header span,
+    nav p,
+    nav small {
+      max-width: 100% !important;
+      white-space: normal !important;
+    }
+
+    /* Tombol Login Petugas di header lebih ringkas & tidak meluber */
+    header button,
+    header a,
+    nav button,
+    nav a {
+      max-width: 100%;
+    }
+
+    /* Hero section dibuat lebih berkelas, proporsional, dan bernapas */
+    main,
+    section[id*="Hero"],
+    section[id*="hero"],
+    .hero-section,
+    [class*="hero"] {
+      padding-top: 18px !important;
+      padding-bottom: 24px !important;
+    }
+
+    /* Badge transparansi dibuat kapsul elegan satu/dua baris rapi */
+    [class*="badge"],
+    .tracking-widest,
+    .uppercase.rounded-full {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      text-align: center !important;
+      max-width: 100% !important;
+      border-radius: 16px !important;
+      padding: 8px 14px !important;
+      font-size: 0.68rem !important;
+      letter-spacing: 0.08em !important;
+      line-height: 1.35 !important;
+      background: rgba(245, 158, 11, 0.14) !important;
+      border: 1px solid rgba(251, 191, 36, 0.35) !important;
+      color: #fde68a !important;
+    }
+
+    /* Judul utama hero lebih elegan dan tajam */
+    h1:not(header h1) {
+      font-size: clamp(1.85rem, 8vw, 2.35rem) !important;
+      line-height: 1.12 !important;
+      letter-spacing: -0.025em !important;
+      font-weight: 800 !important;
+      margin-top: 12px !important;
+      margin-bottom: 12px !important;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Paragraf deskripsi lebih nyaman dibaca */
+    main p,
+    section p {
+      font-size: 0.94rem !important;
+      line-height: 1.58 !important;
+    }
+
+    /* Grup tombol pintasan kecil (Profil Calon, Cek DPT, Quick Count, Panitia & KPPS) */
+    .flex.flex-wrap.gap-2,
+    .flex.flex-wrap.gap-3,
+    [class*="chip"],
+    [class*="pill"] {
+      gap: 8px !important;
+    }
+
+    .flex.flex-wrap.gap-2 > button,
+    .flex.flex-wrap.gap-2 > a,
+    .flex.flex-wrap.gap-3 > button,
+    .flex.flex-wrap.gap-3 > a {
+      border-radius: 12px !important;
+      padding: 8px 13px !important;
+      font-size: 0.8rem !important;
+      font-weight: 600 !important;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    }
+
+    /* Tombol CTA utama vertikal di HP lebih tebal, empuk, dan berjarak */
+    .flex.flex-col.gap-3 > button,
+    .flex.flex-col.gap-3 > a,
+    .flex.flex-col.gap-4 > button,
+    .flex.flex-col.gap-4 > a,
+    .space-y-3 > button,
+    .space-y-3 > a {
+      border-radius: 16px !important;
+      padding-top: 14px !important;
+      padding-bottom: 14px !important;
+      font-size: 0.94rem !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.01em;
+      box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.32) !important;
+    }
+
+    /* Kartu kontrol slide bawah (MENU 05 · SISTEM INTERNAL) tampil seperti dock modern */
+    #menuSlidePills,
+    #menuSlideDots,
+    [id*="slide" i][class*="rounded"] {
+      border-radius: 20px !important;
+    }
   }
 
-  /* Kartu & permukaan utama lebih halus */
+  /* Transisi halus lintas halaman & tombol */
+  button,
+  a,
   .bg-white.rounded-xl,
   .bg-white.rounded-2xl {
-    border-color: rgba(15, 23, 42, 0.08) !important;
-    box-shadow: 0 10px 30px -12px rgba(11, 29, 58, 0.12) !important;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.22s ease,
+                background-color 0.2s ease,
+                border-color 0.2s ease,
+                opacity 0.2s ease;
   }
 
-  /* Tombol aksi utama & sekunder lebih proporsional */
-  button, a[role="button"] {
-    transition: transform 0.16s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-  }
-
-  button:active {
-    transform: scale(0.985);
-  }
-
-  /* Panel kontrol slide bawah lebih rapi di HP */
-  #menuSlidePills {
-    scrollbar-width: none;
-  }
-  #menuSlidePills::-webkit-scrollbar {
-    display: none;
-  }
-
-  @media (max-width: 640px) {
-    h1 {
-      font-size: clamp(1.75rem, 7vw, 2.35rem) !important;
-      line-height: 1.15 !important;
-      letter-spacing: -0.02em !important;
-    }
+  button:active,
+  a:active {
+    transform: scale(0.975);
   }
 </style>
 </head>
@@ -234,8 +357,8 @@ body{margin:0;font-family:"Plus Jakarta Sans","Segoe UI",Arial,sans-serif;backgr
               <span id="slideMenuLabel" class="ml-2 text-gold-400 uppercase tracking-wider text-[11px] font-extrabold"></span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="prevMenuSlide()" aria-label="Slide sebelumnya" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold"><span aria-hidden="true">&#8249;</span></button>
-              <button type="button" onclick="nextMenuSlide()" aria-label="Slide berikutnya" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold"><span aria-hidden="true">&#8250;</span></button>
+              <button type="button" onclick="prevMenuSlide()" aria-label="Slide sebelumnya" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold"><span aria-hidden="true" style="font-size:1.15rem;line-height:1;">&#8249;</span></button>
+              <button type="button" onclick="nextMenuSlide()" aria-label="Slide berikutnya" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold"><span aria-hidden="true" style="font-size:1.15rem;line-height:1;">&#8250;</span></button>
             </div>
           </div>
 
