@@ -872,6 +872,39 @@
       opacity: 1 !important;
     }
   </style>
+<!-- AUTO_UNLOCK_ON_REFRESH -->
+<script>
+(function () {
+  function bukaKunciPollingSaatRefresh() {
+    try {
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (
+          k.indexOf("pilkades_pringgabaya_user_choice") !== -1 ||
+          k.indexOf("pilkades_pringgabaya_poll") !== -1 ||
+          k.toLowerCase().indexOf("choice") !== -1 ||
+          k.toLowerCase().indexOf("voted") !== -1 ||
+          k.toLowerCase().indexOf("poll_") !== -1
+        ) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach(function (k) { localStorage.removeItem(k); });
+      try { sessionStorage.clear(); } catch (e) {}
+      if (typeof window.resetPilihanLokal === "function") {
+        window.resetPilihanLokal();
+      }
+    } catch (err) {
+      console.warn("Gagal membuka kunci otomatis saat refresh:", err);
+    }
+  }
+  bukaKunciPollingSaatRefresh();
+  window.addEventListener("DOMContentLoaded", bukaKunciPollingSaatRefresh);
+  window.addEventListener("pageshow", bukaKunciPollingSaatRefresh);
+})();
+</script>
 </head>
 <body>
   <header class="topbar">
@@ -1979,5 +2012,6 @@
 </script>
 </body>
 </html>
+
 
 
