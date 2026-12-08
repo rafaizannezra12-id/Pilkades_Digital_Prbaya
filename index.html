@@ -834,6 +834,43 @@
     #calonPollingGrid {
       scroll-margin-top: 84px;
     }
+      .poll-stat-meta {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #fde047;
+      display: block !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+    }
+
+    .poll-bar-track {
+      width: 128px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      overflow: hidden;
+      margin: 6px auto 0;
+      display: block !important;
+    }
+
+    .poll-bar-fill {
+      height: 100%;
+      background: #22c55e;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .poll-total-summary {
+      margin-top: 20px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #ffffff;
+      text-align: center;
+      display: block !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+    }
   </style>
 </head>
 <body>
@@ -1383,13 +1420,15 @@
 
 
 
-<script id="pilkades-sosmed-link-handler">
+
+<script id="pilkades-vote-display-fix">
 (function () {
   var MASTER_CALON_DB = 'PilkadesDataCalonDB';
   var POLL_STORAGE_KEY = 'pilkades_pringgabaya_poll_v1';
   var POLL_USER_CHOICE_KEY = 'pilkades_pringgabaya_user_choice_v1';
   var objectUrls = [];
   var cachedCalon = [];
+  var isRendering = false;
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -1469,7 +1508,6 @@
   function perbaruiTautanBagikan() {
     var linkWa = bangunLinkPolling('wa');
     var linkFb = bangunLinkPolling('fb');
-    var linkUmum = bangunLinkPolling('');
 
     var btnWa = document.getElementById('btnShareWa');
     if (btnWa) {
@@ -1607,6 +1645,7 @@
       if (typeof toast === 'function') {
         toast('Anda sudah memberikan suara pada perangkat ini.');
       }
+      renderGrid(cachedCalon.length ? cachedCalon : getFallbackCalon());
       return;
     }
 
@@ -1622,64 +1661,70 @@
   };
 
   function renderGrid(items) {
-    var els = ensurePollContainers();
-    if (!els) return;
+    if (isRendering) return;
+    isRendering = true;
+    try {
+      var els = ensurePollContainers();
+      if (!els) return;
 
-    var list = (Array.isArray(items) && items.length) ? items : getFallbackCalon();
-    cachedCalon = list;
+      var list = (Array.isArray(items) && items.length) ? items : getFallbackCalon();
+      cachedCalon = list;
 
-    var votes = getVotesMap();
-    var userChoice = getUserChoice();
+      var votes = getVotesMap();
+      var userChoice = getUserChoice();
 
-    var totalSuara = list.reduce(function (sum, c, idx) {
-      var key = c.id || ('calon-' + (idx + 1));
-      return sum + (Number(votes[key]) || 0);
-    }, 0);
+      var totalSuara = list.reduce(function (sum, c, idx) {
+        var key = c.id || ('calon-' + (idx + 1));
+        return sum + (Number(votes[key]) || 0);
+      }, 0);
 
-    var cols = Math.min(list.length, 5);
-    var isDesktop = window.innerWidth >= 768;
+      var cols = Math.min(list.length, 5);
+      var isDesktop = window.innerWidth >= 768;
 
-    els.grid.style.display = 'grid';
-    els.grid.style.gridTemplateColumns = isDesktop
-      ? 'repeat(' + cols + ', minmax(0, 1fr))'
-      : 'repeat(' + Math.min(cols, 2) + ', minmax(0, 1fr))';
-    els.grid.style.gap = '20px';
+      els.grid.style.display = 'grid';
+      els.grid.style.gridTemplateColumns = isDesktop
+        ? 'repeat(' + cols + ', minmax(0, 1fr))'
+        : 'repeat(' + Math.min(cols, 2) + ', minmax(0, 1fr))';
+      els.grid.style.gap = '20px';
 
-    els.grid.innerHTML = list.map(function (c, idx) {
-      var cid = c.id || ('calon-' + (idx + 1));
-      var no = esc(c.noUrut || (idx + 1));
-      var nm = esc(c.nama || ('Calon ' + (idx + 1)));
-      var fallbackUri = esc(buatAvatarSvgDataUri(c.noUrut || (idx + 1), c.nama || 'C'));
-      var src = esc(c.fotoSrc || fallbackUri);
+      els.grid.innerHTML = list.map(function (c, idx) {
+        var cid = c.id || ('calon-' + (idx + 1));
+        var no = esc(c.noUrut || (idx + 1));
+        var nm = esc(c.nama || ('Calon ' + (idx + 1)));
+        var fallbackUri = esc(buatAvatarSvgDataUri(c.noUrut || (idx + 1), c.nama || 'C'));
+        var src = esc(c.fotoSrc || fallbackUri);
 
-      var count = Number(votes[cid]) || 0;
-      var pct = totalSuara > 0 ? Math.round((count / totalSuara) * 1000) / 10 : 0;
-      var isThisVoted = userChoice === cid;
+        var count = Number(votes[cid]) || 0;
+        var pct = totalSuara > 0 ? Math.round((count / totalSuara) * 1000) / 10 : 0;
+        var isThisVoted = userChoice === cid;
 
-      var btnLabel = isThisVoted
-        ? 'Pilihan Anda ✓'
-        : (userChoice ? 'Terkunci' : 'Pilih Calon');
+        var btnLabel = isThisVoted
+          ? 'Pilihan Anda ✓'
+          : (userChoice ? 'Terkunci' : 'Pilih Calon');
 
-      return (
-        '<div class="fact-ring-wrap">' +
-          '<div class="fact-ring calon-ring" onclick="if(typeof bukaHalamanPublik===\'function\')bukaHalamanPublik(\'calon\')" style="cursor:pointer;">' +
-            '<img src="' + src + '" alt="' + nm + '" class="calon-photo-img" onerror="this.onerror=null;this.src=\'' + fallbackUri + '\';">' +
-          '</div>' +
-          '<div class="fact-badge">' + no + '</div>' +
-          '<div class="calon-caption-name">' + nm + '</div>' +
-          '<div class="calon-caption-urut">No. Urut ' + no + '</div>' +
-          '<div class="poll-stat-meta">' + count + ' Suara (' + pct + '%)</div>' +
-          '<div class="poll-bar-track"><div class="poll-bar-fill" style="width:' + pct + '%;"></div></div>' +
-          '<button type="button" class="poll-vote-btn' + (isThisVoted ? ' voted' : '') + '" ' +
-            (userChoice ? 'disabled ' : '') +
-            'onclick="pilihCalonPolling(\'' + esc(cid) + '\', \'' + nm + '\')">' +
-            btnLabel +
-          '</button>' +
-        '</div>'
-      );
-    }).join('');
+        return (
+          '<div class="fact-ring-wrap" data-calon-id="' + esc(cid) + '">' +
+            '<div class="fact-ring calon-ring" onclick="if(typeof bukaHalamanPublik===\'function\')bukaHalamanPublik(\'calon\')" style="cursor:pointer;">' +
+              '<img src="' + src + '" alt="' + nm + '" class="calon-photo-img" onerror="this.onerror=null;this.src=\'' + fallbackUri + '\';">' +
+            '</div>' +
+            '<div class="fact-badge">' + no + '</div>' +
+            '<div class="calon-caption-name">' + nm + '</div>' +
+            '<div class="calon-caption-urut">No. Urut ' + no + '</div>' +
+            '<div class="poll-stat-meta" id="pollCount_' + esc(cid) + '">Total Suara: ' + count + ' (' + pct + '%)</div>' +
+            '<div class="poll-bar-track"><div class="poll-bar-fill" style="width:' + pct + '%;"></div></div>' +
+            '<button type="button" class="poll-vote-btn' + (isThisVoted ? ' voted' : '') + '" ' +
+              (userChoice ? 'disabled ' : '') +
+              'onclick="pilihCalonPolling(\'' + esc(cid) + '\', \'' + nm + '\')">' +
+              btnLabel +
+            '</button>' +
+          '</div>'
+        );
+      }).join('');
 
-    els.summary.textContent = 'Total Partisipasi Masuk: ' + totalSuara + ' Suara';
+      els.summary.textContent = 'Total Semua Suara Masuk: ' + totalSuara + ' Suara';
+    } finally {
+      isRendering = false;
+    }
   }
 
   function tampilkanDanGulirPolling(instant) {
@@ -1732,11 +1777,23 @@
     }
   }
 
+  function pasangObserverGrid() {
+    var grid = document.getElementById('calonPollingGrid');
+    if (!grid || typeof MutationObserver === 'undefined') return;
+    var obs = new MutationObserver(function () {
+      if (!isRendering && !grid.querySelector('.poll-stat-meta')) {
+        renderGrid(cachedCalon.length ? cachedCalon : getFallbackCalon());
+      }
+    });
+    obs.observe(grid, { childList: true });
+  }
+
   window.renderFotoCalonSesuaiMaster = syncCalon;
 
   function init() {
     perbaruiTautanBagikan();
     syncCalon();
+    pasangObserverGrid();
     cekTujuanDariUrl();
   }
 
@@ -1747,6 +1804,7 @@
   }
   window.addEventListener('load', function () {
     syncCalon();
+    pasangObserverGrid();
     cekTujuanDariUrl();
   });
   window.addEventListener('hashchange', cekTujuanDariUrl);
