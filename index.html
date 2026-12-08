@@ -1241,6 +1241,14 @@
     return hasil;
   }
 
+    function ambilCalonFallbackBawaan() {
+    return [
+      { id: 'calon-1', nama: 'Calon Kepala Desa 01', noUrut: 1, fotoSrc: '' },
+      { id: 'calon-2', nama: 'Calon Kepala Desa 02', noUrut: 2, fotoSrc: '' },
+      { id: 'calon-3', nama: 'Calon Kepala Desa 03', noUrut: 3, fotoSrc: '' }
+    ];
+  }
+
   async function renderFotoCalonSesuaiMaster() {
     const grid = document.getElementById('calonPollingGrid');
     if (!grid) return;
@@ -1249,11 +1257,9 @@
 
     try {
       const calonList = await ambilMasterCalonDanFoto();
-      if (!calonList.length) {
-        grid.style.gridTemplateColumns = '1fr';
-        grid.innerHTML = '<div style="font-size:0.84rem;color:rgba(255,255,255,0.82);">Belum ada data calon pada Master Data Calon Kepala Desa di perangkat ini.</div>';
-        return;
-      }
+      const daftarTampil = calonList.length ? calonList : ambilCalonFallbackBawaan();
+      calonList.length = 0;
+      daftarTampil.forEach(item => calonList.push(item));
 
       const cols = Math.min(calonList.length, 5);
       grid.style.gridTemplateColumns = window.innerWidth >= 768
@@ -1276,8 +1282,15 @@
         `;
       }).join('');
     } catch (_) {
-      grid.style.gridTemplateColumns = '1fr';
-      grid.innerHTML = '<div style="font-size:0.84rem;color:rgba(255,255,255,0.82);">Data calon belum dapat dimuat pada browser ini.</div>';
+      const fList = ambilCalonFallbackBawaan();
+      const fCols = Math.min(fList.length, 5);
+      grid.style.gridTemplateColumns = window.innerWidth >= 768
+        ? `repeat(${fCols}, minmax(0, 1fr))`
+        : `repeat(${Math.min(fCols, 2)}, minmax(0, 1fr))`;
+      grid.innerHTML = fList.map((c, idx) => {
+        const ini = escapePub((String(c.nama || 'C').trim()[0] || 'C').toUpperCase());
+        return `<div class="fact-ring-wrap" onclick="bukaHalamanPublik('calon')" style="cursor:pointer;"><div class="fact-ring calon-ring"><div class="calon-initial-fallback">${ini}</div></div><div class="fact-badge">${escapePub(c.noUrut || (idx + 1))}</div><div class="calon-caption-name">${escapePub(c.nama)}</div><div class="calon-caption-urut">No. Urut ${escapePub(c.noUrut || (idx + 1))}</div></div>`;
+      }).join('');
     }
   }
 
