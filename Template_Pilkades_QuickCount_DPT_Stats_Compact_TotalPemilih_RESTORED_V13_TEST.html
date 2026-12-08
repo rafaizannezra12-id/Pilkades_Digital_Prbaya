@@ -5619,8 +5619,19 @@ else if(p==='Pengaturan Sistem'){
 }
 else if(p==='Pengaturan Hosting'){
  buttons='';
+ if((location.hostname && location.hostname.endsWith('github.io')) || location.protocol==='file:'){
+  try {
+   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(publikasiBaca()));
+   PUBLIKASI_SERVER_SIAP=true;
+   PUBLIKASI_SERVER_LOADING=false;
+  } catch(e) {}
+ }
  body=publikasiRenderPanel();
- publikasiPastikanMuat();
+ if(!PUBLIKASI_SERVER_SIAP && typeof publikasiPastikanMuat==='function'){
+  publikasiPastikanMuat().then(function(){
+   if(typeof render==='function') render();
+  });
+ }
 }
 else if(p==='Daftar Hadir Pemilih (All)'){
  buttons='';
