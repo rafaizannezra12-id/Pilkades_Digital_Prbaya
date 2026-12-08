@@ -2384,6 +2384,235 @@
   });
 })();
 </script>
+  <script>
+(function () {
+  const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
+  const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
+
+  const DAFTAR_CALON = [
+    { id: "calon-1", no: 1, nama: "MUSTAKIM" },
+    { id: "calon-2", no: 2, nama: "SUTIMAN, SH" },
+    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep" },
+    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH" },
+    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd" }
+  ];
+
+  const ALIAS_CALON_ID = {
+    "9e8c4c5f-7c16-4d5c-9a8a-d36774b237ff": "calon-4"
+  };
+
+  let dataRekapTerakhir = null;
+  let sedangMenerapkan = false;
+
+  function normalisasiCalonId(rawId, rawNama) {
+    const idStr = String(rawId || "").trim().toLowerCase();
+    const namaStr = String(rawNama || "").trim().toLowerCase();
+
+    if (ALIAS_CALON_ID[idStr]) return ALIAS_CALON_ID[idStr];
+
+    const m = idStr.match(/(?:calon[-_\s]*)?([1-5])$/);
+    if (m) return "calon-" + m[1];
+
+    if (namaStr.includes("mustakim")) return "calon-1";
+    if (namaStr.includes("sutiman")) return "calon-2";
+    if (namaStr.includes("gupran")) return "calon-3";
+    if (namaStr.includes("herman") || namaStr.includes("sugandi")) return "calon-4";
+    if (namaStr.includes("lalu sudi") || namaStr.includes("sudi")) return "calon-5";
+
+    return idStr;
+  }
+
+  function ambilPilihanLokal() {
+    try {
+      return localStorage.getItem(STORAGE_CHOICE_KEY) || "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function simpanPilihanLokal(calonId) {
+    try {
+      localStorage.setItem(STORAGE_CHOICE_KEY, calonId);
+    } catch (_) {}
+  }
+
+  function cariKartuCalon(calon) {
+    const kandidat = Array.from(document.querySelectorAll("div, article, section")).filter((el) => {
+      const teks = (el.textContent || "").trim();
+      const punyaNama = teks.includes(calon.nama);
+      const punyaNo = new RegExp(`No\\.\\s*Urut\\s*${calon.no}\\b`, "i").test(teks);
+      const punyaSuara = /Total\s*Suara\s*:/i.test(teks);
+      const bukanShare = !/Sebarkan polling/i.test(teks);
+      return punyaNama && punyaNo && punyaSuara && bukanShare;
+    });
+
+    if (!kandidat.length) return null;
+    kandidat.sort((a, b) => a.textContent.length - b.textContent.length);
+    return kandidat[0];
+  }
+
+  function terapkanTampilanRekap(data) {
+    if (!data || sedangMenerapkan) return;
+    sedangMenerapkan = true;
+
+    try {
+      const counts = {};
+      DAFTAR_CALON.forEach((c) => { counts[c.id] = 0; });
+
+      if (data.counts && typeof data.counts === "object") {
+        Object.keys(data.counts).forEach((k) => {
+          const cid = normalisasiCalonId(k, "");
+          if (cid in counts) {
+            counts[cid] += Number(data.counts[k]) || 0;
+          }
+        });
+      }
+
+      const totalSuara = Object.values(counts).reduce((a, b) => a + b, 0);
+      const pilihanUser = ambilPilihanLokal();
+
+      DAFTAR_CALON.forEach((calon) => {
+        const suara = counts[calon.id] || 0;
+        const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
+        const kartu = cariKartuCalon(calon);
+        if (!kartu) return;
+
+        const targetText = `Total Suara: ${suara} (${persen}%)`;
+        const labelSuara = Array.from(kartu.querySelectorAll("p, span, div, strong, small")).find((el) =>
+          el.children.length === 0 && /^Total\s*Suara\s*:/i.test((el.textContent || "").trim())
+        );
+        if (labelSuara && labelSuara.textContent !== targetText) {
+          labelSuara.textContent = targetText;
+        }
+
+        const btn = kartu.querySelector("button");
+        if (btn) {
+          btn.dataset.calonId = calon.id;
+          if (pilihanUser) {
+            const labelBtn = pilihanUser === calon.id ? "Pilihan Anda ✓" : "Terkunci";
+            if (btn.textContent !== labelBtn) btn.textContent = labelBtn;
+            btn.disabled = true;
+          } else {
+            btn.disabled = false;
+          }
+        }
+      });
+
+      const targetTotal = `Total Semua Suara Masuk: ${totalSuara} Suara`;
+      const totalEl = Array.from(document.querySelectorAll("p, span, div, strong, small, h1, h2, h3, h4")).find((el) =>
+        el.children.length === 0 && /Total\s*Semua\s*Suara\s*Masuk\s*:/i.test((el.textContent || "").trim())
+      );
+      if (totalEl && totalEl.textContent !== targetTotal) {
+        totalEl.textContent = targetTotal;
+      }
+    } finally {
+      setTimeout(() => {
+        sedangMenerapkan = false;
+      }, 50);
+    }
+  }
+
+  function muatRekapJSONP() {
+    return new Promise((resolve) => {
+      const cbName = "__pilkadesRekapCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+      const script = document.createElement("script");
+      const timer = setTimeout(() => {
+        cleanup();
+        resolve(null);
+      }, 7000);
+
+      function cleanup() {
+        clearTimeout(timer);
+        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+
+      window[cbName] = function (payload) {
+        cleanup();
+        resolve(payload);
+      };
+
+      script.src = `${POLL_ENDPOINT}?callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
+      script.async = true;
+      script.onerror = () => {
+        cleanup();
+        resolve(null);
+      };
+      document.body.appendChild(script);
+    });
+  }
+
+  async function sinkronkanRekap() {
+    const data = await muatRekapJSONP();
+    if (data && data.ok) {
+      dataRekapTerakhir = data;
+      terapkanTampilanRekap(dataRekapTerakhir);
+    }
+  }
+
+  async function kirimSuaraKeSheets(calon) {
+    try {
+      await fetch(POLL_ENDPOINT, {
+        method: "POST",
+        mode: "no-cors",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          calonId: calon.id,
+          calonNama: calon.nama,
+          src: "web-polling",
+          ua: navigator.userAgent
+        })
+      });
+    } catch (err) {
+      console.error("Gagal mengirim suara:", err);
+    }
+
+    setTimeout(sinkronkanRekap, 1000);
+  }
+
+  function pasangEventKlikCalon() {
+    document.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("button");
+      if (!btn || btn.disabled) return;
+
+      const calon = DAFTAR_CALON.find((c) => {
+        const kartu = cariKartuCalon(c);
+        return kartu && kartu.contains(btn);
+      });
+
+      if (!calon) return;
+      if (ambilPilihanLokal()) return;
+
+      simpanPilihanLokal(calon.id);
+      await kirimSuaraKeSheets(calon);
+    }, true);
+  }
+
+  function pasangPenjagaTampilan() {
+    const observer = new MutationObserver(() => {
+      if (dataRekapTerakhir && !sedangMenerapkan) {
+        terapkanTampilanRekap(dataRekapTerakhir);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    pasangEventKlikCalon();
+    pasangPenjagaTampilan();
+    sinkronkanRekap();
+  });
+
+  window.addEventListener("load", () => {
+    if (dataRekapTerakhir) {
+      terapkanTampilanRekap(dataRekapTerakhir);
+    } else {
+      sinkronkanRekap();
+    }
+  });
+})();
+</script>
 </body>
 </html>
 
