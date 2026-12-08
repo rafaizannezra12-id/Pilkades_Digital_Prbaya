@@ -872,39 +872,6 @@
       opacity: 1 !important;
     }
   </style>
-<!-- AUTO_UNLOCK_ON_REFRESH -->
-<script>
-(function () {
-  function bukaKunciPollingSaatRefresh() {
-    try {
-      const keysToRemove = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k) continue;
-        if (
-          k.indexOf("pilkades_pringgabaya_user_choice") !== -1 ||
-          k.indexOf("pilkades_pringgabaya_poll") !== -1 ||
-          k.toLowerCase().indexOf("choice") !== -1 ||
-          k.toLowerCase().indexOf("voted") !== -1 ||
-          k.toLowerCase().indexOf("poll_") !== -1
-        ) {
-          keysToRemove.push(k);
-        }
-      }
-      keysToRemove.forEach(function (k) { localStorage.removeItem(k); });
-      try { sessionStorage.clear(); } catch (e) {}
-      if (typeof window.resetPilihanLokal === "function") {
-        window.resetPilihanLokal();
-      }
-    } catch (err) {
-      console.warn("Gagal membuka kunci otomatis saat refresh:", err);
-    }
-  }
-  bukaKunciPollingSaatRefresh();
-  window.addEventListener("DOMContentLoaded", bukaKunciPollingSaatRefresh);
-  window.addEventListener("pageshow", bukaKunciPollingSaatRefresh);
-})();
-</script>
 </head>
 <body>
   <header class="topbar">
@@ -1457,8 +1424,8 @@
 <script id="pilkades-vote-display-fix">
 (function () {
   var MASTER_CALON_DB = 'PilkadesDataCalonDB';
-  var POLL_STORAGE_KEY = 'pilkades_pringgabaya_poll_v3';
-  var POLL_USER_CHOICE_KEY = 'pilkades_pringgabaya_user_choice_v3';
+  var POLL_STORAGE_KEY = 'pilkades_pringgabaya_poll_v4';
+  var POLL_USER_CHOICE_KEY = 'pilkades_pringgabaya_user_choice_v4';
   var objectUrls = [];
   var cachedCalon = [];
   var isRendering = false;
@@ -1851,8 +1818,8 @@
 (function () {
   window.resetUjiCobaPolling = function () {
     try {
-      localStorage.removeItem('pilkades_pringgabaya_user_choice_v3');
-      localStorage.removeItem('pilkades_pringgabaya_poll_v3');
+      localStorage.removeItem('pilkades_pringgabaya_user_choice_v4');
+      localStorage.removeItem('pilkades_pringgabaya_poll_v4');
       localStorage.removeItem('pilkades_pringgabaya_user_choice_v1');
       localStorage.removeItem('pilkades_pringgabaya_poll_v1');
     } catch (_) {}
@@ -1865,8 +1832,8 @@
   try {
     var p = new URLSearchParams(window.location.search);
     if (p.get('reset_poll') === '1') {
-      localStorage.removeItem('pilkades_pringgabaya_user_choice_v3');
-      localStorage.removeItem('pilkades_pringgabaya_poll_v3');
+      localStorage.removeItem('pilkades_pringgabaya_user_choice_v4');
+      localStorage.removeItem('pilkades_pringgabaya_poll_v4');
       localStorage.removeItem('pilkades_pringgabaya_user_choice_v1');
       localStorage.removeItem('pilkades_pringgabaya_poll_v1');
     }
@@ -1876,8 +1843,8 @@
 <script id="pilkades-kirim-suara-robust">
 (function () {
   var ENDPOINT = 'TEMPEL_URL_WEB_APP_BARU_DI_SINI';
-  var USER_KEY = 'pilkades_pringgabaya_user_choice_v3';
-  var POLL_KEY = 'pilkades_pringgabaya_poll_v3';
+  var USER_KEY = 'pilkades_pringgabaya_user_choice_v4';
+  var POLL_KEY = 'pilkades_pringgabaya_poll_v4';
   var busy = false;
 
   function bacaChoice() {
@@ -2012,6 +1979,7 @@
 </script>
 </body>
 </html>
+
 
 
 
