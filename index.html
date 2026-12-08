@@ -614,6 +614,59 @@
       color: rgba(255, 255, 255, 0.78);
       font-weight: 600;
     }
+      .share-polling-box {
+      margin: 18px auto 22px;
+      max-width: 680px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      text-align: center;
+    }
+
+    .share-polling-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fef08a;
+      margin-bottom: 10px;
+    }
+
+    .share-polling-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .share-btn {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 11px;
+      padding: 8px 13px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: rgba(9, 19, 38, 0.45);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .share-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .share-btn.wa {
+      background: #16a34a;
+      border-color: #22c55e;
+    }
+
+    .share-btn.fb {
+      background: #1d4ed8;
+      border-color: #3b82f6;
+    }
   </style>
 </head>
 <body>
@@ -711,7 +764,17 @@
       <h2 class="sec-title" style="color:#ffffff;">Hasil polling Pilihan Masyaraka Terhadap Calon Kepala Desa Pringgabaya</h2>
       <p class="sec-sub" style="color:rgba(255,255,255,0.82);"></p>
 
-<div class="facts-grid" id="calonPollingGrid"><div style="grid-column:1/-1;font-size:0.84rem;color:rgba(255,255,255,0.8);">Memuat data calon kepala desa...</div></div>
+      <div class="share-polling-box" id="sharePollingBox">
+        <div class="share-polling-label">Sebarkan polling ke Grup WA, Facebook, Instagram &amp; TikTok warga Pringgabaya:</div>
+        <div class="share-polling-actions">
+          <a class="share-btn wa" id="btnShareWa" href="#" target="_blank" rel="noopener noreferrer">Bagikan ke WhatsApp</a>
+          <a class="share-btn fb" id="btnShareFb" href="#" target="_blank" rel="noopener noreferrer">Bagikan ke Facebook</a>
+          <button type="button" class="share-btn" onclick="salinTeksPolling('ig')">Salin Teks IG</button>
+          <button type="button" class="share-btn" onclick="salinTeksPolling('tt')">Salin Teks TikTok</button>
+          <button type="button" class="share-btn" onclick="salinTeksPolling('wa')">Salin Link &amp; Teks</button>
+        </div>
+      </div>
+      <div class="facts-grid" id="calonPollingGrid"><div style="grid-column:1/-1;font-size:0.84rem;color:rgba(255,255,255,0.8);">Memuat data calon kepala desa...</div></div>
     </div>
   </section>
 
@@ -1221,6 +1284,53 @@
   renderFotoCalonSesuaiMaster();
   window.addEventListener('focus', renderFotoCalonSesuaiMaster);
   window.addEventListener('resize', renderFotoCalonSesuaiMaster);
+</script>
+<script id="pilkades-share-polling">
+  function buatUrlPollingKanal(src) {
+    const base = new URL(window.location.href);
+    base.searchParams.set('src', src || 'share');
+    base.hash = 'viewPubFacts';
+    return base.toString();
+  }
+
+  function buatPesanPolling(src) {
+    const url = buatUrlPollingKanal(src);
+    return `Ikuti polling aspirasi masyarakat terkait Calon Kepala Desa Pringgabaya (Periode 2027-2035) di sini:\n${url}`;
+  }
+
+  function perbaruiLinkBerbagiPolling() {
+    const btnWa = document.getElementById('btnShareWa');
+    const btnFb = document.getElementById('btnShareFb');
+    if (btnWa) {
+      btnWa.href = 'https://wa.me/?text=' + encodeURIComponent(buatPesanPolling('wa'));
+    }
+    if (btnFb) {
+      btnFb.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(buatUrlPollingKanal('fb'));
+    }
+  }
+
+  async function salinTeksPolling(src) {
+    const teks = buatPesanPolling(src);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(teks);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = teks;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      if (typeof toast === 'function') {
+        toast('Teks & link polling disalin. Siap ditempel ke ' + String(src || '').toUpperCase() + '.');
+      }
+    } catch (_) {
+      if (typeof toast === 'function') toast('Gagal menyalin otomatis, salin manual dari address bar.');
+    }
+  }
+
+  perbaruiLinkBerbagiPolling();
 </script>
 </body>
 </html>
