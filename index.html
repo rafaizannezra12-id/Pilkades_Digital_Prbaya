@@ -1003,29 +1003,15 @@ function publikasiIndexBaca(){
   }
 }
 
-async function publikasiIndexMuatDariServer(){
-  try{
-    const response = await fetch('/api/website-konten/publikasi', {
-      method: 'GET',
-      cache: 'no-store'
-    });
-
-    if(!response.ok){
-      throw new Error('HTTP ' + response.status);
-    }
-
-    const payload = await response.json();
-    const konfigurasi = payload.konfigurasi || payload.config || payload.data || payload;
-
-    if(!konfigurasi || !konfigurasi.builtins){
-      throw new Error('Format konfigurasi publikasi tidak sesuai.');
-    }
-
-    PUBLIKASI_INDEX_SERVER = konfigurasi;
-    publikasiTerapkanNavigasi();
-
-  }catch(error){
-    console.error('Gagal memuat pengaturan publikasi:', error);
+async function publikasiIndexMuatDariServer() {
+  if (location.hostname.endsWith('github.io')) {
+    return;
+  }
+  try {
+    const res = await fetch('/api/website-konten/publikasi', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+  } catch (_) {
   }
 }
 
