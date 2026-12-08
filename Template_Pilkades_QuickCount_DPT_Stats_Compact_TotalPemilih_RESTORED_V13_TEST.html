@@ -961,11 +961,7 @@ const officeGroups=[
  ['MONITORING TPS',[
    ['Data TPS dan Kehadiran','▤'],
    ['Monitoring Kegiatan','◷'],
-<<<<<<< HEAD
    ['Live Monitoring Kamera','◉'],
-=======
-   ['Live Monitoring Kamera','◉'],
->>>>>>> c2d0e11e1f7d212dd0ecc8a140c8dab5f5ec4e28
    ['Daftar Hadir Pemilih (All)','♙']
  ]],
  ['REKAPITULASI',[
@@ -2383,11 +2379,7 @@ function dptMainPindahHalaman(arah){
   if(!state)return;
   state.page+=arah;
   dptMainRenderPage();
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> c2d0e11e1f7d212dd0ecc8a140c8dab5f5ec4e28
 function dptSimpanAbsensiSatu(id,status){
   return new Promise((resolve,reject)=>{
     bukaDatabaseDPT().then(db=>{
@@ -2667,17 +2659,10 @@ function rekapDaftarHadirDownloadExcel(){
     alert('Gagal mengunduh Excel: '+(error.message||error));
   }
 }
-<<<<<<< HEAD
 function tampilkanRekapDaftarHadirPemilih(semuaTPS=false){
   const judulHalaman=semuaTPS?'Daftar Hadir Pemilih (All)':'Rekap Daftar hadir pemilih';
   if(!loadDptData()){
     return panel(judulHalaman,
-=======
-function tampilkanRekapDaftarHadirPemilih(semuaTPS=false){
-  const judulHalaman=semuaTPS?'Daftar Hadir Pemilih (All)':'Rekap Daftar hadir pemilih';
-  if(!loadDptData()){
-    return panel(judulHalaman,
->>>>>>> c2d0e11e1f7d212dd0ecc8a140c8dab5f5ec4e28
       '<div class="pb"><div class="notice">Data DPT belum siap dimuat.</div></div>');
   }
   loadDaftarTps();
@@ -2712,11 +2697,7 @@ function tampilkanRekapDaftarHadirPemilih(semuaTPS=false){
   pembungkus.innerHTML=dptTabelHTML(daftarHadir,false,false);
   const tabel=pembungkus.querySelector('table');
   if(!tabel){
-<<<<<<< HEAD
     return panel(judulHalaman,
-=======
-    return panel(judulHalaman,
->>>>>>> c2d0e11e1f7d212dd0ecc8a140c8dab5f5ec4e28
       '<div class="pb"><div class="notice">Tabel pemilih tidak dapat ditampilkan.</div></div>');
   }
   tabel.classList.add('dpt-rekap-hadir');
@@ -5573,7 +5554,6 @@ else if(p==='Pengaturan Sistem'){
 }
 else if(p==='Pengaturan Hosting'){
  buttons='';
-<<<<<<< HEAD
  body=publikasiRenderPanel();
  publikasiPastikanMuat();
 }
@@ -5581,15 +5561,6 @@ else if(p==='Daftar Hadir Pemilih (All)'){
  buttons='';
  body=tampilkanRekapDaftarHadirPemilih(true);
 }
-=======
- body=publikasiRenderPanel();
- publikasiPastikanMuat();
-}
-else if(p==='Daftar Hadir Pemilih (All)'){
- buttons='';
- body=tampilkanRekapDaftarHadirPemilih(true);
-}
->>>>>>> c2d0e11e1f7d212dd0ecc8a140c8dab5f5ec4e28
 else if(p==='Data Pemilih'||p==='Daftar Hadir Pemilih'){
  buttons='';
  body=tampilkanDPTKpps();
@@ -8795,17 +8766,10 @@ async function handlePageSave(pageKey, shouldClose){
     return out;
   }
 
-<<<<<<< HEAD
   window.pdAmbilSesuaiUntukGenerateDPT = function(){
     return getSesuaiList(false);
   };
 
-=======
-  window.pdAmbilSesuaiUntukGenerateDPT = function(){
-    return getSesuaiList(false);
-  };
-
->>>>>>> c2d0e11e1f7d212dd0ecc8a140c8dab5f5ec4e28
   window.pdAmbilRekapSesuaiPerDusun = function(){
     var daftar = getSesuaiList(false);
     var kelompok = Object.create(null);
