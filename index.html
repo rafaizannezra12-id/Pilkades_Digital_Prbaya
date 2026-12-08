@@ -1382,7 +1382,8 @@
 </script>
 
 
-<script id="pilkades-master-calon-sync">
+
+<script id="pilkades-sosmed-link-handler">
 (function () {
   var MASTER_CALON_DB = 'PilkadesDataCalonDB';
   var POLL_STORAGE_KEY = 'pilkades_pringgabaya_poll_v1';
@@ -1459,36 +1460,44 @@
     } catch (_) {}
   }
 
-  function getSumberKanal() {
-    try {
-      var p = new URLSearchParams(window.location.search);
-      var s = (p.get('src') || '').toLowerCase();
-      if (s === 'wa') return 'WhatsApp';
-      if (s === 'fb') return 'Facebook';
-      if (s === 'ig') return 'Instagram';
-      if (s === 'tt') return 'TikTok';
-      return '';
-    } catch (_) {
-      return '';
+  function bangunLinkPolling(src) {
+    var base = window.location.origin + window.location.pathname;
+    var kanal = src ? ('?src=' + encodeURIComponent(src)) : '';
+    return base + kanal + '#viewPubFacts';
+  }
+
+  function perbaruiTautanBagikan() {
+    var linkWa = bangunLinkPolling('wa');
+    var linkFb = bangunLinkPolling('fb');
+    var linkUmum = bangunLinkPolling('');
+
+    var btnWa = document.getElementById('btnShareWa');
+    if (btnWa) {
+      btnWa.href = 'https://wa.me/?text=' + encodeURIComponent(
+        'Yuk ikut polling pilihan masyarakat Pilkades Pringgabaya: ' + linkWa
+      );
     }
+
+    var btnFb = document.getElementById('btnShareFb');
+    if (btnFb) {
+      btnFb.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(linkFb);
+    }
+
+    window.salinTeksPolling = function (kanal) {
+      var targetUrl = bangunLinkPolling(kanal || '');
+      var teks = 'Yuk ikut polling pilihan masyarakat Pilkades Pringgabaya: ' + targetUrl;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(teks).catch(function () {});
+      }
+      if (typeof toast === 'function') {
+        toast('Link polling berhasil disalin.');
+      }
+    };
   }
 
   function ensurePollContainers() {
     var factsInner = document.querySelector('#viewPubFacts .facts-inner') || document.getElementById('viewPubFacts');
     if (!factsInner) return null;
-
-    var statusPill = document.getElementById('pollStatusPill');
-    if (!statusPill) {
-      statusPill = document.createElement('div');
-      statusPill.id = 'pollStatusPill';
-      statusPill.className = 'poll-status-pill';
-      var shareBox = document.getElementById('sharePollingBox');
-      if (shareBox && shareBox.parentNode) {
-        shareBox.parentNode.insertBefore(statusPill, shareBox);
-      } else {
-        factsInner.appendChild(statusPill);
-      }
-    }
 
     var grid = document.getElementById('calonPollingGrid');
     if (!grid) {
@@ -1506,7 +1515,7 @@
       factsInner.appendChild(summary);
     }
 
-    return { grid: grid, statusPill: statusPill, summary: summary };
+    return { grid: grid, summary: summary };
   }
 
   function openCalonDb() {
@@ -1594,8 +1603,7 @@
 
   window.pilihCalonPolling = function (calonId, calonNama) {
     if (!calonId) return;
-    var existing = getUserChoice();
-    if (existing) {
+    if (getUserChoice()) {
       if (typeof toast === 'function') {
         toast('Anda sudah memberikan suara pada perangkat ini.');
       }
@@ -1622,18 +1630,11 @@
 
     var votes = getVotesMap();
     var userChoice = getUserChoice();
-    var kanal = getSumberKanal();
 
     var totalSuara = list.reduce(function (sum, c, idx) {
       var key = c.id || ('calon-' + (idx + 1));
       return sum + (Number(votes[key]) || 0);
     }, 0);
-
-    els.statusPill.textContent = userChoice
-      ? 'Status: Anda sudah berpartisipasi dalam polling ini'
-      : (kanal
-          ? 'Dibuka via ' + kanal + ' — Silakan klik tombol "Pilih Calon" di bawah foto'
-          : '');
 
     var cols = Math.min(list.length, 5);
     var isDesktop = window.innerWidth >= 768;
@@ -1681,15 +1682,23 @@
     els.summary.textContent = 'Total Partisipasi Masuk: ' + totalSuara + ' Suara';
   }
 
-  function gulirKeAreaPolling(instant) {
-    var target = document.getElementById('pollStatusPill') ||
+  function tampilkanDanGulirPolling(instant) {
+    var section = document.getElementById('viewPubFacts');
+    if (!section) return;
+
+    section.style.display = 'block';
+    section.style.visibility = 'visible';
+    section.style.opacity = '1';
+
+    var target = document.getElementById('calonPollingGrid') ||
                  document.getElementById('sharePollingBox') ||
-                 document.getElementById('viewPubFacts');
-    if (!target) return;
+                 section;
+
     var rect = target.getBoundingClientRect();
-    var headerOffset = 84;
-    var y = rect.top + (window.pageYOffset || document.documentElement.scrollTop || 0) - headerOffset;
+    var offsetTop = 84;
+    var y = rect.top + (window.pageYOffset || document.documentElement.scrollTop || 0) - offsetTop;
     if (y < 0) y = 0;
+
     try {
       window.scrollTo({ top: y, behavior: instant ? 'auto' : 'smooth' });
     } catch (_) {
@@ -1697,15 +1706,15 @@
     }
   }
 
-  function autoScrollKePollingJikaDariLink() {
-    var hash = (window.location.hash || '').toLowerCase();
-    var params = new URLSearchParams(window.location.search);
-    var hrefLower = (window.location.href || '').toLowerCase();
-    if (hash === '#viewpubfacts' || hrefLower.indexOf('viewpubfacts') !== -1 || params.has('src')) {
-      [150, 450, 900].forEach(function (delay, idx) {
+  function cekTujuanDariUrl() {
+    var h = (window.location.hash || '').toLowerCase();
+    var full = (window.location.href || '').toLowerCase();
+    var q = new URLSearchParams(window.location.search);
+    if (h.indexOf('viewpubfacts') !== -1 || full.indexOf('viewpubfacts') !== -1 || q.has('src')) {
+      [120, 450, 900].forEach(function (ms, i) {
         setTimeout(function () {
-          gulirKeAreaPolling(idx === 0);
-        }, delay);
+          tampilkanDanGulirPolling(i === 0);
+        }, ms);
       });
     }
   }
@@ -1724,19 +1733,23 @@
   }
 
   window.renderFotoCalonSesuaiMaster = syncCalon;
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () {
-      syncCalon();
-      autoScrollKePollingJikaDariLink();
-    });
-  } else {
+
+  function init() {
+    perbaruiTautanBagikan();
     syncCalon();
-    autoScrollKePollingJikaDariLink();
+    cekTujuanDariUrl();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
   }
   window.addEventListener('load', function () {
     syncCalon();
-    autoScrollKePollingJikaDariLink();
+    cekTujuanDariUrl();
   });
+  window.addEventListener('hashchange', cekTujuanDariUrl);
   window.addEventListener('focus', syncCalon);
   window.addEventListener('resize', function () {
     renderGrid(cachedCalon.length ? cachedCalon : getFallbackCalon());
