@@ -1026,12 +1026,9 @@
   function normalisasiCalonId(rawId, rawNama) {
     const idStr = String(rawId || "").trim().toLowerCase();
     const namaStr = String(rawNama || "").trim().toLowerCase();
-
     if (ALIAS_CALON_ID[idStr]) return ALIAS_CALON_ID[idStr];
-
     const m = idStr.match(/(?:calon[-_\s]*)?([1-5])$/);
     if (m) return "calon-" + m[1];
-
     for (const c of DAFTAR_CALON) {
       if (c.kunci.some((k) => namaStr.includes(k))) return c.id;
     }
@@ -1039,17 +1036,45 @@
   }
 
   function ambilPilihanLokal() {
-    try {
-      return localStorage.getItem(STORAGE_CHOICE_KEY) || "";
-    } catch (_) {
-      return "";
-    }
+    try { return localStorage.getItem(STORAGE_CHOICE_KEY) || ""; } catch (_) { return ""; }
   }
 
   function simpanPilihanLokal(calonId) {
-    try {
-      localStorage.setItem(STORAGE_CHOICE_KEY, calonId);
-    } catch (_) {}
+    try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
+  }
+
+  function pastikanDaftarCalonDirender() {
+    const loadingEl = Array.from(document.querySelectorAll("p, div, span, h2, h3")).find((el) =>
+      /memuat data calon kepala desa/i.test((el.textContent || "").trim()) && (el.textContent || "").trim().length < 80
+    );
+    if (!loadingEl) return;
+
+    const host = loadingEl.parentElement || document.body;
+    const grid = document.createElement("div");
+    grid.id = "pilkades-calon-grid-fallback";
+    grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin:20px auto;max-width:1140px;padding:0 16px;";
+
+    DAFTAR_CALON.forEach((c) => {
+      const card = document.createElement("div");
+      card.style.cssText = "background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:14px;padding:18px 14px;text-align:center;color:#fff;";
+      card.innerHTML = `
+        <div style="width:52px;height:52px;line-height:52px;border-radius:50%;margin:0 auto 10px;background:rgba(255,255,255,0.16);font-weight:700;font-size:18px;">${c.no}</div>
+        <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${c.nama}</div>
+        <div style="font-size:12px;opacity:0.85;margin-bottom:8px;">No. Urut ${c.no}</div>
+        <div style="font-weight:700;color:#ffd54f;margin-bottom:12px;">Total Suara: 0 (0%)</div>
+        <button type="button" style="padding:8px 16px;border-radius:999px;border:none;background:#e6b800;color:#1b1b1b;font-weight:700;cursor:pointer;">Pilih Calon</button>
+      `;
+      grid.appendChild(card);
+    });
+
+    loadingEl.replaceWith(grid);
+    if (host && !document.getElementById("pilkades-total-suara-fallback")) {
+      const totalBox = document.createElement("div");
+      totalBox.id = "pilkades-total-suara-fallback";
+      totalBox.style.cssText = "text-align:center;color:#fff;font-weight:700;margin:14px 0 8px;";
+      totalBox.textContent = "Total Semua Suara Masuk: 0 Suara";
+      grid.insertAdjacentElement("afterend", totalBox);
+    }
   }
 
   function cocokkanCalonDariTeks(teks) {
@@ -1058,9 +1083,7 @@
       if (c.kunci.some((k) => clean.includes(k))) return c;
     }
     const mNo = clean.match(/\bno\.?\s*urut\s*([1-5])\b/i);
-    if (mNo) {
-      return DAFTAR_CALON.find((c) => c.no === Number(mNo[1])) || null;
-    }
+    if (mNo) return DAFTAR_CALON.find((c) => c.no === Number(mNo[1])) || null;
     return null;
   }
 
@@ -1087,48 +1110,39 @@
       /sebarkan polling/i.test(el.textContent || "") && (el.textContent || "").length < 400
     );
     if (!areaShare) return;
-
     areaShare.querySelectorAll("button").forEach((btn) => {
       const label = (btn.textContent || "").trim();
-      if (/^(terkunci|pilihan anda)/i.test(label)) {
-        btn.remove();
-      }
+      if (/^(terkunci|pilihan anda)/i.test(label)) btn.remove();
     });
   }
 
   function terapkanRekap(data) {
     if (!data || sedangUpdate || !document.body) return;
     sedangUpdate = true;
-
     try {
+      pastikanDaftarCalonDirender();
+      bersihkanTombolShareNyasar();
+
       const counts = {};
       DAFTAR_CALON.forEach((c) => { counts[c.id] = 0; });
-
       if (data.counts && typeof data.counts === "object") {
         Object.keys(data.counts).forEach((k) => {
           const cid = normalisasiCalonId(k, "");
-          if (cid in counts) {
-            counts[cid] += Number(data.counts[k]) || 0;
-          }
+          if (cid in counts) counts[cid] += Number(data.counts[k]) || 0;
         });
       }
 
       const totalSuara = Object.values(counts).reduce((a, b) => a + b, 0);
       const pilihanUser = ambilPilihanLokal();
 
-      bersihkanTombolShareNyasar();
-
-      const semuaLeaf = Array.from(document.querySelectorAll("p, span, div, strong, small, b, label"));
-      semuaLeaf.forEach((el) => {
+      document.querySelectorAll("p, span, div, strong, small, b, label").forEach((el) => {
         if (el.children.length > 0) return;
         const teks = (el.textContent || "").replace(/\s+/g, " ").trim();
-
         if (/^total\s+semua\s+suara\s+masuk\s*:/i.test(teks)) {
           const targetTotal = `Total Semua Suara Masuk: ${totalSuara} Suara`;
           if (el.textContent !== targetTotal) el.textContent = targetTotal;
           return;
         }
-
         if (/^total\s+suara\s*:/i.test(teks)) {
           const calon = temukanCalonUntukElemen(el);
           if (calon) {
@@ -1143,7 +1157,7 @@
       if (pilihanUser) {
         document.querySelectorAll("button").forEach((btn) => {
           const teksBtn = (btn.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-          if (teksBtn === "terkunci" || teksBtn.startsWith("pilihan anda")) {
+          if (teksBtn === "terkunci" || teksBtn.startsWith("pilihan anda") || teksBtn === "pilih calon") {
             const calon = temukanCalonUntukElemen(btn);
             if (calon) {
               const labelBaru = calon.id === pilihanUser ? "Pilihan Anda ✓" : "Terkunci";
@@ -1154,9 +1168,7 @@
         });
       }
     } finally {
-      setTimeout(() => {
-        sedangUpdate = false;
-      }, 60);
+      setTimeout(() => { sedangUpdate = false; }, 60);
     }
   }
 
@@ -1164,28 +1176,16 @@
     return new Promise((resolve) => {
       const cbName = "__pilkadesRekapCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
       const script = document.createElement("script");
-      const timer = setTimeout(() => {
-        cleanup();
-        resolve(null);
-      }, 7000);
-
+      const timer = setTimeout(() => { cleanup(); resolve(null); }, 7000);
       function cleanup() {
         clearTimeout(timer);
         try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
         if (script.parentNode) script.parentNode.removeChild(script);
       }
-
-      window[cbName] = function (payload) {
-        cleanup();
-        resolve(payload);
-      };
-
+      window[cbName] = function (payload) { cleanup(); resolve(payload); };
       script.src = `${POLL_ENDPOINT}?callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
       script.async = true;
-      script.onerror = () => {
-        cleanup();
-        resolve(null);
-      };
+      script.onerror = () => { cleanup(); resolve(null); };
       document.body.appendChild(script);
     });
   }
@@ -1212,10 +1212,7 @@
           ua: navigator.userAgent
         })
       });
-    } catch (err) {
-      console.error("Gagal mengirim suara:", err);
-    }
-
+    } catch (err) { console.error("Gagal mengirim suara:", err); }
     setTimeout(sinkronkanRekap, 1000);
   }
 
@@ -1226,33 +1223,30 @@
       const calon = temukanCalonUntukElemen(btn);
       if (!calon) return;
       if (ambilPilihanLokal()) return;
-
       simpanPilihanLokal(calon.id);
+      terapkanRekap(dataRekapTerakhir || { ok: true, counts: {} });
       await kirimSuaraKeSheets(calon);
     }, true);
   }
 
   function pasangPenjagaTampilan() {
     const observer = new MutationObserver(() => {
-      if (dataRekapTerakhir && !sedangUpdate) {
-        terapkanRekap(dataRekapTerakhir);
-      }
+      if (dataRekapTerakhir && !sedangUpdate) terapkanRekap(dataRekapTerakhir);
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
   window.addEventListener("DOMContentLoaded", () => {
+    pastikanDaftarCalonDirender();
     pasangEventKlikCalon();
     pasangPenjagaTampilan();
     sinkronkanRekap();
   });
 
   window.addEventListener("load", () => {
-    if (dataRekapTerakhir) {
-      terapkanRekap(dataRekapTerakhir);
-    } else {
-      sinkronkanRekap();
-    }
+    pastikanDaftarCalonDirender();
+    if (dataRekapTerakhir) terapkanRekap(dataRekapTerakhir);
+    else sinkronkanRekap();
   });
 })();
 </script>
