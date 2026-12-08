@@ -1008,12 +1008,13 @@
   const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
 
+  // Isi URL foto asli (misal: "./assets/calon-1.jpg" atau URL penuh) pada properti `foto` jika tersedia.
   const DAFTAR_CALON = [
-    { id: "calon-1", no: 1, nama: "MUSTAKIM", kunci: ["mustakim"] },
-    { id: "calon-2", no: 2, nama: "SUTIMAN, SH", kunci: ["sutiman"] },
-    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep", kunci: ["gupran"] },
-    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH", kunci: ["herman", "sugandi"] },
-    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd", kunci: ["lalu sudi", "sudi"] }
+    { id: "calon-1", no: 1, nama: "MUSTAKIM", kunci: ["mustakim"], foto: "" },
+    { id: "calon-2", no: 2, nama: "SUTIMAN, SH", kunci: ["sutiman"], foto: "" },
+    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep", kunci: ["gupran"], foto: "" },
+    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH", kunci: ["herman", "sugandi"], foto: "" },
+    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd", kunci: ["lalu sudi", "sudi"], foto: "" }
   ];
 
   const ALIAS_CALON_ID = {
@@ -1043,6 +1044,18 @@
     try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
   }
 
+  function renderAvatarCalon(calon) {
+    if (calon.foto) {
+      return `
+        <div style="width:72px;height:72px;border-radius:50%;margin:0 auto 10px;overflow:hidden;border:2px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;">
+          <img src="${calon.foto}" alt="${calon.nama}" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+          <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-weight:700;font-size:18px;">${calon.no}</span>
+        </div>
+      `;
+    }
+    return `<div style="width:60px;height:60px;line-height:60px;border-radius:50%;margin:0 auto 10px;background:rgba(255,255,255,0.16);font-weight:700;font-size:18px;">${calon.no}</div>`;
+  }
+
   function pastikanDaftarCalonDirender() {
     const loadingEl = Array.from(document.querySelectorAll("p, div, span, h2, h3")).find((el) =>
       /memuat data calon kepala desa/i.test((el.textContent || "").trim()) && (el.textContent || "").trim().length < 80
@@ -1058,7 +1071,7 @@
       const card = document.createElement("div");
       card.style.cssText = "background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:14px;padding:18px 14px;text-align:center;color:#fff;";
       card.innerHTML = `
-        <div style="width:52px;height:52px;line-height:52px;border-radius:50%;margin:0 auto 10px;background:rgba(255,255,255,0.16);font-weight:700;font-size:18px;">${c.no}</div>
+        ${renderAvatarCalon(c)}
         <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${c.nama}</div>
         <div style="font-size:12px;opacity:0.85;margin-bottom:8px;">No. Urut ${c.no}</div>
         <div style="font-weight:700;color:#ffd54f;margin-bottom:12px;">Total Suara: 0 (0%)</div>
