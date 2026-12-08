@@ -109,6 +109,58 @@ body{margin:0;font-family:"Plus Jakarta Sans","Segoe UI",Arial,sans-serif;backgr
 @media(max-width:900px){.qc-app-stats{grid-template-columns:1fr}.home-full-hero{min-height:auto}}
 @media(max-width:700px){.qc-row-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<style id="pilkades-elegance-ui">
+  :root {
+    --pk-navy: #0b1d3a;
+    --pk-navy-2: #132c54;
+    --pk-gold: #eab308;
+    --pk-emerald: #10b981;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Header lebih bersih, tidak terpotong, dan berkelas */
+  header, nav[aria-label*="Navigasi"], .topbar, .navbar {
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  /* Kartu & permukaan utama lebih halus */
+  .bg-white.rounded-xl,
+  .bg-white.rounded-2xl {
+    border-color: rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 10px 30px -12px rgba(11, 29, 58, 0.12) !important;
+  }
+
+  /* Tombol aksi utama & sekunder lebih proporsional */
+  button, a[role="button"] {
+    transition: transform 0.16s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  button:active {
+    transform: scale(0.985);
+  }
+
+  /* Panel kontrol slide bawah lebih rapi di HP */
+  #menuSlidePills {
+    scrollbar-width: none;
+  }
+  #menuSlidePills::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    h1 {
+      font-size: clamp(1.75rem, 7vw, 2.35rem) !important;
+      line-height: 1.15 !important;
+      letter-spacing: -0.02em !important;
+    }
+  }
+</style>
 </head>
 <body>
 
@@ -182,8 +234,8 @@ body{margin:0;font-family:"Plus Jakarta Sans","Segoe UI",Arial,sans-serif;backgr
               <span id="slideMenuLabel" class="ml-2 text-gold-400 uppercase tracking-wider text-[11px] font-extrabold"></span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="prevMenuSlide()" aria-label="Slide sebelumnya" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">â€¹</button>
-              <button type="button" onclick="nextMenuSlide()" aria-label="Slide berikutnya" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">â€º</button>
+              <button type="button" onclick="prevMenuSlide()" aria-label="Slide sebelumnya" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold"><span aria-hidden="true">&#8249;</span></button>
+              <button type="button" onclick="nextMenuSlide()" aria-label="Slide berikutnya" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold"><span aria-hidden="true">&#8250;</span></button>
             </div>
           </div>
 
@@ -1155,6 +1207,112 @@ function bukaHalamanPublik(viewName){
 
   window.scrollTo(0,0);
 }
+function ambilDataDaftarHadirLokal(){
+  const keys = [
+    'pilkades_daftar_hadir_v1',
+    'pilkades_kehadiran_pemilih_v1',
+    'pilkades_dpt_data_v1',
+    'pilkades_dpt_v1'
+  ];
+  for(const k of keys){
+    try{
+      const rawVal = localStorage.getItem(k);
+      if(!rawVal) continue;
+      const parsed = JSON.parse(rawVal);
+      const arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.data) ? parsed.data : []);
+      if(arr.length) return arr;
+    }catch(_){}
+  }
+  if(Array.isArray(window.daftarHadirData) && window.daftarHadirData.length) return window.daftarHadirData;
+  if(Array.isArray(window.daftarDptData) && window.daftarDptData.length) return window.daftarDptData;
+  return [];
+}
+
+function renderDaftarHadirStatisHtml(rows){
+  const esc = (v) => String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  const normalized = rows.map((item, idx) => {
+    const nama = item.nama || item.namaLengkap || item.pemilih || ('Pemilih #' + (idx + 1));
+    const nik = String(item.nik || item.noNik || '-');
+    const tps = String(item.tps || item.noTps || item.tpsNama || 'TPS 001');
+    const hadir = Boolean(item.hadir === true || item.statusHadir === 'Hadir' || item.waktuHadir || item.jamHadir);
+    const waktu = String(item.waktuHadir || item.jamHadir || (hadir ? 'Tercatat' : '-'));
+    return { no: idx + 1, nama, nik, tps, hadir, waktu };
+  });
+
+  const totalPemilih = normalized.length;
+  const totalHadir = normalized.filter(r => r.hadir).length;
+  const belumHadir = Math.max(0, totalPemilih - totalHadir);
+
+  const previewRows = normalized.slice(0, 25).map(r => `
+    <tr class="border-b border-slate-100 hover:bg-slate-50">
+      <td class="py-2.5 px-3 text-slate-600">${r.no}</td>
+      <td class="py-2.5 px-3 font-medium text-slate-900">${esc(r.nama)}</td>
+      <td class="py-2.5 px-3 font-mono text-xs text-slate-700">${esc(r.nik)}</td>
+      <td class="py-2.5 px-3 text-slate-700">${esc(r.tps)}</td>
+      <td class="py-2.5 px-3">
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${r.hadir ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+          ${r.hadir ? 'Hadir' : 'Belum Hadir'}
+        </span>
+      </td>
+      <td class="py-2.5 px-3 text-xs text-slate-500">${esc(r.waktu)}</td>
+    </tr>
+  `).join('');
+
+  const tabelHtml = totalPemilih > 0
+    ? `<div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+            <tr>
+              <th class="py-2.5 px-3">No</th>
+              <th class="py-2.5 px-3">Nama Pemilih</th>
+              <th class="py-2.5 px-3">NIK</th>
+              <th class="py-2.5 px-3">TPS</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-3">Waktu</th>
+            </tr>
+          </thead>
+          <tbody>${previewRows}</tbody>
+        </table>
+      </div>`
+    : `<div class="rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">
+        Data kehadiran pemilih pada browser ini belum tersedia atau belum di-generate. Silakan buka panel petugas untuk mengelola data DPT &amp; kehadiran.
+      </div>`;
+
+  return `
+    <div class="max-w-7xl mx-auto space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900">Daftar Hadir Pemilih</h2>
+          <p class="text-sm text-slate-600 mt-1">Rekap status kehadiran pemilih pada portal informasi publik Pilkades Digital.</p>
+        </div>
+        <button type="button" onclick="if(typeof bukaLoginDaftarHadirPublik==='function'){bukaLoginDaftarHadirPublik();}else{location.href='Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html';}" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition shrink-0">
+          Kelola di Portal Petugas
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs font-semibold text-slate-500 uppercase">Total Pemilih</div>
+          <div class="text-2xl font-extrabold text-slate-900 mt-1">${totalPemilih}</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs font-semibold text-emerald-700 uppercase">Sudah Hadir</div>
+          <div class="text-2xl font-extrabold text-emerald-700 mt-1">${totalHadir}</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs font-semibold text-amber-700 uppercase">Belum Hadir</div>
+          <div class="text-2xl font-extrabold text-amber-700 mt-1">${belumHadir}</div>
+        </div>
+      </div>
+      ${tabelHtml}
+    </div>
+  `;
+}
+
 async function muatDaftarHadirPublik(){
   let section = document.getElementById('viewPubDaftarHadir');
   if(!section){
@@ -1170,6 +1328,21 @@ async function muatDaftarHadirPublik(){
   }
 
   section.innerHTML = '<div class="max-w-7xl mx-auto"><div class="bg-white rounded-xl p-6 text-center text-slate-600">Memuat Daftar Hadir Pemilih...</div></div>';
+
+  const isStaticHost = (location.hostname && location.hostname.endsWith('github.io')) || location.protocol === 'file:';
+  if(isStaticHost){
+    const cfg = publikasiIndexBaca();
+    const b = cfg && cfg.builtins && typeof cfg.builtins === 'object' ? cfg.builtins : {};
+    const rekapOff = b['rekap-hadir'] === false;
+    const cekOff = b['cek-hadir'] === false;
+    const adaYangOff = ('rekap-hadir' in b || 'cek-hadir' in b) && (rekapOff && cekOff);
+    if(adaYangOff){
+      section.innerHTML = '<div class="max-w-7xl mx-auto"><div class="bg-white rounded-xl border p-6 text-center text-red-700">Halaman belum dipublikasikan atau publikasi sedang OFF.</div></div>';
+      return;
+    }
+    section.innerHTML = renderDaftarHadirStatisHtml(ambilDataDaftarHadirLokal());
+    return;
+  }
 
   try{
     const response = await fetch('/api/website-konten/publikasi/rekap-hadir', {
