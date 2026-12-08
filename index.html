@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
@@ -1000,1401 +1000,20 @@
 
   <div class="toast-msg" id="toastMsg" role="status" aria-live="polite"></div>
 
-  <script>
-    const PUBLIKASI_INDEX_KEY = 'pilkades_pengaturan_publikasi_v1';
-    const TEMPLATE_APP_URL = 'Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html';
-
-    const PUBLIKASI_INDEX_MAP = {
-      calon: 'profil-calon',
-      dpt: 'cek-dps-dpt',
-      rekapdps: 'rekap-dps',
-      daftarhadir: 'cek-hadir',
-      quickcount: 'quick-count'
-    };
-
-    const MENU_SLIDES = [
-      { id: 's1', view: 'dpt', tag: 'MENU 01 · WARGA', title: 'Cek Status DPT & TPS', desc: 'Cari NIK atau nama pemilih untuk melihat status dan lokasi TPS.' },
-      { id: 's2', view: 'calon', tag: 'MENU 02 · WARGA', title: 'Profil Calon Kepala Desa', desc: 'Informasi kandidat, nomor urut, serta visi dan misi pemilihan.' },
-      { id: 's3', view: 'rekapdps', tag: 'MENU 03 · REKAP', title: 'Rekapitulasi DPS', desc: 'Ringkasan data pemilih sementara berdasarkan wilayah/TPS.' },
-      { id: 's4', view: 'quickcount', tag: 'MENU 04 · HASIL', title: 'Quick Count & Rekap', desc: 'Pantauan ringkas perolehan suara pada portal publik.' },
-      { id: 's5', view: 'daftarhadir', tag: 'MENU 05 · KEHADIRAN', title: 'Daftar Hadir Pemilih', desc: 'Rekap kehadiran pemilih yang terhubung dengan pengaturan publikasi.' },
-      { id: 's6', view: 'login', tag: 'MENU 06 · INTERNAL', title: 'Portal Panitia & KPPS', desc: 'Akses administrasi, impor master data, dan pengelolaan TPS.' }
-    ];
-
-    let menuSlideIndex = 0;
-
-    function escapePub(v) {
-      return String(v == null ? '' : v)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function toast(msg) {
-      const el = document.getElementById('toastMsg');
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.add('show');
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
-    }
-
-    function publikasiIndexBaca() {
-      try {
-        const d = JSON.parse(localStorage.getItem(PUBLIKASI_INDEX_KEY) || '{}');
-        return d && typeof d === 'object' ? d : {};
-      } catch (_) {
-        return {};
-      }
-    }
-
-    function publikasiIndexAktif(id) {
-      const d = publikasiIndexBaca();
-      if (d && d.builtins && typeof d.builtins[id] === 'boolean') {
-        return d.builtins[id];
-      }
-      return ['profil-calon', 'cek-dps-dpt', 'rekap-dps', 'rekap-hadir', 'cek-hadir', 'quick-count'].includes(id);
-    }
-
-    function ambilDataLokalPemilih() {
-      const keys = [
-        'pilkades_daftar_hadir_v1',
-        'pilkades_kehadiran_pemilih_v1',
-        'pilkades_dpt_data_v1',
-        'pilkades_dpt_v1'
-      ];
-      for (const k of keys) {
-        try {
-          const raw = localStorage.getItem(k);
-          if (!raw) continue;
-          const parsed = JSON.parse(raw);
-          const arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.data) ? parsed.data : []);
-          if (arr.length) return arr;
-        } catch (_) {}
-      }
-      if (Array.isArray(window.daftarHadirData) && window.daftarHadirData.length) return window.daftarHadirData;
-      if (Array.isArray(window.daftarDptData) && window.daftarDptData.length) return window.daftarDptData;
-      return [];
-    }
-
-    function perbaruiRingkasanAngka() {
-      const rows = ambilDataLokalPemilih();
-      const totalPemilih = rows.length;
-      const tpsSet = new Set(rows.map(r => String(r.tps || r.noTps || '').trim()).filter(Boolean));
-      const hadirCount = rows.filter(r => Boolean(r.hadir === true || r.statusHadir === 'Hadir' || r.waktuHadir || r.jamHadir)).length;
-      const aktifCount = ['profil-calon', 'cek-dps-dpt', 'rekap-dps', 'rekap-hadir', 'cek-hadir', 'quick-count']
-        .filter(id => publikasiIndexAktif(id)).length;
-
-      const elPemilih = document.getElementById('factTotalPemilih');
-      const elTps = document.getElementById('factTotalTps');
-      const elHadir = document.getElementById('factTotalHadir');
-      const elAktif = document.getElementById('factFiturAktif');
-
-      if (elPemilih) elPemilih.textContent = totalPemilih.toLocaleString('id-ID');
-      if (elTps) elTps.textContent = (tpsSet.size || (totalPemilih > 0 ? 1 : 0)).toLocaleString('id-ID');
-      if (elHadir) elHadir.textContent = hadirCount.toLocaleString('id-ID');
-      if (elAktif) elAktif.textContent = String(aktifCount);
-    }
-
-    function renderShowcase() {
-      const cardsWrap = document.getElementById('showcaseCards');
-      const dotsWrap = document.getElementById('menuSlideDots');
-      const kicker = document.getElementById('slideKicker');
-      const caption = document.getElementById('slideCaption');
-
-      const visibleGroup = [0, 1, 2].map(offset => MENU_SLIDES[(menuSlideIndex + offset) % MENU_SLIDES.length]);
-      if (cardsWrap) {
-        cardsWrap.innerHTML = visibleGroup.map((item, idx) => `
-          <div class="preview-card ${idx === 0 ? 'active-card' : ''}" onclick="bukaSlideTertentu('${item.view}')">
-            <span class="preview-tag">${escapePub(item.tag)}</span>
-            <h3 class="preview-name">${escapePub(item.title)}</h3>
-            <p class="preview-text">${escapePub(item.desc)}</p>
-          </div>
-        `).join('');
-      }
-
-      if (dotsWrap) {
-        dotsWrap.innerHTML = MENU_SLIDES.map((s, i) => `
-          <button type="button" class="dot-btn ${i === menuSlideIndex ? 'active' : ''}" aria-label="Slide ${i + 1}" onclick="pilihSlide(${i})"></button>
-        `).join('');
-      }
-
-      const activeSlide = MENU_SLIDES[menuSlideIndex] || MENU_SLIDES[0];
-      if (kicker) kicker.textContent = activeSlide.tag;
-      if (caption) caption.textContent = activeSlide.title;
-    }
-
-    function pilihSlide(idx) {
-      menuSlideIndex = (idx + MENU_SLIDES.length) % MENU_SLIDES.length;
-      renderShowcase();
-    }
-
-    function geserSlide(delta) {
-      pilihSlide(menuSlideIndex + delta);
-    }
-
-    function bukaSlideTertentu(view) {
-      if (view === 'login') {
-        bukaLoginDaftarHadirPublik();
-        return;
-      }
-      bukaHalamanPublik(view);
-    }
-
-    function bukaSlideAktif() {
-      const s = MENU_SLIDES[menuSlideIndex] || MENU_SLIDES[0];
-      bukaSlideTertentu(s.view);
-    }
-
-    function bukaLoginDaftarHadirPublik() {
-      try {
-        sessionStorage.setItem('pilkades_target_page', 'Daftar Hadir Pemilih (All)');
-      } catch (_) {}
-      location.href = TEMPLATE_APP_URL;
-    }
-
-    function renderDaftarHadirStatisHtml(rows) {
-      const list = Array.isArray(rows) ? rows : [];
-      const normalized = list.map((item, idx) => {
-        const nama = item.nama || item.namaLengkap || item.pemilih || ('Pemilih #' + (idx + 1));
-        const nik = String(item.nik || item.noNik || '-');
-        const tps = String(item.tps || item.noTps || item.tpsNama || 'TPS 001');
-        const hadir = Boolean(item.hadir === true || item.statusHadir === 'Hadir' || item.waktuHadir || item.jamHadir);
-        const waktu = String(item.waktuHadir || item.jamHadir || (hadir ? 'Tercatat' : '-'));
-        return { no: idx + 1, nama, nik, tps, hadir, waktu };
-      });
-
-      const total = normalized.length;
-      const hadir = normalized.filter(r => r.hadir).length;
-      const belum = Math.max(0, total - hadir);
-
-      const rowsHtml = normalized.slice(0, 25).map(r => `
-        <tr style="border-bottom:1px solid #f1f5f9;">
-          <td style="padding:10px 12px;color:#64748b;">${r.no}</td>
-          <td style="padding:10px 12px;font-weight:700;color:#0f172a;">${escapePub(r.nama)}</td>
-          <td style="padding:10px 12px;font-family:monospace;font-size:0.78rem;color:#334155;">${escapePub(r.nik)}</td>
-          <td style="padding:10px 12px;color:#334155;">${escapePub(r.tps)}</td>
-          <td style="padding:10px 12px;">
-            <span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;${r.hadir ? 'background:#d1fae5;color:#065f46;' : 'background:#fef3c7;color:#92400e;'}">
-              ${r.hadir ? 'Hadir' : 'Belum Hadir'}
-            </span>
-          </td>
-          <td style="padding:10px 12px;font-size:0.76rem;color:#64748b;">${escapePub(r.waktu)}</td>
-        </tr>
-      `).join('');
-
-      return `
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;">
-          <div>
-            <h2 style="margin:0;font-size:1.25rem;font-weight:800;color:#0f172a;">Daftar Hadir Pemilih</h2>
-            <p style="margin:4px 0 0;font-size:0.84rem;color:#64748b;">Rekap status kehadiran pemilih pada portal informasi publik.</p>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" onclick="bukaHalamanPublik('beranda')" style="border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:11px;padding:9px 13px;font-size:0.8rem;font-weight:700;cursor:pointer;">Kembali</button>
-            <button type="button" onclick="bukaLoginDaftarHadirPublik()" style="border:0;background:#059669;color:#ffffff;border-radius:11px;padding:9px 14px;font-size:0.8rem;font-weight:700;cursor:pointer;">Kelola di Portal Petugas</button>
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px;">
-          <div style="border:1px solid #e2e8f0;border-radius:14px;padding:14px;background:#f8fafc;">
-            <div style="font-size:0.7rem;font-weight:700;color:#64748b;text-transform:uppercase;">Total Pemilih</div>
-            <div style="font-size:1.45rem;font-weight:800;color:#0f172a;margin-top:4px;">${total}</div>
-          </div>
-          <div style="border:1px solid #e2e8f0;border-radius:14px;padding:14px;background:#ecfdf5;">
-            <div style="font-size:0.7rem;font-weight:700;color:#047857;text-transform:uppercase;">Sudah Hadir</div>
-            <div style="font-size:1.45rem;font-weight:800;color:#047857;margin-top:4px;">${hadir}</div>
-          </div>
-          <div style="border:1px solid #e2e8f0;border-radius:14px;padding:14px;background:#fffbeb;">
-            <div style="font-size:0.7rem;font-weight:700;color:#b45309;text-transform:uppercase;">Belum Hadir</div>
-            <div style="font-size:1.45rem;font-weight:800;color:#b45309;margin-top:4px;">${belum}</div>
-          </div>
-        </div>
-        ${total > 0 ? `
-          <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:14px;">
-            <table style="width:100%;border-collapse:collapse;text-align:left;font-size:0.84rem;">
-              <thead style="background:#f1f5f9;color:#334155;font-size:0.72rem;text-transform:uppercase;">
-                <tr>
-                  <th style="padding:10px 12px;">No</th>
-                  <th style="padding:10px 12px;">Nama Pemilih</th>
-                  <th style="padding:10px 12px;">NIK</th>
-                  <th style="padding:10px 12px;">TPS</th>
-                  <th style="padding:10px 12px;">Status</th>
-                  <th style="padding:10px 12px;">Waktu</th>
-                </tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
-          </div>
-        ` : `
-          <div style="border:1px solid #e2e8f0;border-radius:14px;padding:18px;background:#f8fafc;color:#475569;font-size:0.86rem;">
-            Data kehadiran pemilih pada browser ini belum tersedia. Buka <b>Kelola di Portal Petugas</b> untuk memuat data DPT &amp; kehadiran.
-          </div>
-        `}
-      `;
-    }
-
-    async function muatDaftarHadirPublik() {
-      const viewEl = document.getElementById('viewPubKonten');
-      const isiEl = document.getElementById('pubKontenIsi');
-      if (!viewEl || !isiEl) return;
-
-      viewEl.style.display = 'block';
-      isiEl.innerHTML = '<div style="padding:20px;text-align:center;color:#475569;">Memuat Daftar Hadir Pemilih...</div>';
-
-      const isStaticHost = (location.hostname && location.hostname.endsWith('github.io')) || location.protocol === 'file:';
-      if (isStaticHost) {
-        const cfg = publikasiIndexBaca();
-        const b = cfg && cfg.builtins && typeof cfg.builtins === 'object' ? cfg.builtins : {};
-        const keduanyaOff = ('rekap-hadir' in b || 'cek-hadir' in b) && (b['rekap-hadir'] === false && b['cek-hadir'] === false);
-        if (keduanyaOff) {
-          isiEl.innerHTML = '<div style="padding:20px;text-align:center;color:#b91c1c;font-weight:700;">Halaman belum dipublikasikan atau publikasi sedang OFF.</div>';
-          return;
-        }
-        isiEl.innerHTML = renderDaftarHadirStatisHtml(ambilDataLokalPemilih());
-        return;
-      }
-
-      try {
-        const response = await fetch('/api/website-konten/publikasi/rekap-hadir', {
-          method: 'GET',
-          cache: 'no-store'
-        });
-        if (!response.ok) {
-          throw new Error(response.status === 404 ? 'Halaman belum dipublikasikan atau publikasi sedang OFF.' : 'Gagal mengambil data.');
-        }
-        const hasil = await response.json();
-        if (!hasil.success || !hasil.html) {
-          throw new Error('Data Daftar Hadir belum tersedia.');
-        }
-        isiEl.innerHTML = hasil.html;
-        isiEl.querySelectorAll('button[onclick*="rekapDaftarHadirDownloadExcel"]').forEach(btn => btn.remove());
-      } catch (error) {
-        isiEl.innerHTML = `<div style="padding:20px;text-align:center;color:#b91c1c;font-weight:700;">${escapePub(error.message || 'Gagal memuat Daftar Hadir Pemilih.')}</div>`;
-      }
-    }
-
-    function renderRingkasanModulPublik(viewKey) {
-      const viewEl = document.getElementById('viewPubKonten');
-      const isiEl = document.getElementById('pubKontenIsi');
-      if (!viewEl || !isiEl) return;
-
-      const fiturId = PUBLIKASI_INDEX_MAP[viewKey];
-      if (fiturId && !publikasiIndexAktif(fiturId)) {
-        viewEl.style.display = 'block';
-        isiEl.innerHTML = '<div style="padding:20px;text-align:center;color:#b91c1c;font-weight:700;">Halaman belum dipublikasikan atau publikasi sedang OFF.</div>';
-        return;
-      }
-
-      const infoMap = {
-        calon: {
-          judul: 'Profil Calon Kepala Desa',
-          ket: 'Informasi kandidat, nomor urut, dan visi misi dapat dikelola dan dibuka melalui portal utama.',
-          aksi: 'Buka Portal Utama'
-        },
-        dpt: {
-          judul: 'Cek Status DPS / DPT & TPS',
-          ket: 'Pencarian data pemilih dan penempatan TPS terhubung dengan master data pemilihan.',
-          aksi: 'Buka Pencarian & Data'
-        },
-        rekapdps: {
-          judul: 'Rekapitulasi DPS',
-          ket: 'Ringkasan data pemilih sementara per wilayah/TPS siap dipantau oleh warga dan panitia.',
-          aksi: 'Lihat di Portal Utama'
-        },
-        quickcount: {
-          judul: 'Quick Count & Rekapitulasi',
-          ket: 'Pantauan ringkas perolehan suara hasil penghitungan dan rekapitulasi.',
-          aksi: 'Buka Quick Count'
-        }
-      };
-
-      const item = infoMap[viewKey] || {
-        judul: 'Informasi Layanan Publik',
-        ket: 'Pilih menu layanan untuk melihat informasi pemilihan.',
-        aksi: 'Buka Portal Utama'
-      };
-
-      viewEl.style.display = 'block';
-      isiEl.innerHTML = `
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-          <div>
-            <h2 style="margin:0;font-size:1.2rem;font-weight:800;color:#0f172a;">${escapePub(item.judul)}</h2>
-            <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;line-height:1.55;">${escapePub(item.ket)}</p>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button type="button" onclick="bukaHalamanPublik('beranda')" style="border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:11px;padding:9px 13px;font-size:0.8rem;font-weight:700;cursor:pointer;">Tutup</button>
-            <button type="button" onclick="location.href=TEMPLATE_APP_URL" style="border:0;background:#12264a;color:#ffffff;border-radius:11px;padding:9px 14px;font-size:0.8rem;font-weight:700;cursor:pointer;">${escapePub(item.aksi)}</button>
-          </div>
-        </div>
-      `;
-    }
-
-    function bukaHalamanPublik(viewKey) {
-      const navMap = {
-        beranda: 'navPubBeranda',
-        calon: 'navPubCalon',
-        dpt: 'navPubDpt',
-        rekapdps: 'navPubRekapDps',
-        quickcount: 'navPubQuickCount',
-        daftarhadir: 'navPubDaftarHadir'
-      };
-
-      Object.entries(navMap).forEach(([k, id]) => {
-        const btn = document.getElementById(id);
-        if (btn) btn.classList.toggle('active', k === viewKey);
-      });
-
-      const viewKonten = document.getElementById('viewPubKonten');
-      if (viewKey === 'beranda') {
-        if (viewKonten) viewKonten.style.display = 'none';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-
-      if (viewKey === 'daftarhadir') {
-        muatDaftarHadirPublik();
-      } else {
-        renderRingkasanModulPublik(viewKey);
-      }
-
-      if (viewKonten) {
-        viewKonten.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }
-
-    renderShowcase();
-    perbaruiRingkasanAngka();
-    window.addEventListener('focus', () => {
-      perbaruiRingkasanAngka();
-      renderShowcase();
-    });
-  </script>
-
-<script id="pilkades-share-polling">
-  function buatUrlPollingKanal(src) {
-    const base = new URL(window.location.href);
-    base.searchParams.set('src', src || 'share');
-    base.hash = 'viewPubFacts';
-    return base.toString();
-  }
-
-  function buatPesanPolling(src) {
-    const url = buatUrlPollingKanal(src);
-    return `Ikuti polling aspirasi masyarakat terkait Calon Kepala Desa Pringgabaya (Periode 2027-2035) di sini:\n${url}`;
-  }
-
-  function perbaruiLinkBerbagiPolling() {
-    const btnWa = document.getElementById('btnShareWa');
-    const btnFb = document.getElementById('btnShareFb');
-    if (btnWa) {
-      btnWa.href = 'https://wa.me/?text=' + encodeURIComponent(buatPesanPolling('wa'));
-    }
-    if (btnFb) {
-      btnFb.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(buatUrlPollingKanal('fb'));
-    }
-  }
-
-  async function salinTeksPolling(src) {
-    const teks = buatPesanPolling(src);
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(teks);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = teks;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
-      if (typeof toast === 'function') {
-        toast('Teks & link polling disalin. Siap ditempel ke ' + String(src || '').toUpperCase() + '.');
-      }
-    } catch (_) {
-      if (typeof toast === 'function') toast('Gagal menyalin otomatis, salin manual dari address bar.');
-    }
-  }
-
-  perbaruiLinkBerbagiPolling();
-</script>
-
-
-
-
-<script id="pilkades-vote-display-fix">
+  <script id="pilkades-sync-jsonp">
 (function () {
-  var MASTER_CALON_DB = 'PilkadesDataCalonDB';
-  var POLL_STORAGE_KEY = 'pilkades_pringgabaya_poll_v4';
-  var POLL_USER_CHOICE_KEY = 'pilkades_pringgabaya_user_choice_v4';
-  var objectUrls = [];
-  var cachedCalon = [];
-  var isRendering = false;
+  if (window.__PILKADES_SYNC_INITIALIZED__) return;
+  window.__PILKADES_SYNC_INITIALIZED__ = true;
 
-  function esc(v) {
-    return String(v == null ? '' : v)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function revokeUrls() {
-    objectUrls.forEach(function (u) {
-      try { URL.revokeObjectURL(u); } catch (_) {}
-    });
-    objectUrls = [];
-  }
-
-  function buatAvatarSvgDataUri(noUrut, nama) {
-    var label = 'NO. ' + String(noUrut || '');
-    var inisial = String(nama || 'C').trim().charAt(0).toUpperCase() || 'C';
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220">' +
-      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0%" stop-color="#1e3a8a"/><stop offset="100%" stop-color="#9d174d"/></linearGradient></defs>' +
-      '<rect width="220" height="220" fill="url(#g)"/>' +
-      '<circle cx="110" cy="82" r="36" fill="rgba(255,255,255,0.22)"/>' +
-      '<path d="M44 192c8-36 36-56 66-56s58 20 66 56" fill="rgba(255,255,255,0.22)"/>' +
-      '<text x="110" y="94" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="34" font-weight="700">' + inisial + '</text>' +
-      '<text x="110" y="182" text-anchor="middle" fill="#fde68a" font-family="Arial,sans-serif" font-size="18" font-weight="700">' + label + '</text>' +
-      '</svg>';
-    return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
-  }
-
-  function getFallbackCalon() {
-    return [
-      { id: 'calon-1', nama: 'Calon Kepala Desa 01', noUrut: 1, fotoSrc: './calon-1.jpg' },
-      { id: 'calon-2', nama: 'Calon Kepala Desa 02', noUrut: 2, fotoSrc: './calon-2.jpg' },
-      { id: 'calon-3', nama: 'Calon Kepala Desa 03', noUrut: 3, fotoSrc: './calon-3.jpg' },
-      { id: 'calon-4', nama: 'Calon Kepala Desa 04', noUrut: 4, fotoSrc: './calon-4.jpg' },
-      { id: 'calon-5', nama: 'Calon Kepala Desa 05', noUrut: 5, fotoSrc: './calon-5.jpg' }
-    ];
-  }
-
-  function getVotesMap() {
-    try {
-      var raw = localStorage.getItem(POLL_STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  function saveVotesMap(map) {
-    try {
-      localStorage.setItem(POLL_STORAGE_KEY, JSON.stringify(map || {}));
-    } catch (_) {}
-  }
-
-  function getUserChoice() {
-    try {
-      return localStorage.getItem(POLL_USER_CHOICE_KEY) || '';
-    } catch (_) {
-      return '';
-    }
-  }
-
-  function setUserChoice(id) {
-    try {
-      localStorage.setItem(POLL_USER_CHOICE_KEY, String(id || ''));
-    } catch (_) {}
-  }
-
-  function bangunLinkPolling(src) {
-    var base = window.location.origin + window.location.pathname;
-    var kanal = src ? ('?src=' + encodeURIComponent(src)) : '';
-    return base + kanal + '#viewPubFacts';
-  }
-
-  function perbaruiTautanBagikan() {
-    var linkWa = bangunLinkPolling('wa');
-    var linkFb = bangunLinkPolling('fb');
-
-    var btnWa = document.getElementById('btnShareWa');
-    if (btnWa) {
-      btnWa.href = 'https://wa.me/?text=' + encodeURIComponent(
-        'Yuk ikut polling pilihan masyarakat Pilkades Pringgabaya: ' + linkWa
-      );
-    }
-
-    var btnFb = document.getElementById('btnShareFb');
-    if (btnFb) {
-      btnFb.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(linkFb);
-    }
-
-    window.salinTeksPolling = function (kanal) {
-      var targetUrl = bangunLinkPolling(kanal || '');
-      var teks = 'Yuk ikut polling pilihan masyarakat Pilkades Pringgabaya: ' + targetUrl;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(teks).catch(function () {});
-      }
-      if (typeof toast === 'function') {
-        toast('Link polling berhasil disalin.');
-      }
-    };
-  }
-
-  function ensurePollContainers() {
-    var factsInner = document.querySelector('#viewPubFacts .facts-inner') || document.getElementById('viewPubFacts');
-    if (!factsInner) return null;
-
-    var grid = document.getElementById('calonPollingGrid');
-    if (!grid) {
-      grid = document.createElement('div');
-      grid.id = 'calonPollingGrid';
-      grid.className = 'facts-grid';
-      factsInner.appendChild(grid);
-    }
-
-    var summary = document.getElementById('pollTotalSummary');
-    if (!summary) {
-      summary = document.createElement('div');
-      summary.id = 'pollTotalSummary';
-      summary.className = 'poll-total-summary';
-      factsInner.appendChild(summary);
-    }
-
-    return { grid: grid, summary: summary };
-  }
-
-  function openCalonDb() {
-    return new Promise(function (resolve, reject) {
-      if (!('indexedDB' in window)) {
-        reject(new Error('IndexedDB tidak tersedia'));
-        return;
-      }
-      var req = indexedDB.open(MASTER_CALON_DB);
-      req.onsuccess = function () { resolve(req.result); };
-      req.onerror = function () { reject(req.error); };
-    });
-  }
-
-  async function loadCalonFromDb() {
-    var list = [];
-    if (typeof calonAmbilSemua === 'function') {
-      list = await calonAmbilSemua();
-    } else {
-      var db = await openCalonDb();
-      if (!db.objectStoreNames || !db.objectStoreNames.contains('calon')) {
-        return [];
-      }
-      list = await new Promise(function (resolve, reject) {
-        var tx = db.transaction('calon', 'readonly');
-        var req = tx.objectStore('calon').getAll();
-        req.onsuccess = function () {
-          var arr = Array.isArray(req.result) ? req.result : [];
-          arr.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
-          resolve(arr);
-        };
-        req.onerror = function () { reject(req.error); };
-      });
-    }
-
-    var sliced = Array.isArray(list) ? list.slice(0, 5) : [];
-    var items = [];
-
-    for (var i = 0; i < sliced.length; i++) {
-      var rec = sliced[i] || {};
-      var id = rec.id != null ? String(rec.id) : ('calon-' + (i + 1));
-      var nama = rec.nama || rec.namaCalon || rec.namaLengkap || ('Calon ' + (i + 1));
-      var noUrut = rec.noUrut || rec.nomorUrut || rec.urut || (i + 1);
-      var fotoSrc = (typeof rec.fotoUrl === 'string' && rec.fotoUrl) ||
-                      (typeof rec.fotoBase64 === 'string' && rec.fotoBase64) ||
-                      (typeof rec.foto === 'string' && rec.foto) || '';
-
-      if (!fotoSrc) {
-        var media = null;
-        if (typeof calonAmbilMedia === 'function') {
-          media = await calonAmbilMedia(id + ':foto');
-        } else {
-          try {
-            var db2 = await openCalonDb();
-            if (db2.objectStoreNames && db2.objectStoreNames.contains('media')) {
-              media = await new Promise(function (resolve) {
-                var r = db2.transaction('media', 'readonly').objectStore('media').get(id + ':foto');
-                r.onsuccess = function () { resolve(r.result || null); };
-                r.onerror = function () { resolve(null); };
-              });
-            }
-          } catch (_) {}
-        }
-
-        if (media && media.blob) {
-          if (media.blob instanceof Blob || media.blob instanceof File) {
-            var u = URL.createObjectURL(media.blob);
-            objectUrls.push(u);
-            fotoSrc = u;
-          } else if (typeof media.blob === 'string') {
-            fotoSrc = media.blob;
-          }
-        }
-      }
-
-      if (!fotoSrc) {
-        fotoSrc = './calon-' + (i + 1) + '.jpg';
-      }
-
-      items.push({ id: id, nama: nama, noUrut: noUrut, fotoSrc: fotoSrc });
-    }
-
-    return items;
-  }
-
-  window.pilihCalonPolling = function (calonId, calonNama) {
-    if (!calonId) return;
-    if (getUserChoice()) {
-      if (typeof toast === 'function') {
-        toast('Anda sudah memberikan suara pada perangkat ini.');
-      }
-      renderGrid(cachedCalon.length ? cachedCalon : getFallbackCalon());
-      return;
-    }
-
-    var votes = getVotesMap();
-    votes[calonId] = (Number(votes[calonId]) || 0) + 1;
-    saveVotesMap(votes);
-    setUserChoice(calonId);
-
-    if (typeof toast === 'function') {
-      toast('Terima kasih! Pilihan Anda untuk ' + (calonNama || 'calon') + ' telah dicatat.');
-    }
-    renderGrid(cachedCalon.length ? cachedCalon : getFallbackCalon());
-  };
-
-  function renderGrid(items) {
-    if (isRendering) return;
-    isRendering = true;
-    try {
-      var els = ensurePollContainers();
-      if (!els) return;
-
-      var list = (Array.isArray(items) && items.length) ? items : getFallbackCalon();
-      cachedCalon = list;
-
-      var votes = getVotesMap();
-      var userChoice = getUserChoice();
-
-      var totalSuara = list.reduce(function (sum, c, idx) {
-        var key = c.id || ('calon-' + (idx + 1));
-        return sum + (Number(votes[key]) || 0);
-      }, 0);
-
-      var cols = Math.min(list.length, 5);
-      var isDesktop = window.innerWidth >= 768;
-
-      els.grid.style.display = 'grid';
-      els.grid.style.gridTemplateColumns = isDesktop
-        ? 'repeat(' + cols + ', minmax(0, 1fr))'
-        : 'repeat(' + Math.min(cols, 2) + ', minmax(0, 1fr))';
-      els.grid.style.gap = '20px';
-
-      els.grid.innerHTML = list.map(function (c, idx) {
-        var cid = c.id || ('calon-' + (idx + 1));
-        var no = esc(c.noUrut || (idx + 1));
-        var nm = esc(c.nama || ('Calon ' + (idx + 1)));
-        var fallbackUri = esc(buatAvatarSvgDataUri(c.noUrut || (idx + 1), c.nama || 'C'));
-        var src = esc(c.fotoSrc || fallbackUri);
-
-        var count = Number(votes[cid]) || 0;
-        var pct = totalSuara > 0 ? Math.round((count / totalSuara) * 1000) / 10 : 0;
-        var isThisVoted = userChoice === cid;
-
-        var btnLabel = isThisVoted
-          ? 'Pilihan Anda ✓'
-          : (userChoice ? 'Terkunci' : 'Pilih Calon');
-
-        return (
-          '<div class="fact-ring-wrap" data-calon-id="' + esc(cid) + '">' +
-            '<div class="fact-ring calon-ring" onclick="if(typeof bukaHalamanPublik===\'function\')bukaHalamanPublik(\'calon\')" style="cursor:pointer;">' +
-              '<img src="' + src + '" alt="' + nm + '" class="calon-photo-img" onerror="this.onerror=null;this.src=\'' + fallbackUri + '\';">' +
-            '</div>' +
-            '<div class="fact-badge">' + no + '</div>' +
-            '<div class="calon-caption-name">' + nm + '</div>' +
-            '<div class="calon-caption-urut">No. Urut ' + no + '</div>' +
-            '<div class="poll-stat-meta" id="pollCount_' + esc(cid) + '">Total Suara: ' + count + ' (' + pct + '%)</div>' +
-            '<div class="poll-bar-track"><div class="poll-bar-fill" style="width:' + pct + '%;"></div></div>' +
-            '<button type="button" class="poll-vote-btn' + (isThisVoted ? ' voted' : '') + '" ' +
-              (userChoice ? 'disabled ' : '') +
-              'onclick="pilihCalonPolling(\'' + esc(cid) + '\', \'' + nm + '\')">' +
-              btnLabel +
-            '</button>' +
-          '</div>'
-        );
-      }).join('');
-
-      els.summary.textContent = 'Total Semua Suara Masuk: ' + totalSuara + ' Suara';
-    } finally {
-      isRendering = false;
-    }
-  }
-
-  function tampilkanDanGulirPolling(instant) {
-    var section = document.getElementById('viewPubFacts');
-    if (!section) return;
-
-    section.style.display = 'block';
-    section.style.visibility = 'visible';
-    section.style.opacity = '1';
-
-    var target = document.getElementById('calonPollingGrid') ||
-                 document.getElementById('sharePollingBox') ||
-                 section;
-
-    var rect = target.getBoundingClientRect();
-    var offsetTop = 84;
-    var y = rect.top + (window.pageYOffset || document.documentElement.scrollTop || 0) - offsetTop;
-    if (y < 0) y = 0;
-
-    try {
-      window.scrollTo({ top: y, behavior: instant ? 'auto' : 'smooth' });
-    } catch (_) {
-      window.scrollTo(0, y);
-    }
-  }
-
-  function cekTujuanDariUrl() {
-    var h = (window.location.hash || '').toLowerCase();
-    var full = (window.location.href || '').toLowerCase();
-    var q = new URLSearchParams(window.location.search);
-    if (h.indexOf('viewpubfacts') !== -1 || full.indexOf('viewpubfacts') !== -1 || q.has('src')) {
-      [120, 450, 900].forEach(function (ms, i) {
-        setTimeout(function () {
-          tampilkanDanGulirPolling(i === 0);
-        }, ms);
-      });
-    }
-  }
-
-  async function syncCalon() {
-    revokeUrls();
-    renderGrid(getFallbackCalon());
-    try {
-      var data = await loadCalonFromDb();
-      if (data && data.length) {
-        renderGrid(data);
-      }
-    } catch (_) {
-      renderGrid(getFallbackCalon());
-    }
-  }
-
-  function pasangObserverGrid() {
-    var grid = document.getElementById('calonPollingGrid');
-    if (!grid || typeof MutationObserver === 'undefined') return;
-    var obs = new MutationObserver(function () {
-      if (!isRendering && !grid.querySelector('.poll-stat-meta')) {
-        renderGrid(cachedCalon.length ? cachedCalon : getFallbackCalon());
-      }
-    });
-    obs.observe(grid, { childList: true });
-  }
-
-  window.renderFotoCalonSesuaiMaster = syncCalon;
-
-  function init() {
-    perbaruiTautanBagikan();
-    syncCalon();
-    pasangObserverGrid();
-    cekTujuanDariUrl();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-  window.addEventListener('load', function () {
-    syncCalon();
-    pasangObserverGrid();
-    cekTujuanDariUrl();
-  });
-  window.addEventListener('hashchange', cekTujuanDariUrl);
-  window.addEventListener('focus', syncCalon);
-  window.addEventListener('resize', function () {
-    renderGrid(cachedCalon.length ? cachedCalon : getFallbackCalon());
-  });
-})();
-</script>
-<script id="pilkades-reset-uji-coba">
-(function () {
-  window.resetUjiCobaPolling = function () {
-    try {
-      localStorage.removeItem('pilkades_pringgabaya_user_choice_v4');
-      localStorage.removeItem('pilkades_pringgabaya_poll_v4');
-      localStorage.removeItem('pilkades_pringgabaya_user_choice_v1');
-      localStorage.removeItem('pilkades_pringgabaya_poll_v1');
-    } catch (_) {}
-    if (typeof toast === 'function') {
-      toast('Status uji coba polling di perangkat ini direset.');
-    }
-    window.location.reload();
-  };
-
-  try {
-    var p = new URLSearchParams(window.location.search);
-    if (p.get('reset_poll') === '1') {
-      localStorage.removeItem('pilkades_pringgabaya_user_choice_v4');
-      localStorage.removeItem('pilkades_pringgabaya_poll_v4');
-      localStorage.removeItem('pilkades_pringgabaya_user_choice_v1');
-      localStorage.removeItem('pilkades_pringgabaya_poll_v1');
-    }
-  } catch (_) {}
-})();
-</script>
-<script id="pilkades-kirim-suara-robust">
-(function () {
-  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec';
-  var USER_KEY = 'pilkades_pringgabaya_user_choice_v4';
-  var POLL_KEY = 'pilkades_pringgabaya_poll_v4';
-  var busy = false;
-
-  function bacaChoice() {
-    try { return localStorage.getItem(USER_KEY) || ''; } catch (_) { return ''; }
-  }
-
-  function simpanChoice(id) {
-    try { localStorage.setItem(USER_KEY, String(id || '')); } catch (_) {}
-  }
-
-  function bacaVotesLocal() {
-    try {
-      var r = localStorage.getItem(POLL_KEY);
-      return r ? JSON.parse(r) : {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  function simpanVotesLocal(obj) {
-    try { localStorage.setItem(POLL_KEY, JSON.stringify(obj || {})); } catch (_) {}
-  }
-
-  function tampilkanPesan(msg) {
-    if (typeof toast === 'function') {
-      toast(msg);
-    }
-    var sum = document.getElementById('pollTotalSummary');
-    if (sum) {
-      var note = document.getElementById('pollSyncStatusNote');
-      if (!note) {
-        note = document.createElement('div');
-        note.id = 'pollSyncStatusNote';
-        note.style.cssText = 'margin-top:6px;font-size:0.75rem;font-weight:700;color:#fde68a;';
-        sum.parentNode.insertBefore(note, sum.nextSibling);
-      }
-      note.textContent = msg;
-    }
-  }
-
-  async function muatRekapTerbaru() {
-    try {
-      var res = await fetch(ENDPOINT + '?t=' + Date.now(), {
-        method: 'GET',
-        cache: 'no-store'
-      });
-      var data = await res.json();
-      if (data && data.ok && data.counts) {
-        simpanVotesLocal(data.counts);
-        if (typeof window.renderFotoCalonSesuaiMaster === 'function') {
-          window.renderFotoCalonSesuaiMaster();
-        }
-        return data;
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  window.pilihCalonPolling = async function (calonId, calonNama) {
-    if (!calonId || busy) return;
-    if (bacaChoice()) {
-      tampilkanPesan('Perangkat ini sudah mengirimkan suara sebelumnya.');
-      return;
-    }
-
-    busy = true;
-    var localVotes = bacaVotesLocal();
-    localVotes[calonId] = (Number(localVotes[calonId]) || 0) + 1;
-    simpanVotesLocal(localVotes);
-    simpanChoice(calonId);
-
-    if (typeof window.renderFotoCalonSesuaiMaster === 'function') {
-      window.renderFotoCalonSesuaiMaster();
-    }
-    tampilkanPesan('Mengirim suara ' + (calonNama || calonId) + ' ke rekap...');
-
-    var payload = JSON.stringify({
-      calonId: calonId,
-      calonNama: calonNama || '',
-      src: (new URLSearchParams(window.location.search).get('src')) || 'web',
-      ua: navigator.userAgent || ''
-    });
-
-    try {
-      var res = await fetch(ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: payload
-      });
-      var data = await res.json();
-      if (data && data.ok) {
-        if (data.counts) simpanVotesLocal(data.counts);
-        if (typeof window.renderFotoCalonSesuaiMaster === 'function') {
-          window.renderFotoCalonSesuaiMaster();
-        }
-        tampilkanPesan('Suara tersimpan ke rekap bersama.');
-      } else {
-        await muatRekapTerbaru();
-        tampilkanPesan('Suara dikirim; periksa izin Web App Google Sheets jika belum bertambah.');
-      }
-    } catch (_) {
-      try {
-        await fetch(ENDPOINT, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: payload
-        });
-        setTimeout(function () {
-          muatRekapTerbaru().then(function (d) {
-            if (d && d.ok) {
-              tampilkanPesan('Suara tersimpan ke rekap bersama.');
-            } else {
-              tampilkanPesan('Permintaan dikirim; cek tab Suara di Google Sheets atau akses Web App.');
-            }
-          });
-        }, 900);
-      } catch (err2) {
-        tampilkanPesan('Gagal mengirim suara ke server: ' + (err2 && err2.message ? err2.message : 'cek koneksi'));
-      }
-    } finally {
-      busy = false;
-    }
-  };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', muatRekapTerbaru);
-  } else {
-    muatRekapTerbaru();
-  }
-})();
-</script>
-  <script>
-(function () {
   const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
 
   const DAFTAR_CALON = [
-    { id: "calon-1", no: 1, nama: "MUSTAKIM" },
-    { id: "calon-2", no: 2, nama: "SUTIMAN, SH" },
-    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep" },
-    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH" },
-    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd" }
-  ];
-
-  // Pemetaan ID lama / UUID yang mengarah ke calon resmi
-  const ALIAS_CALON_ID = {
-    "9e8c4c5f-7c16-4d5c-9a8a-d36774b237ff": "calon-4"
-  };
-
-  function normalisasiCalonId(rawId, rawNama) {
-    const idStr = String(rawId || "").trim().toLowerCase();
-    const namaStr = String(rawNama || "").trim().toLowerCase();
-
-    if (ALIAS_CALON_ID[idStr]) {
-      return ALIAS_CALON_ID[idStr];
-    }
-
-    const m = idStr.match(/(?:calon[-_\s]*)?([1-5])$/);
-    if (m) return "calon-" + m[1];
-
-    if (namaStr.includes("mustakim")) return "calon-1";
-    if (namaStr.includes("sutiman")) return "calon-2";
-    if (namaStr.includes("gupran")) return "calon-3";
-    if (namaStr.includes("herman") || namaStr.includes("sugandi")) return "calon-4";
-    if (namaStr.includes("lalu sudi") || namaStr.includes("sudi")) return "calon-5";
-
-    return idStr;
-  }
-
-  function ambilPilihanLokal() {
-    try {
-      return localStorage.getItem(STORAGE_CHOICE_KEY) || "";
-    } catch (_) {
-      return "";
-    }
-  }
-
-  function simpanPilihanLokal(calonId) {
-    try {
-      localStorage.setItem(STORAGE_CHOICE_KEY, calonId);
-    } catch (_) {}
-  }
-
-  function terapkanTampilanRekap(data) {
-    const counts = {};
-    DAFTAR_CALON.forEach((c) => { counts[c.id] = 0; });
-
-    if (data && data.counts && typeof data.counts === "object") {
-      Object.keys(data.counts).forEach((k) => {
-        const cid = normalisasiCalonId(k, "");
-        if (cid in counts) {
-          counts[cid] += Number(data.counts[k]) || 0;
-        }
-      });
-    }
-
-    const totalSuara = Object.values(counts).reduce((a, b) => a + b, 0);
-    const pilihanUser = ambilPilihanLokal();
-    const semuaElemen = Array.from(document.querySelectorAll("p, span, div, button, strong, small"));
-
-    DAFTAR_CALON.forEach((calon) => {
-      const suara = counts[calon.id] || 0;
-      const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
-
-      const labelTarget = semuaElemen.find((el) => {
-        if (!el.textContent) return false;
-        const txt = el.textContent.trim();
-        return /^Total Suara:\s*\d+\s*\(\d+%\)$/i.test(txt) &&
-               el.closest("section, article, div")?.textContent?.includes(calon.nama);
-      });
-
-      if (labelTarget) {
-        labelTarget.textContent = `Total Suara: ${suara} (${persen}%)`;
-      }
-
-      const kartu = semuaElemen.find((el) =>
-        (el.tagName === "DIV" || el.tagName === "ARTICLE") &&
-        el.textContent &&
-        el.textContent.includes(calon.nama) &&
-        el.querySelector("button")
-      );
-
-      if (kartu) {
-        const btn = kartu.querySelector("button");
-        if (btn) {
-          btn.dataset.calonId = calon.id;
-          if (pilihanUser) {
-            if (pilihanUser === calon.id) {
-              btn.textContent = "Pilihan Anda ✓";
-              btn.disabled = true;
-            } else {
-              btn.textContent = "Terkunci";
-              btn.disabled = true;
-            }
-          } else {
-            btn.disabled = false;
-          }
-        }
-      }
-    });
-
-    const totalEl = semuaElemen.find((el) =>
-      el.children.length === 0 &&
-      el.textContent &&
-      /Total Semua Suara Masuk:\s*\d+\s*Suara/i.test(el.textContent.trim())
-    );
-    if (totalEl) {
-      totalEl.textContent = `Total Semua Suara Masuk: ${totalSuara} Suara`;
-    }
-  }
-
-  function muatRekapJSONP() {
-    return new Promise((resolve) => {
-      const cbName = "__pilkadesRekapCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-      const script = document.createElement("script");
-      const timer = setTimeout(() => {
-        cleanup();
-        resolve(null);
-      }, 7000);
-
-      function cleanup() {
-        clearTimeout(timer);
-        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-      }
-
-      window[cbName] = function (payload) {
-        cleanup();
-        resolve(payload);
-      };
-
-      script.src = `${POLL_ENDPOINT}?callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
-      script.async = true;
-      script.onerror = () => {
-        cleanup();
-        resolve(null);
-      };
-      document.body.appendChild(script);
-    });
-  }
-
-  async function sinkronkanRekap() {
-    const data = await muatRekapJSONP();
-    if (data && data.ok) {
-      terapkanTampilanRekap(data);
-    } else {
-      terapkanTampilanRekap({ counts: {}, totalSuara: 0 });
-    }
-  }
-
-  async function kirimSuaraKeSheets(calon) {
-    try {
-      await fetch(POLL_ENDPOINT, {
-        method: "POST",
-        mode: "no-cors",
-        redirect: "follow",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          calonId: calon.id,
-          calonNama: calon.nama,
-          src: "web-polling",
-          ua: navigator.userAgent
-        })
-      });
-    } catch (err) {
-      console.error("Gagal mengirim suara:", err);
-    }
-
-    setTimeout(sinkronkanRekap, 900);
-  }
-
-  function pasangEventKlikCalon() {
-    document.addEventListener("click", async (ev) => {
-      const btn = ev.target.closest("button");
-      if (!btn || btn.disabled) return;
-
-      const wadah = btn.closest("div, article, section") || document.body;
-      const teksWadah = wadah.textContent || "";
-
-      const calon = DAFTAR_CALON.find((c) =>
-        teksWadah.includes(c.nama) || new RegExp(`No\\.\\s*Urut\\s*${c.no}\\b`, "i").test(teksWadah)
-      );
-
-      if (!calon) return;
-      if (ambilPilihanLokal()) return;
-
-      simpanPilihanLokal(calon.id);
-      terapkanTampilanRekap({ counts: {}, totalSuara: 0 });
-      await kirimSuaraKeSheets(calon);
-    }, true);
-  }
-
-  window.addEventListener("DOMContentLoaded", () => {
-    pasangEventKlikCalon();
-    sinkronkanRekap();
-  });
-})();
-</script>
-  <script>
-(function () {
-  const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
-  const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
-
-  const DAFTAR_CALON = [
-    { id: "calon-1", no: 1, nama: "MUSTAKIM" },
-    { id: "calon-2", no: 2, nama: "SUTIMAN, SH" },
-    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep" },
-    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH" },
-    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd" }
-  ];
-
-  const ALIAS_CALON_ID = {
-    "9e8c4c5f-7c16-4d5c-9a8a-d36774b237ff": "calon-4"
-  };
-
-  function normalisasiCalonId(rawId, rawNama) {
-    const idStr = String(rawId || "").trim().toLowerCase();
-    const namaStr = String(rawNama || "").trim().toLowerCase();
-
-    if (ALIAS_CALON_ID[idStr]) return ALIAS_CALON_ID[idStr];
-
-    const m = idStr.match(/(?:calon[-_\s]*)?([1-5])$/);
-    if (m) return "calon-" + m[1];
-
-    if (namaStr.includes("mustakim")) return "calon-1";
-    if (namaStr.includes("sutiman")) return "calon-2";
-    if (namaStr.includes("gupran")) return "calon-3";
-    if (namaStr.includes("herman") || namaStr.includes("sugandi")) return "calon-4";
-    if (namaStr.includes("lalu sudi") || namaStr.includes("sudi")) return "calon-5";
-
-    return idStr;
-  }
-
-  function ambilPilihanLokal() {
-    try {
-      return localStorage.getItem(STORAGE_CHOICE_KEY) || "";
-    } catch (_) {
-      return "";
-    }
-  }
-
-  function simpanPilihanLokal(calonId) {
-    try {
-      localStorage.setItem(STORAGE_CHOICE_KEY, calonId);
-    } catch (_) {}
-  }
-
-  function cariKartuCalon(calon) {
-    const kandidat = Array.from(document.querySelectorAll("div, article, section")).filter((el) => {
-      const teks = (el.textContent || "").trim();
-      const punyaNama = teks.includes(calon.nama);
-      const punyaNo = new RegExp(`No\\.\\s*Urut\\s*${calon.no}\\b`, "i").test(teks);
-      const punyaSuara = /Total\s*Suara\s*:/i.test(teks);
-      const bukanShare = !/Sebarkan polling/i.test(teks);
-      return punyaNama && punyaNo && punyaSuara && bukanShare;
-    });
-
-    if (!kandidat.length) return null;
-    kandidat.sort((a, b) => a.textContent.length - b.textContent.length);
-    return kandidat[0];
-  }
-
-  function terapkanTampilanRekap(data) {
-    const counts = {};
-    DAFTAR_CALON.forEach((c) => { counts[c.id] = 0; });
-
-    if (data && data.counts && typeof data.counts === "object") {
-      Object.keys(data.counts).forEach((k) => {
-        const cid = normalisasiCalonId(k, "");
-        if (cid in counts) {
-          counts[cid] += Number(data.counts[k]) || 0;
-        }
-      });
-    }
-
-    const totalSuara = Object.values(counts).reduce((a, b) => a + b, 0);
-    const pilihanUser = ambilPilihanLokal();
-
-    DAFTAR_CALON.forEach((calon) => {
-      const suara = counts[calon.id] || 0;
-      const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
-      const kartu = cariKartuCalon(calon);
-      if (!kartu) return;
-
-      const labelSuara = Array.from(kartu.querySelectorAll("p, span, div, strong, small")).find((el) =>
-        el.children.length === 0 && /^Total\s*Suara\s*:/i.test((el.textContent || "").trim())
-      );
-      if (labelSuara) {
-        labelSuara.textContent = `Total Suara: ${suara} (${persen}%)`;
-      }
-
-      const btn = kartu.querySelector("button");
-      if (btn) {
-        btn.dataset.calonId = calon.id;
-        if (pilihanUser) {
-          if (pilihanUser === calon.id) {
-            btn.textContent = "Pilihan Anda ✓";
-            btn.disabled = true;
-          } else {
-            btn.textContent = "Terkunci";
-            btn.disabled = true;
-          }
-        } else {
-          btn.disabled = false;
-        }
-      }
-    });
-
-    const totalEl = Array.from(document.querySelectorAll("p, span, div, strong, small, h1, h2, h3, h4")).find((el) =>
-      el.children.length === 0 && /Total\s*Semua\s*Suara\s*Masuk\s*:/i.test((el.textContent || "").trim())
-    );
-    if (totalEl) {
-      totalEl.textContent = `Total Semua Suara Masuk: ${totalSuara} Suara`;
-    }
-  }
-
-  function muatRekapJSONP() {
-    return new Promise((resolve) => {
-      const cbName = "__pilkadesRekapCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-      const script = document.createElement("script");
-      const timer = setTimeout(() => {
-        cleanup();
-        resolve(null);
-      }, 7000);
-
-      function cleanup() {
-        clearTimeout(timer);
-        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-      }
-
-      window[cbName] = function (payload) {
-        cleanup();
-        resolve(payload);
-      };
-
-      script.src = `${POLL_ENDPOINT}?callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
-      script.async = true;
-      script.onerror = () => {
-        cleanup();
-        resolve(null);
-      };
-      document.body.appendChild(script);
-    });
-  }
-
-  async function sinkronkanRekap() {
-    const data = await muatRekapJSONP();
-    if (data && data.ok) {
-      terapkanTampilanRekap(data);
-    }
-  }
-
-  async function kirimSuaraKeSheets(calon) {
-    try {
-      await fetch(POLL_ENDPOINT, {
-        method: "POST",
-        mode: "no-cors",
-        redirect: "follow",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          calonId: calon.id,
-          calonNama: calon.nama,
-          src: "web-polling",
-          ua: navigator.userAgent
-        })
-      });
-    } catch (err) {
-      console.error("Gagal mengirim suara:", err);
-    }
-
-    setTimeout(sinkronkanRekap, 1000);
-  }
-
-  function pasangEventKlikCalon() {
-    document.addEventListener("click", async (ev) => {
-      const btn = ev.target.closest("button");
-      if (!btn || btn.disabled) return;
-
-      const calon = DAFTAR_CALON.find((c) => {
-        const kartu = cariKartuCalon(c);
-        return kartu && kartu.contains(btn);
-      });
-
-      if (!calon) return;
-      if (ambilPilihanLokal()) return;
-
-      simpanPilihanLokal(calon.id);
-      await kirimSuaraKeSheets(calon);
-    }, true);
-  }
-
-  window.addEventListener("DOMContentLoaded", () => {
-    pasangEventKlikCalon();
-    sinkronkanRekap();
-  });
-})();
-</script>
-  <script>
-(function () {
-  const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
-  const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
-
-  const DAFTAR_CALON = [
-    { id: "calon-1", no: 1, nama: "MUSTAKIM" },
-    { id: "calon-2", no: 2, nama: "SUTIMAN, SH" },
-    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep" },
-    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH" },
-    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd" }
+    { id: "calon-1", no: 1, nama: "MUSTAKIM", kunci: ["mustakim"] },
+    { id: "calon-2", no: 2, nama: "SUTIMAN, SH", kunci: ["sutiman"] },
+    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep", kunci: ["gupran"] },
+    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH", kunci: ["herman", "sugandi"] },
+    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd", kunci: ["lalu sudi", "sudi"] }
   ];
 
   const ALIAS_CALON_ID = {
@@ -2402,7 +1021,7 @@
   };
 
   let dataRekapTerakhir = null;
-  let sedangMenerapkan = false;
+  let sedangUpdate = false;
 
   function normalisasiCalonId(rawId, rawNama) {
     const idStr = String(rawId || "").trim().toLowerCase();
@@ -2413,12 +1032,9 @@
     const m = idStr.match(/(?:calon[-_\s]*)?([1-5])$/);
     if (m) return "calon-" + m[1];
 
-    if (namaStr.includes("mustakim")) return "calon-1";
-    if (namaStr.includes("sutiman")) return "calon-2";
-    if (namaStr.includes("gupran")) return "calon-3";
-    if (namaStr.includes("herman") || namaStr.includes("sugandi")) return "calon-4";
-    if (namaStr.includes("lalu sudi") || namaStr.includes("sudi")) return "calon-5";
-
+    for (const c of DAFTAR_CALON) {
+      if (c.kunci.some((k) => namaStr.includes(k))) return c.id;
+    }
     return idStr;
   }
 
@@ -2436,24 +1052,53 @@
     } catch (_) {}
   }
 
-  function cariKartuCalon(calon) {
-    const kandidat = Array.from(document.querySelectorAll("div, article, section")).filter((el) => {
-      const teks = (el.textContent || "").trim();
-      const punyaNama = teks.includes(calon.nama);
-      const punyaNo = new RegExp(`No\\.\\s*Urut\\s*${calon.no}\\b`, "i").test(teks);
-      const punyaSuara = /Total\s*Suara\s*:/i.test(teks);
-      const bukanShare = !/Sebarkan polling/i.test(teks);
-      return punyaNama && punyaNo && punyaSuara && bukanShare;
-    });
-
-    if (!kandidat.length) return null;
-    kandidat.sort((a, b) => a.textContent.length - b.textContent.length);
-    return kandidat[0];
+  function cocokkanCalonDariTeks(teks) {
+    const clean = String(teks || "").replace(/\s+/g, " ").trim().toLowerCase();
+    for (const c of DAFTAR_CALON) {
+      if (c.kunci.some((k) => clean.includes(k))) return c;
+    }
+    const mNo = clean.match(/\bno\.?\s*urut\s*([1-5])\b/i);
+    if (mNo) {
+      return DAFTAR_CALON.find((c) => c.no === Number(mNo[1])) || null;
+    }
+    return null;
   }
 
-  function terapkanTampilanRekap(data) {
-    if (!data || sedangMenerapkan) return;
-    sedangMenerapkan = true;
+  function temukanCalonUntukElemen(el) {
+    let curr = el;
+    for (let i = 0; i < 6 && curr && curr !== document.body; i++) {
+      curr = curr.parentElement;
+      if (!curr) break;
+      const teks = (curr.innerText || curr.textContent || "").replace(/\s+/g, " ").trim();
+      if (/sebarkan polling/i.test(teks)) return null;
+      const calon = cocokkanCalonDariTeks(teks);
+      if (calon) {
+        const jumlahCalonCocok = DAFTAR_CALON.filter((c) =>
+          c.kunci.some((k) => teks.toLowerCase().includes(k))
+        ).length;
+        if (jumlahCalonCocok === 1) return calon;
+      }
+    }
+    return null;
+  }
+
+  function bersihkanTombolShareNyasar() {
+    const areaShare = Array.from(document.querySelectorAll("div, section, p")).find((el) =>
+      /sebarkan polling/i.test(el.textContent || "") && (el.textContent || "").length < 400
+    );
+    if (!areaShare) return;
+
+    areaShare.querySelectorAll("button").forEach((btn) => {
+      const label = (btn.textContent || "").trim();
+      if (/^(terkunci|pilihan anda)/i.test(label)) {
+        btn.remove();
+      }
+    });
+  }
+
+  function terapkanRekap(data) {
+    if (!data || sedangUpdate || !document.body) return;
+    sedangUpdate = true;
 
     try {
       const counts = {};
@@ -2471,44 +1116,47 @@
       const totalSuara = Object.values(counts).reduce((a, b) => a + b, 0);
       const pilihanUser = ambilPilihanLokal();
 
-      DAFTAR_CALON.forEach((calon) => {
-        const suara = counts[calon.id] || 0;
-        const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
-        const kartu = cariKartuCalon(calon);
-        if (!kartu) return;
+      bersihkanTombolShareNyasar();
 
-        const targetText = `Total Suara: ${suara} (${persen}%)`;
-        const labelSuara = Array.from(kartu.querySelectorAll("p, span, div, strong, small")).find((el) =>
-          el.children.length === 0 && /^Total\s*Suara\s*:/i.test((el.textContent || "").trim())
-        );
-        if (labelSuara && labelSuara.textContent !== targetText) {
-          labelSuara.textContent = targetText;
+      const semuaLeaf = Array.from(document.querySelectorAll("p, span, div, strong, small, b, label"));
+      semuaLeaf.forEach((el) => {
+        if (el.children.length > 0) return;
+        const teks = (el.textContent || "").replace(/\s+/g, " ").trim();
+
+        if (/^total\s+semua\s+suara\s+masuk\s*:/i.test(teks)) {
+          const targetTotal = `Total Semua Suara Masuk: ${totalSuara} Suara`;
+          if (el.textContent !== targetTotal) el.textContent = targetTotal;
+          return;
         }
 
-        const btn = kartu.querySelector("button");
-        if (btn) {
-          btn.dataset.calonId = calon.id;
-          if (pilihanUser) {
-            const labelBtn = pilihanUser === calon.id ? "Pilihan Anda ✓" : "Terkunci";
-            if (btn.textContent !== labelBtn) btn.textContent = labelBtn;
-            btn.disabled = true;
-          } else {
-            btn.disabled = false;
+        if (/^total\s+suara\s*:/i.test(teks)) {
+          const calon = temukanCalonUntukElemen(el);
+          if (calon) {
+            const suara = counts[calon.id] || 0;
+            const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
+            const targetCalon = `Total Suara: ${suara} (${persen}%)`;
+            if (el.textContent !== targetCalon) el.textContent = targetCalon;
           }
         }
       });
 
-      const targetTotal = `Total Semua Suara Masuk: ${totalSuara} Suara`;
-      const totalEl = Array.from(document.querySelectorAll("p, span, div, strong, small, h1, h2, h3, h4")).find((el) =>
-        el.children.length === 0 && /Total\s*Semua\s*Suara\s*Masuk\s*:/i.test((el.textContent || "").trim())
-      );
-      if (totalEl && totalEl.textContent !== targetTotal) {
-        totalEl.textContent = targetTotal;
+      if (pilihanUser) {
+        document.querySelectorAll("button").forEach((btn) => {
+          const teksBtn = (btn.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+          if (teksBtn === "terkunci" || teksBtn.startsWith("pilihan anda")) {
+            const calon = temukanCalonUntukElemen(btn);
+            if (calon) {
+              const labelBaru = calon.id === pilihanUser ? "Pilihan Anda ✓" : "Terkunci";
+              if (btn.textContent !== labelBaru) btn.textContent = labelBaru;
+              btn.disabled = true;
+            }
+          }
+        });
       }
     } finally {
       setTimeout(() => {
-        sedangMenerapkan = false;
-      }, 50);
+        sedangUpdate = false;
+      }, 60);
     }
   }
 
@@ -2546,7 +1194,7 @@
     const data = await muatRekapJSONP();
     if (data && data.ok) {
       dataRekapTerakhir = data;
-      terapkanTampilanRekap(dataRekapTerakhir);
+      terapkanRekap(dataRekapTerakhir);
     }
   }
 
@@ -2575,12 +1223,7 @@
     document.addEventListener("click", async (ev) => {
       const btn = ev.target.closest("button");
       if (!btn || btn.disabled) return;
-
-      const calon = DAFTAR_CALON.find((c) => {
-        const kartu = cariKartuCalon(c);
-        return kartu && kartu.contains(btn);
-      });
-
+      const calon = temukanCalonUntukElemen(btn);
       if (!calon) return;
       if (ambilPilihanLokal()) return;
 
@@ -2591,8 +1234,8 @@
 
   function pasangPenjagaTampilan() {
     const observer = new MutationObserver(() => {
-      if (dataRekapTerakhir && !sedangMenerapkan) {
-        terapkanTampilanRekap(dataRekapTerakhir);
+      if (dataRekapTerakhir && !sedangUpdate) {
+        terapkanRekap(dataRekapTerakhir);
       }
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -2606,7 +1249,7 @@
 
   window.addEventListener("load", () => {
     if (dataRekapTerakhir) {
-      terapkanTampilanRekap(dataRekapTerakhir);
+      terapkanRekap(dataRekapTerakhir);
     } else {
       sinkronkanRekap();
     }
