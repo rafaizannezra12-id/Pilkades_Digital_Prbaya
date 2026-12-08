@@ -1840,5 +1840,142 @@
   } catch (_) {}
 })();
 </script>
+<script id="pilkades-kirim-suara-robust">
+(function () {
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbwrVjplo1-hUyJUh9kbwg5EIPxPDK6ZUj1_k8cQDkBl4j-rYUqVWkqWP__QYQaGKsED/exec';
+  var USER_KEY = 'pilkades_pringgabaya_user_choice_v2';
+  var POLL_KEY = 'pilkades_pringgabaya_poll_v2';
+  var busy = false;
+
+  function bacaChoice() {
+    try { return localStorage.getItem(USER_KEY) || ''; } catch (_) { return ''; }
+  }
+
+  function simpanChoice(id) {
+    try { localStorage.setItem(USER_KEY, String(id || '')); } catch (_) {}
+  }
+
+  function bacaVotesLocal() {
+    try {
+      var r = localStorage.getItem(POLL_KEY);
+      return r ? JSON.parse(r) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function simpanVotesLocal(obj) {
+    try { localStorage.setItem(POLL_KEY, JSON.stringify(obj || {})); } catch (_) {}
+  }
+
+  function tampilkanPesan(msg) {
+    if (typeof toast === 'function') {
+      toast(msg);
+    }
+    var sum = document.getElementById('pollTotalSummary');
+    if (sum) {
+      var note = document.getElementById('pollSyncStatusNote');
+      if (!note) {
+        note = document.createElement('div');
+        note.id = 'pollSyncStatusNote';
+        note.style.cssText = 'margin-top:6px;font-size:0.75rem;font-weight:700;color:#fde68a;';
+        sum.parentNode.insertBefore(note, sum.nextSibling);
+      }
+      note.textContent = msg;
+    }
+  }
+
+  async function muatRekapTerbaru() {
+    try {
+      var res = await fetch(ENDPOINT + '?t=' + Date.now(), {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      var data = await res.json();
+      if (data && data.ok && data.counts) {
+        simpanVotesLocal(data.counts);
+        if (typeof window.renderFotoCalonSesuaiMaster === 'function') {
+          window.renderFotoCalonSesuaiMaster();
+        }
+        return data;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  window.pilihCalonPolling = async function (calonId, calonNama) {
+    if (!calonId || busy) return;
+    if (bacaChoice()) {
+      tampilkanPesan('Perangkat ini sudah mengirimkan suara sebelumnya.');
+      return;
+    }
+
+    busy = true;
+    var localVotes = bacaVotesLocal();
+    localVotes[calonId] = (Number(localVotes[calonId]) || 0) + 1;
+    simpanVotesLocal(localVotes);
+    simpanChoice(calonId);
+
+    if (typeof window.renderFotoCalonSesuaiMaster === 'function') {
+      window.renderFotoCalonSesuaiMaster();
+    }
+    tampilkanPesan('Mengirim suara ' + (calonNama || calonId) + ' ke rekap...');
+
+    var payload = JSON.stringify({
+      calonId: calonId,
+      calonNama: calonNama || '',
+      src: (new URLSearchParams(window.location.search).get('src')) || 'web',
+      ua: navigator.userAgent || ''
+    });
+
+    try {
+      var res = await fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: payload
+      });
+      var data = await res.json();
+      if (data && data.ok) {
+        if (data.counts) simpanVotesLocal(data.counts);
+        if (typeof window.renderFotoCalonSesuaiMaster === 'function') {
+          window.renderFotoCalonSesuaiMaster();
+        }
+        tampilkanPesan('Suara tersimpan ke rekap bersama.');
+      } else {
+        await muatRekapTerbaru();
+        tampilkanPesan('Suara dikirim; periksa izin Web App Google Sheets jika belum bertambah.');
+      }
+    } catch (_) {
+      try {
+        await fetch(ENDPOINT, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payload
+        });
+        setTimeout(function () {
+          muatRekapTerbaru().then(function (d) {
+            if (d && d.ok) {
+              tampilkanPesan('Suara tersimpan ke rekap bersama.');
+            } else {
+              tampilkanPesan('Permintaan dikirim; cek tab Suara di Google Sheets atau akses Web App.');
+            }
+          });
+        }, 900);
+      } catch (err2) {
+        tampilkanPesan('Gagal mengirim suara ke server: ' + (err2 && err2.message ? err2.message : 'cek koneksi'));
+      }
+    } finally {
+      busy = false;
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', muatRekapTerbaru);
+  } else {
+    muatRekapTerbaru();
+  }
+})();
+</script>
 </body>
 </html>
