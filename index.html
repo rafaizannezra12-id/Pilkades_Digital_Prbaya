@@ -1424,8 +1424,8 @@
 <script id="pilkades-vote-display-fix">
 (function () {
   var MASTER_CALON_DB = 'PilkadesDataCalonDB';
-  var POLL_STORAGE_KEY = 'pilkades_pringgabaya_poll_v1';
-  var POLL_USER_CHOICE_KEY = 'pilkades_pringgabaya_user_choice_v1';
+  var POLL_STORAGE_KEY = 'pilkades_pringgabaya_poll_v2';
+  var POLL_USER_CHOICE_KEY = 'pilkades_pringgabaya_user_choice_v2';
   var objectUrls = [];
   var cachedCalon = [];
   var isRendering = false;
@@ -1812,6 +1812,32 @@
   window.addEventListener('resize', function () {
     renderGrid(cachedCalon.length ? cachedCalon : getFallbackCalon());
   });
+})();
+</script>
+<script id="pilkades-reset-uji-coba">
+(function () {
+  window.resetUjiCobaPolling = function () {
+    try {
+      localStorage.removeItem('pilkades_pringgabaya_user_choice_v2');
+      localStorage.removeItem('pilkades_pringgabaya_poll_v2');
+      localStorage.removeItem('pilkades_pringgabaya_user_choice_v1');
+      localStorage.removeItem('pilkades_pringgabaya_poll_v1');
+    } catch (_) {}
+    if (typeof toast === 'function') {
+      toast('Status uji coba polling di perangkat ini direset.');
+    }
+    window.location.reload();
+  };
+
+  try {
+    var p = new URLSearchParams(window.location.search);
+    if (p.get('reset_poll') === '1') {
+      localStorage.removeItem('pilkades_pringgabaya_user_choice_v2');
+      localStorage.removeItem('pilkades_pringgabaya_poll_v2');
+      localStorage.removeItem('pilkades_pringgabaya_user_choice_v1');
+      localStorage.removeItem('pilkades_pringgabaya_poll_v1');
+    }
+  } catch (_) {}
 })();
 </script>
 </body>
