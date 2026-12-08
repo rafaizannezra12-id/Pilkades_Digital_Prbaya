@@ -1017,7 +1017,10 @@ async function publikasiIndexMuatDariServer() {
 
 function publikasiIndexAktif(id){
   const d = publikasiIndexBaca();
-  return !!(d.builtins && d.builtins[id] === true);
+  if (d && d.builtins && typeof d.builtins[id] === 'boolean') {
+    return d.builtins[id];
+  }
+  return ['profil-calon', 'cek-dps-dpt', 'rekap-dps', 'cek-hadir', 'quick-count'].includes(id);
 }
 
 function publikasiMenuSlides(){
