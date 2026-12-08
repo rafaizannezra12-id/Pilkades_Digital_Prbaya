@@ -571,6 +571,49 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
       }
     }
+      .fact-ring.calon-ring {
+      width: 104px;
+      height: 104px;
+      padding: 0;
+      overflow: hidden;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.12);
+      position: relative;
+    }
+
+    .calon-photo-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .calon-initial-fallback {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(200, 40, 92, 0.35));
+    }
+
+    .calon-caption-name {
+      max-width: 132px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #ffffff;
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    .calon-caption-urut {
+      font-size: 0.68rem;
+      color: rgba(255, 255, 255, 0.78);
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -668,36 +711,7 @@
       <h2 class="sec-title" style="color:#ffffff;">Hasil polling Pilihan Masyaraka Terhadap Calon Kepala Desa Pringgabaya</h2>
       <p class="sec-sub" style="color:rgba(255,255,255,0.82);"></p>
 
-      <div class="facts-grid">
-        <div class="fact-ring-wrap">
-          <div class="fact-ring">
-            <div class="fact-num" id="factTotalPemilih">0</div>
-            <div class="fact-unit">Pemilih</div>
-          </div>
-          <div class="fact-badge">&#9783;</div>
-        </div>
-        <div class="fact-ring-wrap">
-          <div class="fact-ring">
-            <div class="fact-num" id="factTotalTps">0</div>
-            <div class="fact-unit">TPS</div>
-          </div>
-          <div class="fact-badge">&#9873;</div>
-        </div>
-        <div class="fact-ring-wrap">
-          <div class="fact-ring">
-            <div class="fact-num" id="factTotalHadir">0</div>
-            <div class="fact-unit">Hadir</div>
-          </div>
-          <div class="fact-badge">&#10003;</div>
-        </div>
-        <div class="fact-ring-wrap">
-          <div class="fact-ring">
-            <div class="fact-num" id="factFiturAktif">6</div>
-            <div class="fact-unit">Menu Aktif</div>
-          </div>
-          <div class="fact-badge">&#9881;</div>
-        </div>
-      </div>
+<div class="facts-grid" id="calonPollingGrid"><div style="grid-column:1/-1;font-size:0.84rem;color:rgba(255,255,255,0.8);">Memuat data calon kepala desa...</div></div>
     </div>
   </section>
 
@@ -1076,5 +1090,137 @@
       renderShowcase();
     });
   </script>
+<script id="pilkades-master-calon-sync">
+  const MASTER_CALON_DB = 'PilkadesDataCalonDB';
+  let __calonObjectUrls = [];
+
+  function bersihkanUrlFotoCalon() {
+    if (Array.isArray(__calonObjectUrls) && __calonObjectUrls.length) {
+      __calonObjectUrls.forEach(u => {
+        try { URL.revokeObjectURL(u); } catch (_) {}
+      });
+      __calonObjectUrls = [];
+    }
+  }
+
+  function bukaDbMasterCalonLangsung() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) {
+        reject(new Error('IndexedDB tidak didukung'));
+        return;
+      }
+      const req = indexedDB.open(MASTER_CALON_DB);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function ambilMasterCalonDanFoto() {
+    let daftar = [];
+    if (typeof calonAmbilSemua === 'function') {
+      daftar = await calonAmbilSemua();
+    } else {
+      const db = await bukaDbMasterCalonLangsung();
+      if (!db.objectStoreNames.contains('calon')) return [];
+      daftar = await new Promise((resolve, reject) => {
+        const tx = db.transaction('calon', 'readonly');
+        const req = tx.objectStore('calon').getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          resolve(rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)));
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    const list = Array.isArray(daftar) ? daftar.slice(0, 5) : [];
+    const hasil = [];
+
+    for (let i = 0; i < list.length; i++) {
+      const rec = list[i] || {};
+      const id = rec.id != null ? String(rec.id) : ('calon-' + i);
+      const nama = rec.nama || rec.namaCalon || rec.namaLengkap || ('Calon ' + (i + 1));
+      const noUrut = rec.noUrut || rec.nomorUrut || rec.urut || (i + 1);
+      let fotoSrc = rec.fotoUrl || rec.fotoBase64 || rec.foto || '';
+
+      if (!fotoSrc || typeof fotoSrc !== 'string') {
+        fotoSrc = '';
+        let mediaRec = null;
+        if (typeof calonAmbilMedia === 'function') {
+          mediaRec = await calonAmbilMedia(id + ':foto');
+        } else {
+          try {
+            const db = await bukaDbMasterCalonLangsung();
+            if (db.objectStoreNames.contains('media')) {
+              mediaRec = await new Promise((resolve) => {
+                const req = db.transaction('media', 'readonly').objectStore('media').get(id + ':foto');
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
+              });
+            }
+          } catch (_) {}
+        }
+
+        if (mediaRec && mediaRec.blob) {
+          if (mediaRec.blob instanceof Blob || mediaRec.blob instanceof File) {
+            const objUrl = URL.createObjectURL(mediaRec.blob);
+            __calonObjectUrls.push(objUrl);
+            fotoSrc = objUrl;
+          } else if (typeof mediaRec.blob === 'string') {
+            fotoSrc = mediaRec.blob;
+          }
+        }
+      }
+
+      hasil.push({ id, nama, noUrut, fotoSrc });
+    }
+
+    return hasil;
+  }
+
+  async function renderFotoCalonSesuaiMaster() {
+    const grid = document.getElementById('calonPollingGrid');
+    if (!grid) return;
+
+    bersihkanUrlFotoCalon();
+
+    try {
+      const calonList = await ambilMasterCalonDanFoto();
+      if (!calonList.length) {
+        grid.style.gridTemplateColumns = '1fr';
+        grid.innerHTML = '<div style="font-size:0.84rem;color:rgba(255,255,255,0.82);">Belum ada data calon pada Master Data Calon Kepala Desa di perangkat ini.</div>';
+        return;
+      }
+
+      const cols = Math.min(calonList.length, 5);
+      grid.style.gridTemplateColumns = window.innerWidth >= 768
+        ? `repeat(${cols}, minmax(0, 1fr))`
+        : `repeat(${Math.min(cols, 2)}, minmax(0, 1fr))`;
+
+      grid.innerHTML = calonList.map((c, idx) => {
+        const inisial = escapePub((String(c.nama || 'C').trim()[0] || 'C').toUpperCase());
+        const kontenLingkaran = c.fotoSrc
+          ? `<img src="${escapePub(c.fotoSrc)}" alt="${escapePub(c.nama)}" class="calon-photo-img" onerror="this.outerHTML='<div class=\\'calon-initial-fallback\\'>${inisial}</div>';">`
+          : `<div class="calon-initial-fallback">${inisial}</div>`;
+
+        return `
+          <div class="fact-ring-wrap" onclick="bukaHalamanPublik('calon')" style="cursor:pointer;">
+            <div class="fact-ring calon-ring">${kontenLingkaran}</div>
+            <div class="fact-badge">${escapePub(c.noUrut || (idx + 1))}</div>
+            <div class="calon-caption-name">${escapePub(c.nama)}</div>
+            <div class="calon-caption-urut">No. Urut ${escapePub(c.noUrut || (idx + 1))}</div>
+          </div>
+        `;
+      }).join('');
+    } catch (_) {
+      grid.style.gridTemplateColumns = '1fr';
+      grid.innerHTML = '<div style="font-size:0.84rem;color:rgba(255,255,255,0.82);">Data calon belum dapat dimuat pada browser ini.</div>';
+    }
+  }
+
+  renderFotoCalonSesuaiMaster();
+  window.addEventListener('focus', renderFotoCalonSesuaiMaster);
+  window.addEventListener('resize', renderFotoCalonSesuaiMaster);
+</script>
 </body>
 </html>
