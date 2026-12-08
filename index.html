@@ -691,6 +691,22 @@
       border-color: rgba(255, 255, 255, 0.32);
       color: #ffffff;
     }
+      .share-polling-actions {
+      gap: 10px;
+    }
+
+    .share-btn.icon-only {
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      border-radius: 14px;
+      justify-content: center;
+    }
+
+    .share-btn.icon-only svg {
+      width: 20px;
+      height: 20px;
+    }
   </style>
 </head>
 <body>
@@ -788,31 +804,27 @@
       <h2 class="sec-title" style="color:#ffffff;">Hasil polling Pilihan Masyaraka Terhadap Calon Kepala Desa Pringgabaya</h2>
       <p class="sec-sub" style="color:rgba(255,255,255,0.82);"></p>
 
-            <div class="share-polling-box" id="sharePollingBox">
+                  <div class="share-polling-box" id="sharePollingBox">
         <div class="share-polling-label">Sebarkan polling ke Grup WA, Facebook, Instagram &amp; TikTok warga Pringgabaya:</div>
         <div class="share-polling-actions">
-          <a class="share-btn wa" id="btnShareWa" href="#" target="_blank" rel="noopener noreferrer">
+          <a class="share-btn icon-only wa" id="btnShareWa" href="#" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.07 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.74 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.46-8.42zm-8.45 18.3h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.43-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.9 9.88zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.5s1.07 2.9 1.22 3.1c.15.2 2.11 3.22 5.11 4.52.71.31 1.27.49 1.7.63.72.23 1.37.2 1.89.12.58-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
-            <span>Bagikan ke WhatsApp</span>
           </a>
-          <a class="share-btn fb" id="btnShareFb" href="#" target="_blank" rel="noopener noreferrer">
+          <a class="share-btn icon-only fb" id="btnShareFb" href="#" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.675 0H1.325C.593 0 0 .593 0 1.325v21.351C0 23.407.593 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.73 0 1.323-.593 1.323-1.325V1.325C24 .593 23.407 0 22.675 0z"/></svg>
-            <span>Bagikan ke Facebook</span>
           </a>
-          <button type="button" class="share-btn ig" onclick="salinTeksPolling('ig')">
+          <button type="button" class="share-btn icon-only ig" onclick="salinTeksPolling('ig')" aria-label="Instagram" title="Instagram">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg>
-            <span>Salin Teks IG</span>
           </button>
-          <button type="button" class="share-btn tt" onclick="salinTeksPolling('tt')">
+          <button type="button" class="share-btn icon-only tt" onclick="salinTeksPolling('tt')" aria-label="TikTok" title="TikTok">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1z"/></svg>
-            <span>Salin Teks TikTok</span>
           </button>
-          <button type="button" class="share-btn copy" onclick="salinTeksPolling('wa')">
+          <button type="button" class="share-btn icon-only copy" onclick="salinTeksPolling('wa')" aria-label="Salin Link" title="Salin Link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-            <span>Salin Link &amp; Teks</span>
           </button>
         </div>
       </div>
+
 
       <div class="facts-grid" id="calonPollingGrid"><div style="grid-column:1/-1;font-size:0.84rem;color:rgba(255,255,255,0.8);">Memuat data calon kepala desa...</div></div>
     </div>
