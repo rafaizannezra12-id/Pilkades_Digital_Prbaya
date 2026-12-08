@@ -1153,151 +1153,7 @@
       renderShowcase();
     });
   </script>
-<script id="pilkades-master-calon-sync">
-  const MASTER_CALON_DB = 'PilkadesDataCalonDB';
-  let __calonObjectUrls = [];
 
-  function bersihkanUrlFotoCalon() {
-    if (Array.isArray(__calonObjectUrls) && __calonObjectUrls.length) {
-      __calonObjectUrls.forEach(u => {
-        try { URL.revokeObjectURL(u); } catch (_) {}
-      });
-      __calonObjectUrls = [];
-    }
-  }
-
-  function bukaDbMasterCalonLangsung() {
-    return new Promise((resolve, reject) => {
-      if (!('indexedDB' in window)) {
-        reject(new Error('IndexedDB tidak didukung'));
-        return;
-      }
-      const req = indexedDB.open(MASTER_CALON_DB);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  async function ambilMasterCalonDanFoto() {
-    let daftar = [];
-    if (typeof calonAmbilSemua === 'function') {
-      daftar = await calonAmbilSemua();
-    } else {
-      const db = await bukaDbMasterCalonLangsung();
-      if (!db.objectStoreNames.contains('calon')) return [];
-      daftar = await new Promise((resolve, reject) => {
-        const tx = db.transaction('calon', 'readonly');
-        const req = tx.objectStore('calon').getAll();
-        req.onsuccess = () => {
-          const rows = Array.isArray(req.result) ? req.result : [];
-          resolve(rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)));
-        };
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    const list = Array.isArray(daftar) ? daftar.slice(0, 5) : [];
-    const hasil = [];
-
-    for (let i = 0; i < list.length; i++) {
-      const rec = list[i] || {};
-      const id = rec.id != null ? String(rec.id) : ('calon-' + i);
-      const nama = rec.nama || rec.namaCalon || rec.namaLengkap || ('Calon ' + (i + 1));
-      const noUrut = rec.noUrut || rec.nomorUrut || rec.urut || (i + 1);
-      let fotoSrc = rec.fotoUrl || rec.fotoBase64 || rec.foto || '';
-
-      if (!fotoSrc || typeof fotoSrc !== 'string') {
-        fotoSrc = '';
-        let mediaRec = null;
-        if (typeof calonAmbilMedia === 'function') {
-          mediaRec = await calonAmbilMedia(id + ':foto');
-        } else {
-          try {
-            const db = await bukaDbMasterCalonLangsung();
-            if (db.objectStoreNames.contains('media')) {
-              mediaRec = await new Promise((resolve) => {
-                const req = db.transaction('media', 'readonly').objectStore('media').get(id + ':foto');
-                req.onsuccess = () => resolve(req.result || null);
-                req.onerror = () => resolve(null);
-              });
-            }
-          } catch (_) {}
-        }
-
-        if (mediaRec && mediaRec.blob) {
-          if (mediaRec.blob instanceof Blob || mediaRec.blob instanceof File) {
-            const objUrl = URL.createObjectURL(mediaRec.blob);
-            __calonObjectUrls.push(objUrl);
-            fotoSrc = objUrl;
-          } else if (typeof mediaRec.blob === 'string') {
-            fotoSrc = mediaRec.blob;
-          }
-        }
-      }
-
-      hasil.push({ id, nama, noUrut, fotoSrc });
-    }
-
-    return hasil;
-  }
-
-    function ambilCalonFallbackBawaan() {
-    return [
-      { id: 'calon-1', nama: 'Calon Kepala Desa 01', noUrut: 1, fotoSrc: '' },
-      { id: 'calon-2', nama: 'Calon Kepala Desa 02', noUrut: 2, fotoSrc: '' },
-      { id: 'calon-3', nama: 'Calon Kepala Desa 03', noUrut: 3, fotoSrc: '' }
-    ];
-  }
-
-  async function renderFotoCalonSesuaiMaster() {
-    const grid = document.getElementById('calonPollingGrid');
-    if (!grid) return;
-
-    bersihkanUrlFotoCalon();
-
-    try {
-      const calonList = await ambilMasterCalonDanFoto();
-      const daftarTampil = calonList.length ? calonList : ambilCalonFallbackBawaan();
-      calonList.length = 0;
-      daftarTampil.forEach(item => calonList.push(item));
-
-      const cols = Math.min(calonList.length, 5);
-      grid.style.gridTemplateColumns = window.innerWidth >= 768
-        ? `repeat(${cols}, minmax(0, 1fr))`
-        : `repeat(${Math.min(cols, 2)}, minmax(0, 1fr))`;
-
-      grid.innerHTML = calonList.map((c, idx) => {
-        const inisial = escapePub((String(c.nama || 'C').trim()[0] || 'C').toUpperCase());
-        const kontenLingkaran = c.fotoSrc
-          ? `<img src="${escapePub(c.fotoSrc)}" alt="${escapePub(c.nama)}" class="calon-photo-img" onerror="this.outerHTML='<div class=\\'calon-initial-fallback\\'>${inisial}</div>';">`
-          : `<div class="calon-initial-fallback">${inisial}</div>`;
-
-        return `
-          <div class="fact-ring-wrap" onclick="bukaHalamanPublik('calon')" style="cursor:pointer;">
-            <div class="fact-ring calon-ring">${kontenLingkaran}</div>
-            <div class="fact-badge">${escapePub(c.noUrut || (idx + 1))}</div>
-            <div class="calon-caption-name">${escapePub(c.nama)}</div>
-            <div class="calon-caption-urut">No. Urut ${escapePub(c.noUrut || (idx + 1))}</div>
-          </div>
-        `;
-      }).join('');
-    } catch (_) {
-      const fList = ambilCalonFallbackBawaan();
-      const fCols = Math.min(fList.length, 5);
-      grid.style.gridTemplateColumns = window.innerWidth >= 768
-        ? `repeat(${fCols}, minmax(0, 1fr))`
-        : `repeat(${Math.min(fCols, 2)}, minmax(0, 1fr))`;
-      grid.innerHTML = fList.map((c, idx) => {
-        const ini = escapePub((String(c.nama || 'C').trim()[0] || 'C').toUpperCase());
-        return `<div class="fact-ring-wrap" onclick="bukaHalamanPublik('calon')" style="cursor:pointer;"><div class="fact-ring calon-ring"><div class="calon-initial-fallback">${ini}</div></div><div class="fact-badge">${escapePub(c.noUrut || (idx + 1))}</div><div class="calon-caption-name">${escapePub(c.nama)}</div><div class="calon-caption-urut">No. Urut ${escapePub(c.noUrut || (idx + 1))}</div></div>`;
-      }).join('');
-    }
-  }
-
-  renderFotoCalonSesuaiMaster();
-  window.addEventListener('focus', renderFotoCalonSesuaiMaster);
-  window.addEventListener('resize', renderFotoCalonSesuaiMaster);
-</script>
 <script id="pilkades-share-polling">
   function buatUrlPollingKanal(src) {
     const base = new URL(window.location.href);
@@ -1344,6 +1200,167 @@
   }
 
   perbaruiLinkBerbagiPolling();
+</script>
+<script id="pilkades-master-calon-sync">
+(function () {
+  const MASTER_CALON_DB = 'PilkadesDataCalonDB';
+  let objectUrls = [];
+
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function revokeUrls() {
+    objectUrls.forEach(function (u) {
+      try { URL.revokeObjectURL(u); } catch (_) {}
+    });
+    objectUrls = [];
+  }
+
+  function getFallbackCalon() {
+    return [
+      { id: 'calon-1', nama: 'Calon Kepala Desa 01', noUrut: 1, fotoSrc: '' },
+      { id: 'calon-2', nama: 'Calon Kepala Desa 02', noUrut: 2, fotoSrc: '' },
+      { id: 'calon-3', nama: 'Calon Kepala Desa 03', noUrut: 3, fotoSrc: '' }
+    ];
+  }
+
+  function openCalonDb() {
+    return new Promise(function (resolve, reject) {
+      if (!('indexedDB' in window)) {
+        reject(new Error('IndexedDB tidak tersedia'));
+        return;
+      }
+      var req = indexedDB.open(MASTER_CALON_DB);
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  async function loadCalonFromDb() {
+    var list = [];
+    if (typeof calonAmbilSemua === 'function') {
+      list = await calonAmbilSemua();
+    } else {
+      var db = await openCalonDb();
+      if (!db.objectStoreNames || !db.objectStoreNames.contains('calon')) {
+        return [];
+      }
+      list = await new Promise(function (resolve, reject) {
+        var tx = db.transaction('calon', 'readonly');
+        var req = tx.objectStore('calon').getAll();
+        req.onsuccess = function () {
+          var arr = Array.isArray(req.result) ? req.result : [];
+          arr.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+          resolve(arr);
+        };
+        req.onerror = function () { reject(req.error); };
+      });
+    }
+
+    var sliced = Array.isArray(list) ? list.slice(0, 5) : [];
+    var items = [];
+
+    for (var i = 0; i < sliced.length; i++) {
+      var rec = sliced[i] || {};
+      var id = rec.id != null ? String(rec.id) : ('calon-' + (i + 1));
+      var nama = rec.nama || rec.namaCalon || rec.namaLengkap || ('Calon ' + (i + 1));
+      var noUrut = rec.noUrut || rec.nomorUrut || rec.urut || (i + 1);
+      var fotoSrc = (typeof rec.fotoUrl === 'string' && rec.fotoUrl) ||
+                      (typeof rec.fotoBase64 === 'string' && rec.fotoBase64) ||
+                      (typeof rec.foto === 'string' && rec.foto) || '';
+
+      if (!fotoSrc) {
+        var media = null;
+        if (typeof calonAmbilMedia === 'function') {
+          media = await calonAmbilMedia(id + ':foto');
+        } else {
+          try {
+            var db2 = await openCalonDb();
+            if (db2.objectStoreNames && db2.objectStoreNames.contains('media')) {
+              media = await new Promise(function (resolve) {
+                var r = db2.transaction('media', 'readonly').objectStore('media').get(id + ':foto');
+                r.onsuccess = function () { resolve(r.result || null); };
+                r.onerror = function () { resolve(null); };
+              });
+            }
+          } catch (_) {}
+        }
+
+        if (media && media.blob) {
+          if (media.blob instanceof Blob || media.blob instanceof File) {
+            var u = URL.createObjectURL(media.blob);
+            objectUrls.push(u);
+            fotoSrc = u;
+          } else if (typeof media.blob === 'string') {
+            fotoSrc = media.blob;
+          }
+        }
+      }
+
+      items.push({ id: id, nama: nama, noUrut: noUrut, fotoSrc: fotoSrc });
+    }
+
+    return items;
+  }
+
+  function renderGrid(items) {
+    var grid = document.getElementById('calonPollingGrid');
+    if (!grid) return;
+
+    var list = (Array.isArray(items) && items.length) ? items : getFallbackCalon();
+    var cols = Math.min(list.length, 5);
+    var isDesktop = window.innerWidth >= 768;
+    grid.style.display = 'grid';
+    grid.style.gridTemplateColumns = isDesktop
+      ? 'repeat(' + cols + ', minmax(0, 1fr))'
+      : 'repeat(' + Math.min(cols, 2) + ', minmax(0, 1fr))';
+    grid.style.gap = '20px';
+
+    grid.innerHTML = list.map(function (c, idx) {
+      var no = esc(c.noUrut || (idx + 1));
+      var nm = esc(c.nama || ('Calon ' + (idx + 1)));
+      var ini = esc((String(c.nama || 'C').trim().charAt(0) || 'C').toUpperCase());
+      var innerPhoto = c.fotoSrc
+        ? '<img src="' + esc(c.fotoSrc) + '" alt="' + nm + '" class="calon-photo-img" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'grid\';"><div class="calon-initial-fallback" style="display:none;">' + ini + '</div>'
+        : '<div class="calon-initial-fallback">' + ini + '</div>';
+
+      return (
+        '<div class="fact-ring-wrap" onclick="if(typeof bukaHalamanPublik===\'function\')bukaHalamanPublik(\'calon\')" style="cursor:pointer;">' +
+          '<div class="fact-ring calon-ring">' + innerPhoto + '</div>' +
+          '<div class="fact-badge">' + no + '</div>' +
+          '<div class="calon-caption-name">' + nm + '</div>' +
+          '<div class="calon-caption-urut">No. Urut ' + no + '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  async function syncCalon() {
+    revokeUrls();
+    try {
+      var data = await loadCalonFromDb();
+      renderGrid(data);
+    } catch (_) {
+      renderGrid(getFallbackCalon());
+    }
+  }
+
+  window.renderFotoCalonSesuaiMaster = syncCalon;
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncCalon);
+  } else {
+    syncCalon();
+  }
+  window.addEventListener('focus', syncCalon);
+  window.addEventListener('resize', function () {
+    loadCalonFromDb().then(renderGrid).catch(function () { renderGrid(getFallbackCalon()); });
+  });
+})();
 </script>
 </body>
 </html>
