@@ -870,7 +870,32 @@ async function muatUlangCalonPublik(){
   }
   try{
     const rawList = await calonAmbilSemua();
-    const list = Array.isArray(rawList) ? rawList : [];
+    const rawArr = Array.isArray(rawList) ? rawList : [];
+    const CALON_FALLBACK_PUBLIK = [
+      {
+        id: 'calon-1',
+        nomorUrut: 1,
+        nama: 'Calon Kepala Desa 01',
+        visi: 'Mewujudkan tata kelola pemerintahan desa yang transparan, amanah, dan melayani.',
+        misi: [
+          'Meningkatkan pelayanan administrasi warga yang cepat dan tertib.',
+          'Mengoptimalkan potensi ekonomi desa dan pemberdayaan masyarakat.'
+        ],
+        foto: ''
+      },
+      {
+        id: 'calon-2',
+        nomorUrut: 2,
+        nama: 'Calon Kepala Desa 02',
+        visi: 'Membangun desa yang maju, berdaya saing, dan sejahtera secara merata.',
+        misi: [
+          'Memperkuat infrastruktur dasar dan fasilitas publik desa.',
+          'Mendorong partisipasi pemuda, perempuan, dan kelompok tani/nelayan.'
+        ],
+        foto: ''
+      }
+    ];
+    const list = rawArr.length ? rawArr : CALON_FALLBACK_PUBLIK;
     pubCalonList = await Promise.all(list.map(async (c, idx) => {
       let fotoUrl = '';
       if(typeof calonAmbilMedia === 'function'){
