@@ -828,6 +828,12 @@
       color: rgba(255, 255, 255, 0.9);
       text-align: center;
     }
+      #viewPubFacts,
+    #pollStatusPill,
+    #sharePollingBox,
+    #calonPollingGrid {
+      scroll-margin-top: 84px;
+    }
   </style>
 </head>
 <body>
@@ -1675,16 +1681,32 @@
     els.summary.textContent = 'Total Partisipasi Masuk: ' + totalSuara + ' Suara';
   }
 
+  function gulirKeAreaPolling(instant) {
+    var target = document.getElementById('pollStatusPill') ||
+                 document.getElementById('sharePollingBox') ||
+                 document.getElementById('viewPubFacts');
+    if (!target) return;
+    var rect = target.getBoundingClientRect();
+    var headerOffset = 84;
+    var y = rect.top + (window.pageYOffset || document.documentElement.scrollTop || 0) - headerOffset;
+    if (y < 0) y = 0;
+    try {
+      window.scrollTo({ top: y, behavior: instant ? 'auto' : 'smooth' });
+    } catch (_) {
+      window.scrollTo(0, y);
+    }
+  }
+
   function autoScrollKePollingJikaDariLink() {
     var hash = (window.location.hash || '').toLowerCase();
     var params = new URLSearchParams(window.location.search);
-    if (hash === '#viewpubfacts' || params.has('src')) {
-      var target = document.getElementById('viewPubFacts');
-      if (target) {
+    var hrefLower = (window.location.href || '').toLowerCase();
+    if (hash === '#viewpubfacts' || hrefLower.indexOf('viewpubfacts') !== -1 || params.has('src')) {
+      [150, 450, 900].forEach(function (delay, idx) {
         setTimeout(function () {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 250);
-      }
+          gulirKeAreaPolling(idx === 0);
+        }, delay);
+      });
     }
   }
 
