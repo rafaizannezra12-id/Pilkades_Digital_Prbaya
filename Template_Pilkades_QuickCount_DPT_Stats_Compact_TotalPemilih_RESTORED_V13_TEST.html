@@ -3243,13 +3243,55 @@ function dptGenerateParseTTL(value){
 function dptGenerateCariTps(value){
   var s=String(value==null?"":value).trim();
   if(!s)return null;
-  var tepat=daftarTpsData.filter(x=>String(x.id)===s);
-  if(tepat.length===1)return tepat[0];
-  var angka=s.toUpperCase().replace(/^TPS\s*/,"").trim();
+  if(!Array.isArray(window.daftarTpsData))window.daftarTpsData=[];
+  var sUpper=s.toUpperCase();
+
+  var tepat=daftarTpsData.filter(function(x){
+    if(!x||typeof x!=="object")return false;
+    return [x.id,x.nomor,x.nama,x.kode,x.label].some(function(v){
+      return v!=null && String(v).trim().toUpperCase()===sUpper;
+    });
+  });
+  if(tepat.length>=1)return tepat[0];
+
+  var angka=sUpper.replace(/^TPS\s*/,"").trim();
   if(!/^\d+$/.test(angka))return null;
   var nomor=parseInt(angka,10);
-  if(nomor<1||nomor>daftarTpsData.length)return null;
-  return daftarTpsData[nomor-1]||null;
+  if(!Number.isFinite(nomor)||nomor<1)return null;
+
+  var cocokAngka=daftarTpsData.filter(function(x){
+    if(!x||typeof x!=="object")return false;
+    var kandidat=[x.nomor,x.id,x.kode,x.nama,x.label];
+    return kandidat.some(function(v){
+      if(v==null)return false;
+      var m=String(v).toUpperCase().replace(/^TPS\s*/,"").trim();
+      return /^\d+$/.test(m) && parseInt(m,10)===nomor;
+    });
+  });
+  if(cocokAngka.length>=1)return cocokAngka[0];
+
+  if(nomor<=daftarTpsData.length&&daftarTpsData[nomor-1]){
+    return daftarTpsData[nomor-1];
+  }
+
+  // Fallback otomatis jika daftar master TPS di origin baru masih kosong
+  var labelTps="TPS "+String(nomor).padStart(3,"0");
+  var idTps="TPS-"+String(nomor).padStart(3,"0");
+  var tpsBaru={id:idTps,nomor:String(nomor).padStart(3,"0"),nama:labelTps,label:labelTps};
+  daftarTpsData.push(tpsBaru);
+  daftarTpsData.sort(function(a,b){
+    var na=parseInt(String(a.nomor||a.id||"").replace(/\D+/g,""),10)||0;
+    var nb=parseInt(String(b.nomor||b.id||"").replace(/\D+/g,""),10)||0;
+    return na-nb;
+  });
+  try{
+    if(typeof TPS_STORAGE_KEY==="string"){
+      localStorage.setItem(TPS_STORAGE_KEY,JSON.stringify(daftarTpsData));
+    }else{
+      localStorage.setItem("pilkades_daftar_tps_v1",JSON.stringify(daftarTpsData));
+    }
+  }catch(_){}
+  return tpsBaru;
 }
 
 function dptGenerateBukaPreview(){
