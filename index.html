@@ -1008,13 +1008,12 @@
   const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
 
-  // Isi URL foto asli (misal: "./assets/calon-1.jpg" atau URL penuh) pada properti `foto` jika tersedia.
   const DAFTAR_CALON = [
-    { id: "calon-1", no: 1, nama: "MUSTAKIM", kunci: ["mustakim"], foto: "" },
-    { id: "calon-2", no: 2, nama: "SUTIMAN, SH", kunci: ["sutiman"], foto: "" },
-    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep", kunci: ["gupran"], foto: "" },
-    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH", kunci: ["herman", "sugandi"], foto: "" },
-    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd", kunci: ["lalu sudi", "sudi"], foto: "" }
+    { id: "calon-1", no: 1, nama: "MUSTAKIM", kunci: ["mustakim"], foto: "./foto%20calon/calon-1.jpg" },
+    { id: "calon-2", no: 2, nama: "SUTIMAN, SH", kunci: ["sutiman"], foto: "./foto%20calon/calon-2.jpg" },
+    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep", kunci: ["gupran"], foto: "./foto%20calon/calon-3.jpg" },
+    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH", kunci: ["herman", "sugandi"], foto: "./foto%20calon/calon-4.jpg" },
+    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd", kunci: ["lalu sudi", "sudi"], foto: "./foto%20calon/calon-5.jpg" }
   ];
 
   const ALIAS_CALON_ID = {
@@ -1047,8 +1046,8 @@
   function renderAvatarCalon(calon) {
     if (calon.foto) {
       return `
-        <div style="width:72px;height:72px;border-radius:50%;margin:0 auto 10px;overflow:hidden;border:2px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;">
-          <img src="${calon.foto}" alt="${calon.nama}" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+        <div style="width:76px;height:76px;border-radius:50%;margin:0 auto 10px;overflow:hidden;border:2px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;">
+          <img src="${calon.foto}" alt="${calon.nama}" style="width:100%;height:100%;object-fit:cover;object-position:top center;display:block;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
           <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-weight:700;font-size:18px;">${calon.no}</span>
         </div>
       `;
