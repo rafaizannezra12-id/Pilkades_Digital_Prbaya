@@ -1363,8 +1363,9 @@ async function prosesMasukAplikasiPublik(e){
     }
   }
 
-  // Login Panitia menggunakan autentikasi backend dan membuat sesi pps.sid.
-  if(role === 'office'){
+  // Login Panitia: gunakan endpoint backend bila tersedia, atau fallback lokal pada hosting statis (GitHub Pages).
+  const isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
+  if(role === 'office' && !isStaticHost){
     try{
       const response = await fetch('/api/auth/login',{
         method:'POST',
@@ -1390,6 +1391,8 @@ async function prosesMasukAplikasiPublik(e){
       toast('Tidak dapat menghubungi server login.');
       return;
     }
+  } else if(role === 'office' && isStaticHost){
+    sessionStorage.setItem('pilkades_petugas_user', username);
   }
 
   if(window.__tujuanLoginPublik){ sessionStorage.setItem('pilkades_target_page', window.__tujuanLoginPublik); window.__tujuanLoginPublik = null; }
