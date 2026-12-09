@@ -1056,15 +1056,47 @@
     });
   }
 
+  function bersihkanBlokHeroLama() {
+    if (!document.body) return;
+    const penanda = Array.from(document.querySelectorAll("h1, h2, p, div, section, a, button")).filter((el) => {
+      if (el.closest("#pilkades-polling-top-section, header, nav")) return false;
+      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
+      return (
+        /^pemilihan kepala desa periode\s+2027/i.test(t) ||
+        /^portal informasi resmi warga dan layanan administrasi/i.test(t) ||
+        /^transparan\s*•\s*terintegrasi master data/i.test(t) ||
+        /^cek status dpt\s*&\s*tps$/i.test(t)
+      );
+    });
+
+    penanda.forEach((el) => {
+      let curr = el;
+      for (let i = 0; i < 6 && curr && curr.parentElement && curr.parentElement !== document.body; i++) {
+        const parent = curr.parentElement;
+        const tp = (parent.innerText || parent.textContent || "").replace(/\s+/g, " ").trim();
+        const aman =
+          !parent.closest("#pilkades-polling-top-section, header, nav") &&
+          !/profil calon/i.test(tp) &&
+          !/cek dps\s*\/\s*dpt/i.test(tp) &&
+          !/daftar hadir/i.test(tp) &&
+          !/quick count/i.test(tp) &&
+          tp.length < 650;
+        if (aman) curr = parent;
+        else break;
+      }
+      if (curr && curr.parentElement && !curr.closest("#pilkades-polling-top-section, header, nav")) {
+        curr.remove();
+      }
+    });
+  }
+
   function bersihkanTeksMemuatCalon() {
     if (!document.body) return;
     Array.from(document.querySelectorAll("p, div, span, h1, h2, h3, h4, small, b, strong, label")).forEach((el) => {
       if (el.closest("#pilkades-polling-top-section, header, nav")) return;
       const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (/^memuat\s+data\s+calon\s+kepala\s+desa\.{0,3}$/i.test(t)) {
-        if (el.children.length === 0) {
-          el.remove();
-        }
+      if (/^memuat\s+data\s+calon\s+kepala\s+desa\.{0,3}$/i.test(t) && el.children.length === 0) {
+        el.remove();
       }
     });
   }
@@ -1134,6 +1166,7 @@
 
   function pastikanDaftarCalonDirender() {
     if (!document.body) return;
+    bersihkanBlokHeroLama();
     bersihkanTeksMemuatCalon();
     pulihkanLabelSistem();
 
@@ -1179,6 +1212,7 @@
       section.appendChild(areaShare);
     }
 
+    bersihkanBlokHeroLama();
     bersihkanTeksMemuatCalon();
     pulihkanLabelSistem();
   }
@@ -1336,6 +1370,7 @@
   function pasangPenjagaTampilan() {
     const observer = new MutationObserver(() => {
       if (sedangUpdate) return;
+      bersihkanBlokHeroLama();
       bersihkanTeksMemuatCalon();
       pulihkanLabelSistem();
       if (dataRekapTerakhir) terapkanRekap(dataRekapTerakhir);
