@@ -1043,6 +1043,17 @@
     try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
   }
 
+    function pulihkanLabelHeader() {
+    if (!document.body) return;
+    document.querySelectorAll("header, nav, div, span, p, a, h1, h2, h3").forEach((el) => {
+      if (el.children.length > 0) return;
+      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (/^pilkades\s+digital\s+2026$/i.test(t)) {
+        el.textContent = "SI-PILKADES PRINGGABAYA 2026-2027";
+      }
+    });
+  }
+
   function hapusLabelAtas() {
     if (!document.body) return;
 
@@ -1051,9 +1062,7 @@
 
     Array.from(document.querySelectorAll("header, nav, div, span, p, a, h1, h2, h3")).forEach((el) => {
       const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      const cocokLabel =
-        /^si-pilkades\s+pringgabaya\s+2026-2027$/i.test(t) ||
-        /^pilkades\s+digital\s+2026$/i.test(t) ||
+      const cocokLabel =/^pilkades\s+digital\s+2026$/i.test(t) ||
         /^portal\s+informasi\s*&\s*layanan\s+pemilih$/i.test(t) ||
         /^polling\s+resmi\s+warga\s*•/i.test(t) ||
         /^polling\s+calon\s+kepala\s+desa\s+pringgabaya$/i.test(t) ||
@@ -1152,6 +1161,7 @@
     bersihkanBlokJudulLama();
     bersihkanTeksMemuatCalon();
     hapusLabelAtas();
+    pulihkanLabelHeader();
 
     const section = cariWadahPollingPalingAtas();
 
@@ -1195,6 +1205,7 @@
 
     bersihkanTeksMemuatCalon();
     hapusLabelAtas();
+    pulihkanLabelHeader();
   }
 
   function cocokkanCalonDariTeks(teks) {
@@ -1354,6 +1365,7 @@
       if (sedangUpdate) return;
       bersihkanTeksMemuatCalon();
       hapusLabelAtas();
+    pulihkanLabelHeader();
       if (dataRekapTerakhir) terapkanRekap(dataRekapTerakhir);
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
