@@ -1043,41 +1043,27 @@
     try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
   }
 
-  function cariWadahAtasPolling() {
-    let anchor = document.getElementById("pilkades-polling-top-anchor");
-    if (anchor) return anchor;
+  function cariBlokJudulAtas() {
+    const targetTeks = Array.from(document.querySelectorAll("h1, h2, p, div, section, a, button")).find((el) => {
+      const t = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+      return /pemilihan kepala desa/i.test(t) || /cek status dpt/i.test(t);
+    });
+    if (!targetTeks) return null;
 
-    const btnCekDpt = Array.from(document.querySelectorAll("a, button")).find((el) =>
-      /cek status dpt/i.test((el.textContent || "").trim())
-    );
-
-    anchor = document.createElement("section");
-    anchor.id = "pilkades-polling-top-anchor";
-    anchor.style.cssText = "width:100%;padding:24px 0 8px;";
-
-    if (btnCekDpt) {
-      let target = btnCekDpt;
-      for (let i = 0; i < 5 && target.parentElement && target.parentElement !== document.body; i++) {
-        const parent = target.parentElement;
-        const teksParent = (parent.innerText || parent.textContent || "");
-        if (/daftar hadir/i.test(teksParent) && /calon\s*&\s*visi\s*misi/i.test(teksParent) && teksParent.length < 400) {
-          target = parent;
-        } else {
-          break;
-        }
+    let curr = targetTeks;
+    for (let i = 0; i < 6 && curr && curr.parentElement && curr.parentElement !== document.body; i++) {
+      const parent = curr.parentElement;
+      const teksParent = (parent.innerText || parent.textContent || "").replace(/\s+/g, " ").trim();
+      const punyaJudul = /pemilihan kepala desa/i.test(teksParent);
+      const punyaTombol = /cek status dpt/i.test(teksParent) && /daftar hadir/i.test(teksParent);
+      const bukanHeaderNav = !parent.closest("header, nav");
+      if (bukanHeaderNav && (punyaJudul || punyaTombol) && teksParent.length < 700) {
+        curr = parent;
+      } else {
+        break;
       }
-      target.insertAdjacentElement("afterend", anchor);
-      return anchor;
     }
-
-    const header = document.querySelector("header");
-    if (header && header.nextElementSibling) {
-      header.nextElementSibling.insertAdjacentElement("afterend", anchor);
-      return anchor;
-    }
-
-    document.body.prepend(anchor);
-    return anchor;
+    return curr;
   }
 
   function renderAvatarCalon(calon) {
@@ -1092,20 +1078,9 @@
     return `<div style="width:60px;height:60px;line-height:60px;border-radius:50%;margin:0 auto 10px;background:rgba(255,255,255,0.16);font-weight:700;font-size:18px;">${calon.no}</div>`;
   }
 
-  function pindahkanPollingKeAtas(grid, totalBox) {
-    const anchor = cariWadahAtasPolling();
-    if (!anchor) return;
-    if (grid && grid.parentElement !== anchor) anchor.appendChild(grid);
-    if (totalBox && totalBox.parentElement !== anchor) anchor.appendChild(totalBox);
-  }
-
   function pastikanDaftarCalonDirender() {
     let grid = document.getElementById("pilkades-calon-grid-fallback");
     let totalBox = document.getElementById("pilkades-total-suara-fallback");
-
-    const loadingEl = Array.from(document.querySelectorAll("p, div, span, h2, h3")).find((el) =>
-      /memuat data calon kepala desa/i.test((el.textContent || "").trim()) && (el.textContent || "").trim().length < 80
-    );
 
     if (!grid) {
       grid = document.createElement("div");
@@ -1133,11 +1108,28 @@
       totalBox.textContent = "Total Semua Suara Masuk: 0 Suara";
     }
 
-    if (loadingEl) {
-      loadingEl.remove();
+    const wrapper = document.createElement("section");
+    wrapper.id = "pilkades-polling-top-replaced";
+    wrapper.style.cssText = "width:100%;padding:28px 0 12px;";
+    wrapper.appendChild(grid);
+    wrapper.appendChild(totalBox);
+
+    const blokJudul = cariBlokJudulAtas();
+    if (blokJudul && blokJudul.id !== "pilkades-polling-top-replaced") {
+      blokJudul.replaceWith(wrapper);
+    } else if (!document.getElementById("pilkades-polling-top-replaced")) {
+      const header = document.querySelector("header");
+      if (header && header.nextElementSibling) {
+        header.nextElementSibling.replaceWith(wrapper);
+      } else {
+        document.body.prepend(wrapper);
+      }
     }
 
-    pindahkanPollingKeAtas(grid, totalBox);
+    const loadingEl = Array.from(document.querySelectorAll("p, div, span, h2, h3")).find((el) =>
+      /memuat data calon kepala desa/i.test((el.textContent || "").trim()) && (el.textContent || "").trim().length < 80
+    );
+    if (loadingEl) loadingEl.remove();
   }
 
   function cocokkanCalonDariTeks(teks) {
