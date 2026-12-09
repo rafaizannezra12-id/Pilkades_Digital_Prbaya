@@ -1007,6 +1007,16 @@
 
   const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
+  const TEMPLATE_APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html";
+
+  window.TEMPLATE_APP_URL = TEMPLATE_APP_URL;
+
+  window.bukaLoginDaftarHadirPublik = function () {
+    try {
+      sessionStorage.setItem("pilkades_target_page", "Daftar Hadir Pemilih (All)");
+    } catch (_) {}
+    location.href = TEMPLATE_APP_URL;
+  };
 
   const DAFTAR_CALON = [
     { id: "calon-1", no: 1, nama: "MUSTAKIM", kunci: ["mustakim"], foto: "./calon-1.jpg" },
@@ -1080,7 +1090,7 @@
     const namaHal = String(halaman || "").trim().toLowerCase();
 
     if (/login|petugas|admin|panitia|kpps|pantarlih/i.test(namaHal)) {
-      bukaTargetDenganKunci("login") || bukaTargetDenganKunci("petugas") || bukaTargetDenganKunci("admin");
+      window.bukaLoginDaftarHadirPublik();
       return;
     }
 
