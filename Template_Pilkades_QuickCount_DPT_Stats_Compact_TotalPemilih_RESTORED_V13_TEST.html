@@ -7885,7 +7885,7 @@ async function handlePageSave(pageKey, shouldClose){
 // PILKADES_HIDE_OLD_BOTTOM_ONLY_V16
 (function hideOldBottomOnlyV16(){
   function buangYangBukanBarAtas(){
-    const kandidat = [...document.querySelectorAll('div, p, span, section, footer')];
+    const kandidat = [...document.querySelectorAll('.pilkades-action-bar,[data-save-bar]')];
     for(const el of kandidat){
       if(!el || !el.parentElement) continue;
       if(el.closest('[data-pilkades-bar="top-v15"]') || el.closest('.pilkades-top-bar-v15')) continue;
@@ -7921,7 +7921,7 @@ async function handlePageSave(pageKey, shouldClose){
 // PILKADES_HIDE_BOTTOM_ALL_PAGES_V17
 (function hideBottomBarAllPagesV17(){
   function sembunyikanBarBawah(){
-    const nodes = [...document.querySelectorAll('div, p, span, section, footer')];
+    const nodes = [...document.querySelectorAll('.pilkades-action-bar,[data-save-bar]')];
     for(const el of nodes){
       if(!el || !el.parentElement) continue;
       if(el.closest('[data-pilkades-bar="top-v15"]') || el.closest('.pilkades-top-bar-v15')) continue;
