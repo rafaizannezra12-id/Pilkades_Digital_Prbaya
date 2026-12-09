@@ -6115,12 +6115,13 @@ function render(){
   // Mode Review aktif otomatis hanya pada halaman Review
   const reviewActive=mode==='office' && page==='Penghitungan Suara' && window.penghitunganReviewDariRekap===true;
   if(shell){
+    const sidebarSebelumnyaTerbuka = shell.classList.contains('menu-open');
     shell.classList.toggle('review-mode',reviewActive);
     shell.classList.toggle('kpps-mode',mode==='kpps');
     if(mode==='kpps'){
       shell.classList.add('menu-open');
     }else{
-      shell.classList.remove('menu-open');
+      shell.classList.toggle('menu-open',sidebarSebelumnyaTerbuka);
     }
   }
   if(button){
