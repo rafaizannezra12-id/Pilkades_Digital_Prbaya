@@ -2910,7 +2910,8 @@ function tampilkanRekapDaftarHadirPemilih(semuaTPS=false){
     'Rekap Kehadiran Pemilih',
     ringkasanHTML
   );
-if (semuaTPS) {
+const hostStatis = location.hostname.endsWith('github.io') || location.protocol === 'file:';
+if (semuaTPS && !hostStatis) {
   fetch('/api/website-konten/publikasi/rekap-hadir', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
