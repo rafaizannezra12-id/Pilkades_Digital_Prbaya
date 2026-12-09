@@ -8349,7 +8349,8 @@ async function handlePageSave(pageKey, shouldClose){
     var all = Array.prototype.slice.call(document.querySelectorAll("div, section"));
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
-      if (!el || el.id === "pilkades-pd-patch-root") continue;
+      // Wadah utama halaman bukan kartu placeholder; jangan sampai seluruh konten tersembunyi.
+      if (!el || el.id === "pilkades-pd-patch-root" || el.id === "content") continue;
       if (el.closest && (el.closest("#pilkades-pd-patch-root") || el.closest("aside, nav, header"))) continue;
       if (el.querySelector && el.querySelector("#pilkades-pd-patch-root")) continue;
       var txt = (el.textContent || "").trim().toLowerCase();
@@ -8362,6 +8363,9 @@ async function handlePageSave(pageKey, shouldClose){
 
   function syncPrototypePlaceholder(){
     if (!isPdActive()) {
+      // Pulihkan area konten utama jika sebelumnya sempat tersembunyi.
+      var mainContent = document.getElementById("content");
+      if (mainContent) mainContent.style.display = "";
       var pdRoot = document.getElementById("pilkades-pd-patch-root");
       if (pdRoot && pdRoot.parentNode) {
         pdRoot.parentNode.removeChild(pdRoot);
