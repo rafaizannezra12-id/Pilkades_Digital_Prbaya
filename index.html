@@ -1043,6 +1043,23 @@
     try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
   }
 
+  function pulihkanTombolLoginPetugas() {
+    if (!document.body) return;
+    Array.from(document.querySelectorAll("button, a, div[role='button'], span")).forEach((el) => {
+      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (/^login\s*petugas$/i.test(t) && t.length < 30) {
+        const target = el.closest("button, a, [role='button']") || el;
+        target.disabled = false;
+        target.removeAttribute("disabled");
+        target.removeAttribute("aria-disabled");
+        target.style.pointerEvents = "auto";
+        target.style.cursor = "pointer";
+        target.style.position = target.style.position || "relative";
+        if (!target.style.zIndex) target.style.zIndex = "5";
+      }
+    });
+  }
+
   function pulihkanLabelSistem() {
     if (!document.body) return;
     document.querySelectorAll("header, nav, div, span, p, a, h1, h2, h3").forEach((el) => {
@@ -1054,6 +1071,7 @@
         el.textContent = "POLLING RESMI WARGA • SI-PILKADES PRINGGABAYA 2026-2027";
       }
     });
+    pulihkanTombolLoginPetugas();
   }
 
   function bersihkanBlokHeroLama() {
@@ -1080,6 +1098,7 @@
           !/cek dps\s*\/\s*dpt/i.test(tp) &&
           !/daftar hadir/i.test(tp) &&
           !/quick count/i.test(tp) &&
+          !/login\s*petugas/i.test(tp) &&
           tp.length < 650;
         if (aman) curr = parent;
         else break;
