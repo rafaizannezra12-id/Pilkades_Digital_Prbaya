@@ -9741,10 +9741,10 @@ async function handlePageSave(pageKey, shouldClose){
 
 
 
-<script id="pilkades-akun-v14-final">
+<script id="pilkades-akun-v15-final">
 (function () {
-  if (window.__pilkadesAkunV14Final) return;
-  window.__pilkadesAkunV14Final = true;
+  if (window.__pilkadesAkunV15Final) return;
+  window.__pilkadesAkunV15Final = true;
   function hasBrokenLiteral(v) {
     if (v === null || v === undefined) return false;
     const s = String(v);
@@ -9763,7 +9763,7 @@ async function handlePageSave(pageKey, shouldClose){
     }
   }, true);
   const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  if (desc && typeof desc.set === "function" && !desc.set.__pilkadesV14Patched) {
+  if (desc && typeof desc.set === "function" && !desc.set.__pilkadesV15Patched) {
     const origSet = desc.set;
     const safeSet = function (val) {
       const str = val === null || val === undefined ? "" : String(val);
@@ -9772,7 +9772,7 @@ async function handlePageSave(pageKey, shouldClose){
       if (this.type === "datetime-local" && str !== "" && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(str)) return origSet.call(this, "");
       return origSet.call(this, val);
     };
-    safeSet.__pilkadesV14Patched = true;
+    safeSet.__pilkadesV15Patched = true;
     Object.defineProperty(HTMLInputElement.prototype, "value", {
       get: desc.get,
       set: safeSet,
@@ -9783,7 +9783,7 @@ async function handlePageSave(pageKey, shouldClose){
   const KEY_V1 = "pilkades_akun_petugas_v1";
   const KEY_UPPER = "PILKADES_AKUN_PETUGAS_V1";
   const SEED = [
-    { id:"PTG-001", nama:"Rafaizannezra", username:"Rafaizannezra", password:"123", peran:"Administrator Panitia", mode:"office", wilayah:"Admin", kontak:"0812-3456-7801", status:"Aktif" },
+    { id:"PTG-001", nama:"Rafaizannezra", username:"rafaizan", password:"12345", peran:"Administrator Panitia", mode:"office", wilayah:"TPS 001", kontak:"", status:"Aktif" },
     { id:"PTG-002", nama:"Siti Aminah", username:"verif.dpt", password:"123", peran:"Operator Verifikasi / DPT", mode:"office", wilayah:"Kantor Panitia Desa", kontak:"0812-3456-7802", status:"Aktif" },
     { id:"PTG-003", nama:"Lalu Hendra", username:"kpps.tps001", password:"123", peran:"Ketua KPPS", mode:"kpps", wilayah:"TPS 001", kontak:"0812-3456-7803", status:"Aktif" },
     { id:"PTG-004", nama:"Baiq Nurul", username:"kpps.tps002", password:"123", peran:"Petugas Rekap / Quick Count", mode:"kpps", wilayah:"TPS 002", kontak:"0812-3456-7804", status:"Nonaktif" }
@@ -9811,10 +9811,8 @@ async function handlePageSave(pageKey, shouldClose){
   function loadAcc() {
     try {
       const r1 = localStorage.getItem(KEY_V1);
-      const r2 = localStorage.getItem(KEY_UPPER);
       let arr = null;
       if (r1) { const p1 = JSON.parse(r1); if (Array.isArray(p1) && p1.length) arr = p1; }
-      if ((!arr || !arr.length) && r2) { const p2 = JSON.parse(r2); if (Array.isArray(p2) && p2.length) arr = p2; }
       if (!arr || !arr.length) {
         const normSeed = SEED.map(normalizeAcc);
         saveAcc(normSeed);
@@ -9831,6 +9829,8 @@ async function handlePageSave(pageKey, shouldClose){
     try {
       localStorage.setItem(KEY_V1, JSON.stringify(norm));
       localStorage.setItem(KEY_UPPER, JSON.stringify(upperCompat));
+      localStorage.setItem("pilkades_petugas_accounts", JSON.stringify(norm));
+      localStorage.setItem("pilkades_users", JSON.stringify(norm));
     } catch (_) {}
     window.__pilkadesAkunPetugas = norm;
   }
@@ -9921,6 +9921,7 @@ async function handlePageSave(pageKey, shouldClose){
     const mVal = modeSel ? (modeSel.options[modeSel.selectedIndex] ? modeSel.options[modeSel.selectedIndex].text : modeSel.value) : "";
     if (!uVal || !pVal) return;
     const list = loadAcc();
+    saveAcc(list);
     const matched = list.find(function (a) {
       const uname = String(a.username || "").trim();
       const pass = String(a.password || "").trim();
@@ -9944,7 +9945,7 @@ async function handlePageSave(pageKey, shouldClose){
   function isKelolaAkunSelected() {
     const c = document.getElementById("content");
     if (!c) return false;
-    if (c.querySelector("[data-akun-v14]")) return true;
+    if (c.querySelector("[data-akun-v15]")) return true;
     if (/Kelola Akun Petugas/i.test(c.innerText || "") || /prototipe/i.test(c.innerText || "")) return true;
     const activeItem = document.querySelector("#nav .active, #nav .is-active, #nav [aria-current=\x27page\x27], aside .active, aside .is-active");
     if (activeItem && /Kelola Akun Petugas/i.test(activeItem.textContent || "")) return true;
@@ -9956,7 +9957,7 @@ async function handlePageSave(pageKey, shouldClose){
     if (isRendering) return;
     const c = document.getElementById("content");
     if (!c || !isKelolaAkunSelected()) return;
-    if (!forceFocusId && c.querySelector("[data-akun-v14]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
+    if (!forceFocusId && c.querySelector("[data-akun-v15]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
     isRendering = true;
     try {
       const list = loadAcc();
@@ -10006,7 +10007,7 @@ async function handlePageSave(pageKey, shouldClose){
         "</div>"
       ) : "";
       const bannerHtml = infoMsg ? ("<div style=\x27background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;\x27>" + esc(infoMsg) + "</div>") : "";
-      c.innerHTML = "<div data-akun-v14=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
+      c.innerHTML = "<div data-akun-v15=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
         "<div style=\x27display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;\x27>" +
           "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun panitia, operator, dan petugas TPS.</div></div>" +
           "<button type=\x27button\x27 data-ptg=\x27add\x27 style=\x27padding:8px 14px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:8px;cursor:pointer;\x27>+ Tambah Akun Petugas</button>" +
@@ -10037,7 +10038,7 @@ async function handlePageSave(pageKey, shouldClose){
   function scheduleDraw() {
     if (isRendering) return;
     const c = document.getElementById("content");
-    if (c && c.querySelector("[data-akun-v14]")) return;
+    if (c && c.querySelector("[data-akun-v15]")) return;
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(function () { drawKelolaAkun(); }, 80);
   }
@@ -10110,8 +10111,8 @@ async function handlePageSave(pageKey, shouldClose){
   });
   function attachContentObserver() {
     const c = document.getElementById("content");
-    if (!c || c.__pilkadesObservedV14) return;
-    c.__pilkadesObservedV14 = true;
+    if (!c || c.__pilkadesObservedV15) return;
+    c.__pilkadesObservedV15 = true;
     new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
   }
   function bootAkun() {
