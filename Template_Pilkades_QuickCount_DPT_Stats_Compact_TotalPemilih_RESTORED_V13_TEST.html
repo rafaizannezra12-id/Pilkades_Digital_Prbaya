@@ -5722,16 +5722,23 @@ function toggleReview(){
       shell.classList.add('menu-open');
       return;
     }
-    // Kursor menyentuh tepi kiri layar: tampilkan panel
+    // Kursor menyentuh tepi kiri layar: tampilkan panel.
+    // Jangan menutup sidebar hanya karena kursor bergerak ke area halaman.
     if(e.clientX<=14){
+      shell.classList.add('menu-open');
+    }
+  },{passive:true});
+  // Tutup hanya jika pengguna benar-benar mengklik area di luar sidebar.
+  // Klik item navigasi di dalam sidebar tidak akan menutup panel.
+  document.addEventListener('pointerdown',function(e){
+    if(mode==='kpps'){
       shell.classList.add('menu-open');
       return;
     }
-    // Panel kembali tersembunyi saat kursor meninggalkannya
     if(!sidebar.contains(e.target)){
       closeSidebar();
     }
-  },{passive:true});
+  });
   window.addEventListener('blur',closeSidebar);
 })();
 window.qcObjectUrlsCalon = window.qcObjectUrlsCalon || [];
