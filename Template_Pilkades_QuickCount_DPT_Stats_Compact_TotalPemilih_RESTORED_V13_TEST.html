@@ -10014,10 +10014,10 @@ async function handlePageSave(pageKey, shouldClose){
 
 
 
-<script id="pilkades-akun-force-v2">
+<script id="pilkades-akun-smooth-v3">
 (function () {
-  if (window.__pilkadesAkunForceV2) return;
-  window.__pilkadesAkunForceV2 = true;
+  if (window.__pilkadesAkunSmoothV3) return;
+  window.__pilkadesAkunSmoothV3 = true;
   function hasBrokenLiteral(v) {
     if (v === null || v === undefined) return false;
     const s = String(v);
@@ -10036,7 +10036,7 @@ async function handlePageSave(pageKey, shouldClose){
     }
   }, true);
   const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  if (desc && typeof desc.set === "function" && !desc.set.__pilkadesForceV2Patched) {
+  if (desc && typeof desc.set === "function" && !desc.set.__pilkadesSmoothPatched) {
     const origSet = desc.set;
     const safeSet = function (val) {
       const str = val === null || val === undefined ? "" : String(val);
@@ -10045,7 +10045,7 @@ async function handlePageSave(pageKey, shouldClose){
       if (this.type === "datetime-local" && str !== "" && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(str)) return origSet.call(this, "");
       return origSet.call(this, val);
     };
-    safeSet.__pilkadesForceV2Patched = true;
+    safeSet.__pilkadesSmoothPatched = true;
     Object.defineProperty(HTMLInputElement.prototype, "value", {
       get: desc.get,
       set: safeSet,
@@ -10061,6 +10061,8 @@ async function handlePageSave(pageKey, shouldClose){
     { id:"PTG-004", nama:"Baiq Nurul", username:"kpps.tps002", peran:"Petugas Rekap / Quick Count", wilayah:"TPS 002", kontak:"0812-3456-7804", status:"Nonaktif" }
   ];
   let flt = { q:"", peran:"ALL", status:"ALL", editId:null };
+  let isRendering = false;
+  let pendingTimer = null;
   function loadAcc() {
     try {
       const r = localStorage.getItem(KEY);
@@ -10074,91 +10076,114 @@ async function handlePageSave(pageKey, shouldClose){
     window.__pilkadesAkunPetugas = list;
   }
   function esc(v) {
-    return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\x27/g,"&#39;");
+    return String(v ?? "")
+      .replace(/&/g,"&amp;")
+      .replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;")
+      .replace(/\x27/g,"&#39;");
   }
-  function isMenuKelolaAkun() {
-    const hdr = document.body ? document.body.innerText : "";
+  function isKelolaAkunSelected() {
+    const activeItem = document.querySelector("#nav .active, #nav .is-active, #nav [aria-current=\x27page\x27], aside .active, aside .is-active");
+    if (activeItem && /Kelola Akun Petugas/i.test(activeItem.textContent || "")) return true;
+    const hdr = document.querySelector("header, .topbar, .breadcrumb, [class*=\x27header\x27], [class*=\x27top\x27]");
+    if (hdr && /Kelola Akun Petugas/i.test(hdr.textContent || "")) return true;
     const c = document.getElementById("content");
-    if (!c) return false;
-    if (c.querySelector("[data-akun-v2]")) return true;
-    if (/Konten halaman prototype/i.test(c.innerText || "")) return true;
-    const topbar = document.querySelector("header, .topbar, .header, [class*=\x27top\x27]");
-    if (topbar && /Kelola Akun Petugas/i.test(topbar.innerText || "")) return true;
-    return /Kelola Akun Petugas/i.test(hdr) && /prototype/i.test(c.innerText || "");
+    if (c && /Konten halaman prototype/i.test(c.innerText || "")) return true;
+    return false;
   }
   function drawKelolaAkun() {
+    if (isRendering) return;
     const c = document.getElementById("content");
-    if (!c || !isMenuKelolaAkun()) return;
-    if (c.querySelector("[data-akun-v2]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
-    const list = loadAcc();
-    window.__pilkadesAkunPetugas = list;
-    const q = flt.q.trim().toLowerCase();
-    const rows = list.filter(function (a) {
-      const okQ = !q || a.nama.toLowerCase().indexOf(q) !== -1 || a.username.toLowerCase().indexOf(q) !== -1 || a.wilayah.toLowerCase().indexOf(q) !== -1 || a.peran.toLowerCase().indexOf(q) !== -1;
-      const okP = flt.peran === "ALL" || a.peran === flt.peran;
-      const okS = flt.status === "ALL" || a.status === flt.status;
-      return okQ && okP && okS;
-    });
-    const aktifCnt = list.filter(function (a) { return a.status === "Aktif"; }).length;
-    const tpsCnt = list.filter(function (a) { return /^TPS\b/i.test(a.wilayah); }).length;
-    const nonaktifCnt = list.length - aktifCnt;
-    const ed = flt.editId ? (list.find(function (a) { return a.id === flt.editId; }) || null) : null;
-    const peranList = ["Administrator Panitia","Operator Verifikasi / DPT","Ketua KPPS","Anggota KPPS","Petugas Rekap / Quick Count"];
-    const bodyRows = rows.length ? rows.map(function (a, i) {
-      const stStyle = a.status === "Aktif" ? "background:#dcfce7;color:#166534;border:1px solid #86efac;" : "background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;";
-      return "<tr>" +
-        "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;\x27>" + (i + 1) + "</td>" +
-        "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27><div style=\x27font-weight:600;color:#0f172a;\x27>" + esc(a.nama) + "</div><div style=\x27font-size:12px;color:#64748b;\x27>@" + esc(a.username) + " · " + esc(a.id) + "</div></td>" +
-        "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.peran) + "</td>" +
-        "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.wilayah) + "</td>" +
-        "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.kontak || "-") + "</td>" +
-        "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27><span style=\x27display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;" + stStyle + "\x27>" + esc(a.status) + "</span></td>" +
-        "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;white-space:nowrap;\x27>" +
-          "<button type=\x27button\x27 data-ptg=\x27toggle\x27 data-id=\x27" + esc(a.id) + "\x27 style=\x27padding:5px 9px;margin-right:4px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;font-size:12px;\x27>" + (a.status === "Aktif" ? "Nonaktifkan" : "Aktifkan") + "</button>" +
-          "<button type=\x27button\x27 data-ptg=\x27edit\x27 data-id=\x27" + esc(a.id) + "\x27 style=\x27padding:5px 9px;margin-right:4px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;font-size:12px;\x27>Edit</button>" +
-          "<button type=\x27button\x27 data-ptg=\x27del\x27 data-id=\x27" + esc(a.id) + "\x27 style=\x27padding:5px 9px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer;font-size:12px;\x27>Hapus</button>" +
-        "</td></tr>";
-    }).join("") : "<tr><td colspan=\x277\x27 style=\x27padding:20px;text-align:center;color:#64748b;\x27>Belum ada data akun petugas yang cocok.</td></tr>";
-    const formHtml = (window.__ptgFormOpen || ed) ? (
-      "<div style=\x27background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin-bottom:14px;\x27>" +
-        "<div style=\x27font-weight:700;margin-bottom:10px;color:#0f172a;\x27>" + (ed ? "Edit Akun (" + esc(ed.id) + ")" : "Tambah Akun Petugas") + "</div>" +
-        "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;\x27>" +
-          "<input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 placeholder=\x27Nama Lengkap *\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
-          "<input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 placeholder=\x27Username *\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
-          "<select id=\x27fPeran\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27>" +
-            peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + ((ed && ed.peran === p) ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") +
-          "</select>" +
-          "<input id=\x27fWil\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.wilayah : "TPS 001") + "\x27 placeholder=\x27Kantor Panitia Desa / TPS 001\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
-          "<input id=\x27fHp\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.kontak : "") + "\x27 placeholder=\x27No. HP / WA\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
-          "<select id=\x27fSt\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27Aktif\x27" + ((!ed || ed.status === "Aktif") ? " selected" : "") + ">Aktif</option><option value=\x27Nonaktif\x27" + ((ed && ed.status !== "Aktif") ? " selected" : "") + ">Nonaktif</option></select>" +
+    if (!c) return;
+    if (!isKelolaAkunSelected()) return;
+    if (c.querySelector("[data-akun-v3]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
+    isRendering = true;
+    try {
+      const list = loadAcc();
+      window.__pilkadesAkunPetugas = list;
+      const q = flt.q.trim().toLowerCase();
+      const rows = list.filter(function (a) {
+        const okQ = !q || a.nama.toLowerCase().indexOf(q) !== -1 || a.username.toLowerCase().indexOf(q) !== -1 || a.wilayah.toLowerCase().indexOf(q) !== -1 || a.peran.toLowerCase().indexOf(q) !== -1;
+        const okP = flt.peran === "ALL" || a.peran === flt.peran;
+        const okS = flt.status === "ALL" || a.status === flt.status;
+        return okQ && okP && okS;
+      });
+      const aktifCnt = list.filter(function (a) { return a.status === "Aktif"; }).length;
+      const tpsCnt = list.filter(function (a) { return /^TPS\b/i.test(a.wilayah); }).length;
+      const nonaktifCnt = list.length - aktifCnt;
+      const ed = flt.editId ? (list.find(function (a) { return a.id === flt.editId; }) || null) : null;
+      const peranList = ["Administrator Panitia","Operator Verifikasi / DPT","Ketua KPPS","Anggota KPPS","Petugas Rekap / Quick Count"];
+      const bodyRows = rows.length ? rows.map(function (a, i) {
+        const stStyle = a.status === "Aktif" ? "background:#dcfce7;color:#166534;border:1px solid #86efac;" : "background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;";
+        return "<tr>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;\x27>" + (i + 1) + "</td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27><div style=\x27font-weight:600;color:#0f172a;\x27>" + esc(a.nama) + "</div><div style=\x27font-size:12px;color:#64748b;\x27>@" + esc(a.username) + " · " + esc(a.id) + "</div></td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.peran) + "</td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.wilayah) + "</td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.kontak || "-") + "</td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27><span style=\x27display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;" + stStyle + "\x27>" + esc(a.status) + "</span></td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;white-space:nowrap;\x27>" +
+            "<button type=\x27button\x27 data-ptg=\x27toggle\x27 data-id=\x27" + esc(a.id) + "\x27 style=\x27padding:5px 9px;margin-right:4px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;font-size:12px;\x27>" + (a.status === "Aktif" ? "Nonaktifkan" : "Aktifkan") + "</button>" +
+            "<button type=\x27button\x27 data-ptg=\x27edit\x27 data-id=\x27" + esc(a.id) + "\x27 style=\x27padding:5px 9px;margin-right:4px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;font-size:12px;\x27>Edit</button>" +
+            "<button type=\x27button\x27 data-ptg=\x27del\x27 data-id=\x27" + esc(a.id) + "\x27 style=\x27padding:5px 9px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer;font-size:12px;\x27>Hapus</button>" +
+          "</td></tr>";
+      }).join("") : "<tr><td colspan=\x277\x27 style=\x27padding:20px;text-align:center;color:#64748b;\x27>Belum ada data akun petugas yang cocok.</td></tr>";
+      const formHtml = (window.__ptgFormOpen || ed) ? (
+        "<div style=\x27background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin-bottom:14px;\x27>" +
+          "<div style=\x27font-weight:700;margin-bottom:10px;color:#0f172a;\x27>" + (ed ? "Edit Akun (" + esc(ed.id) + ")" : "Tambah Akun Petugas") + "</div>" +
+          "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;\x27>" +
+            "<input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 placeholder=\x27Nama Lengkap *\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
+            "<input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 placeholder=\x27Username *\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
+            "<select id=\x27fPeran\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27>" +
+              peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + ((ed && ed.peran === p) ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") +
+            "</select>" +
+            "<input id=\x27fWil\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.wilayah : "TPS 001") + "\x27 placeholder=\x27Kantor Panitia Desa / TPS 001\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
+            "<input id=\x27fHp\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.kontak : "") + "\x27 placeholder=\x27No. HP / WA\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
+            "<select id=\x27fSt\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27Aktif\x27" + ((!ed || ed.status === "Aktif") ? " selected" : "") + ">Aktif</option><option value=\x27Nonaktif\x27" + ((ed && ed.status !== "Aktif") ? " selected" : "") + ">Nonaktif</option></select>" +
+          "</div>" +
+          "<div style=\x27display:flex;justify-content:flex-end;gap:8px;margin-top:12px;\x27>" +
+            "<button type=\x27button\x27 data-ptg=\x27cancel\x27 style=\x27padding:7px 13px;border:1px solid #cbd5e1;background:#fff;border-radius:7px;cursor:pointer;\x27>Batal</button>" +
+            "<button type=\x27button\x27 data-ptg=\x27save\x27 style=\x27padding:7px 15px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:7px;cursor:pointer;\x27>Simpan</button>" +
+          "</div>" +
+        "</div>"
+      ) : "";
+      const nextHtml = "<div data-akun-v3=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
+        "<div style=\x27display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;\x27>" +
+          "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun panitia, operator, dan petugas TPS.</div></div>" +
+          "<button type=\x27button\x27 data-ptg=\x27add\x27 style=\x27padding:8px 14px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:8px;cursor:pointer;\x27>+ Tambah Akun Petugas</button>" +
         "</div>" +
-        "<div style=\x27display:flex;justify-content:flex-end;gap:8px;margin-top:12px;\x27>" +
-          "<button type=\x27button\x27 data-ptg=\x27cancel\x27 style=\x27padding:7px 13px;border:1px solid #cbd5e1;background:#fff;border-radius:7px;cursor:pointer;\x27>Batal</button>" +
-          "<button type=\x27button\x27 data-ptg=\x27save\x27 style=\x27padding:7px 15px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:7px;cursor:pointer;\x27>Simpan</button>" +
+        "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;\x27>" +
+          "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Total Akun</div><div style=\x27font-size:20px;font-weight:700;\x27>" + list.length + "</div></div>" +
+          "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Aktif</div><div style=\x27font-size:20px;font-weight:700;color:#15803d;\x27>" + aktifCnt + "</div></div>" +
+          "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Petugas TPS</div><div style=\x27font-size:20px;font-weight:700;color:#1d4ed8;\x27>" + tpsCnt + "</div></div>" +
+          "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Nonaktif</div><div style=\x27font-size:20px;font-weight:700;color:#b91c1c;\x27>" + nonaktifCnt + "</div></div>" +
         "</div>" +
-      "</div>"
-    ) : "";
-    c.innerHTML = "<div data-akun-v2=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
-      "<div style=\x27display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;\x27>" +
-        "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun panitia, operator, dan petugas TPS.</div></div>" +
-        "<button type=\x27button\x27 data-ptg=\x27add\x27 style=\x27padding:8px 14px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:8px;cursor:pointer;\x27>+ Tambah Akun Petugas</button>" +
-      "</div>" +
-      "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;\x27>" +
-        "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Total Akun</div><div style=\x27font-size:20px;font-weight:700;\x27>" + list.length + "</div></div>" +
-        "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Aktif</div><div style=\x27font-size:20px;font-weight:700;color:#15803d;\x27>" + aktifCnt + "</div></div>" +
-        "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Petugas TPS</div><div style=\x27font-size:20px;font-weight:700;color:#1d4ed8;\x27>" + tpsCnt + "</div></div>" +
-        "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Nonaktif</div><div style=\x27font-size:20px;font-weight:700;color:#b91c1c;\x27>" + nonaktifCnt + "</div></div>" +
-      "</div>" +
-      formHtml +
-      "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;\x27>" +
-        "<input data-ptgflt=\x27q\x27 type=\x27text\x27 value=\x27" + esc(flt.q) + "\x27 placeholder=\x27Cari nama, username, atau TPS...\x27 style=\x27flex:1;min-width:190px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
-        "<select data-ptgflt=\x27peran\x27 style=\x27padding:7px 10px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27ALL\x27>Semua Peran</option>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + (flt.peran === p ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + "</select>" +
-        "<select data-ptgflt=\x27status\x27 style=\x27padding:7px 10px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27ALL\x27>Semua Status</option><option value=\x27Aktif\x27" + (flt.status === "Aktif" ? " selected" : "") + ">Aktif</option><option value=\x27Nonaktif\x27" + (flt.status === "Nonaktif" ? " selected" : "") + ">Nonaktif</option></select>" +
-      "</div>" +
-      "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:auto;\x27><table style=\x27width:100%;border-collapse:collapse;font-size:13px;\x27><thead><tr style=\x27background:#f8fafc;text-align:left;\x27><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>No</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Petugas</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Peran</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Penugasan</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Kontak</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Status</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Aksi</th></tr></thead><tbody>" + bodyRows + "</tbody></table></div>" +
-    "</div>";
+        formHtml +
+        "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;\x27>" +
+          "<input data-ptgflt=\x27q\x27 type=\x27text\x27 value=\x27" + esc(flt.q) + "\x27 placeholder=\x27Cari nama, username, atau TPS...\x27 style=\x27flex:1;min-width:190px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
+          "<select data-ptgflt=\x27peran\x27 style=\x27padding:7px 10px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27ALL\x27>Semua Peran</option>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + (flt.peran === p ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + "</select>" +
+          "<select data-ptgflt=\x27status\x27 style=\x27padding:7px 10px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27ALL\x27>Semua Status</option><option value=\x27Aktif\x27" + (flt.status === "Aktif" ? " selected" : "") + ">Aktif</option><option value=\x27Nonaktif\x27" + (flt.status === "Nonaktif" ? " selected" : "") + ">Nonaktif</option></select>" +
+        "</div>" +
+        "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:auto;\x27><table style=\x27width:100%;border-collapse:collapse;font-size:13px;\x27><thead><tr style=\x27background:#f8fafc;text-align:left;\x27><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>No</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Petugas</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Peran</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Penugasan</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Kontak</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Status</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Aksi</th></tr></thead><tbody>" + bodyRows + "</tbody></table></div>" +
+      "</div>";
+      if (c.innerHTML !== nextHtml) {
+        c.innerHTML = nextHtml;
+      }
+    } finally {
+      isRendering = false;
+    }
+  }
+  function scheduleDraw() {
+    if (isRendering) return;
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(drawKelolaAkun, 80);
   }
   document.addEventListener("click", function (ev) {
+    const menuHit = ev.target.closest("#nav a, #nav button, #nav [role=\x27button\x27], aside a, aside button, aside [role=\x27button\x27]");
+    if (menuHit && /Kelola Akun Petugas/i.test(menuHit.textContent || "")) {
+      setTimeout(drawKelolaAkun, 60);
+    }
     const b = ev.target.closest("[data-ptg]");
     if (!b) return;
     const act = b.getAttribute("data-ptg"), id = b.getAttribute("data-id");
@@ -10187,7 +10212,17 @@ async function handlePageSave(pageKey, shouldClose){
   });
   document.addEventListener("input", function (ev) { const el = ev.target.closest("[data-ptgflt]"); if (!el) return; flt[el.getAttribute("data-ptgflt")] = el.value; drawKelolaAkun(); });
   document.addEventListener("change", function (ev) { const el = ev.target.closest("[data-ptgflt]"); if (!el) return; flt[el.getAttribute("data-ptgflt")] = el.value; drawKelolaAkun(); });
-  new MutationObserver(function () { drawKelolaAkun(); }).observe(document.documentElement, { childList: true, subtree: true });
-  setInterval(drawKelolaAkun, 400);
+  function attachContentObserver() {
+    const c = document.getElementById("content");
+    if (!c || c.__pilkadesObserved) return;
+    c.__pilkadesObserved = true;
+    new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { attachContentObserver(); setTimeout(drawKelolaAkun, 120); });
+  } else {
+    attachContentObserver();
+    setTimeout(drawKelolaAkun, 120);
+  }
 })();
 </script>
