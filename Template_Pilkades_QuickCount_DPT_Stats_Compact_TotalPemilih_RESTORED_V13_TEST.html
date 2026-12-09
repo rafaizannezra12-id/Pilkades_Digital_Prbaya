@@ -8323,16 +8323,14 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   function findPrototypeCardEl(){
-    var all = Array.prototype.slice.call(document.querySelectorAll("div, section"));
+    // Hanya targetkan kotak notice placeholder, bukan pembungkus halaman.
+    var all = Array.prototype.slice.call(document.querySelectorAll(".notice"));
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
       if (!el || el.id === "pilkades-pd-patch-root") continue;
       if (el.closest && (el.closest("#pilkades-pd-patch-root") || el.closest("aside, nav, header"))) continue;
-      if (el.querySelector && el.querySelector("#pilkades-pd-patch-root")) continue;
       var txt = (el.textContent || "").trim().toLowerCase();
-      if (txt.indexOf("konten halaman prototipe") !== -1 && txt.length < 180) {
-        return el;
-      }
+      if (txt.indexOf("konten halaman prototipe") !== -1 && txt.length < 180) return el;
     }
     return null;
   }
@@ -9978,7 +9976,7 @@ async function handlePageSave(pageKey, shouldClose){
     const c = document.getElementById("content");
     if (!c) return false;
     if (c.querySelector("[data-akun-v17]")) return true;
-    if (/Kelola Akun Petugas/i.test(c.innerText || "") || /prototipe/i.test(c.innerText || "")) return true;
+    if (/Kelola Akun Petugas/i.test(c.innerText || "")) return true;
     const activeItem = document.querySelector("#nav .active, #nav .is-active, #nav [aria-current=\x27page\x27], aside .active, aside .is-active");
     if (activeItem && /Kelola Akun Petugas/i.test(activeItem.textContent || "")) return true;
     const hdr = document.querySelector("header, .topbar, .breadcrumb, [class*=\x27header\x27], [class*=\x27top\x27]");
