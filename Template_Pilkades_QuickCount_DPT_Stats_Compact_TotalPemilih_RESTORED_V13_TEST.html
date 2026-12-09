@@ -1392,10 +1392,10 @@ function rekapKehadiranCetak(){
       buatTabel(data.headers,data.rows)+
       '<h3>Ringkasan Kategori</h3>'+
       buatTabel(data.ringkasanHeaders,data.ringkasanRows)+
-      '<script id="pilkades-akun-v17-final">
+      '<script id="pilkades-bundle-permanen-v1">
 (() => {
-  if (window.__pilkadesAkunV17Final) return;
-  window.__pilkadesAkunV17Final = true;
+  if (window.__pilkadesBundlePermanenV1) return;
+  window.__pilkadesBundlePermanenV1 = true;
 
   const KEY_V1 = "pilkades_akun_petugas_v1";
   const KEY_UPPER = "PILKADES_AKUN_PETUGAS_V1";
@@ -1406,17 +1406,31 @@ function rekapKehadiranCetak(){
     { id:"PTG-004", nama:"Baiq Nurul", username:"kpps.tps002", password:"123", peran:"Petugas Rekap / Quick Count", mode:"kpps", wilayah:"TPS 002", kontak:"0812-3456-7804", status:"Nonaktif" }
   ];
 
+  function extractTpsNum(val) {
+    const m = String(val || "").match(/\b(?:tps|t\.p\.s\.?)?\s*[-:#]?\s*0*(\d{1,3})\b/i);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function formatTps(val) {
+    const n = extractTpsNum(val);
+    return n ? "TPS " + String(n).padStart(3, "0") : String(val || "").trim();
+  }
+
+  function isKppsRoleText(val) {
+    return /\bkpps\b|petugas\s*tps|ketua\s*kpps|anggota\s*kpps/i.test(String(val || "").trim());
+  }
+
   function normAcc(a, idx) {
     const peran = a.peran || (a.mode === "kpps" ? "Ketua KPPS" : "Administrator Panitia");
-    const isTps = a.mode === "kpps" || /kpps|tps/i.test(peran);
+    const kpps = a.mode === "kpps" || isKppsRoleText(peran);
     return {
       id: a.id || ("PTG-" + String(idx + 1).padStart(3, "0")),
       nama: String(a.nama || a.username || "Petugas").trim(),
       username: String(a.username || "").trim(),
       password: String(a.password !== undefined ? a.password : "123"),
       peran,
-      mode: isTps ? "kpps" : "office",
-      wilayah: String(a.wilayah || (isTps ? "TPS 001" : "Admin")).trim(),
+      mode: kpps ? "kpps" : "office",
+      wilayah: String(a.wilayah || a.tps || (kpps ? "TPS 001" : "Admin")).trim(),
       kontak: String(a.kontak || "").trim(),
       status: a.status === "Nonaktif" ? "Nonaktif" : "Aktif"
     };
@@ -1442,7 +1456,206 @@ function rekapKehadiranCetak(){
     }
   }
 
-  syncAccounts();
+  function collectTpsOptions() {
+    const set = new Set();
+    document.querySelectorAll("select option, td, th, [data-tps]").forEach(el => {
+      const txt = String(el.value || el.getAttribute("data-tps") || el.textContent || "").trim();
+      const n = extractTpsNum(txt);
+      if (n && /\btps\b/i.test(txt)) {
+        set.add("TPS " + String(n).padStart(3, "0"));
+      }
+    });
+    if (set.size === 0) {
+      for (let i = 1; i <= 50; i++) {
+        set.add("TPS " + String(i).padStart(3, "0"));
+      }
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  function findFormRow(roleEl) {
+    let cur = roleEl ? roleEl.parentElement : null;
+    while (cur && cur !== document.body) {
+      if (cur.querySelectorAll("input, select").length >= 4) return cur;
+      cur = cur.parentElement;
+    }
+    return document.body;
+  }
+
+  function findPenugasanControl(roleEl) {
+    const scope = findFormRow(roleEl);
+    const labels = [...scope.querySelectorAll("label, div, span, p")];
+    const lbl = labels.find(el => {
+      const t = (el.textContent || "").trim();
+      return /penugasan\s*(wilayah\s*\/\s*tps|tps|wilayah)/i.test(t) && t.length < 45;
+    });
+    if (lbl) {
+      const box = lbl.parentElement || scope;
+      const ctrl = box.querySelector("input, select");
+      if (ctrl && ctrl !== roleEl) return ctrl;
+    }
+    const controls = [...scope.querySelectorAll("input, select")].filter(el => el.type !== "password");
+    const idx = controls.indexOf(roleEl);
+    return idx >= 0 && controls[idx + 1] ? controls[idx + 1] : null;
+  }
+
+  function syncRoleTpsDropdown(roleEl) {
+    if (!roleEl) return;
+    const target = findPenugasanControl(roleEl);
+    if (!target) return;
+    const kppsMode = isKppsRoleText(roleEl.value);
+    const curVal = String(target.value || "").trim();
+
+    if (kppsMode) {
+      let sel = target;
+      if (target.tagName !== "SELECT") {
+        sel = document.createElement("select");
+        sel.id = target.id || "";
+        sel.name = target.name || "";
+        sel.className = target.className || "";
+        sel.style.cssText = target.style.cssText;
+        sel.dataset.pilkadesOrigInput = "1";
+        target.replaceWith(sel);
+      }
+      const opts = collectTpsOptions();
+      const normCur = formatTps(curVal);
+      if (normCur && !opts.includes(normCur)) opts.unshift(normCur);
+      sel.innerHTML = `<option value="">-- Pilih TPS --</option>` + opts.map(t => `<option value="${t}">${t}</option>`).join("");
+      if (normCur && [...sel.options].some(o => o.value === normCur)) {
+        sel.value = normCur;
+      } else if (!sel.value && sel.options.length > 1) {
+        sel.value = sel.options[1].value;
+      }
+      sel.dispatchEvent(new Event("input", { bubbles: true }));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (target.tagName === "SELECT" && target.dataset.pilkadesOrigInput === "1") {
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.id = target.id || "";
+      inp.name = target.name || "";
+      inp.className = target.className || "";
+      inp.style.cssText = target.style.cssText;
+      inp.placeholder = "Wilayah / Kantor Panitia";
+      inp.value = /^TPS\s+\d+$/i.test(curVal) ? "Kantor Panitia Desa" : curVal;
+      target.replaceWith(inp);
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
+  function scanRoleSelects() {
+    document.querySelectorAll("select").forEach(sel => {
+      if ([...sel.options].some(o => isKppsRoleText(o.value) || isKppsRoleText(o.textContent))) {
+        syncRoleTpsDropdown(sel);
+      }
+    });
+  }
+
+  function getActiveUser() {
+    try {
+      const sUser = sessionStorage.getItem("pilkades_petugas_user") || "";
+      const sRole = sessionStorage.getItem("pilkades_petugas_role") || "";
+      const sNama = sessionStorage.getItem("pilkades_petugas_nama") || "";
+      const sTps = sessionStorage.getItem("pilkades_petugas_tps") || "";
+      const rawLocal = localStorage.getItem("pilkades_active_user") || localStorage.getItem("pilkades_session_user");
+      const parsed = rawLocal ? JSON.parse(rawLocal) : null;
+      if (parsed && typeof parsed === "object") {
+        return {
+          ...parsed,
+          username: parsed.username || sUser,
+          nama: parsed.nama || sNama || parsed.username || "Petugas",
+          mode: parsed.mode || sRole || (isKppsRoleText(parsed.peran || "") ? "kpps" : "office"),
+          wilayah: parsed.wilayah || parsed.tps || sTps || "TPS 001"
+        };
+      }
+      if (sUser || sRole || sTps) {
+        return {
+          username: sUser || "rafaizan",
+          nama: sNama || sUser || "Petugas",
+          mode: sRole || "office",
+          peran: isKppsRoleText(sRole) ? "Ketua KPPS" : "Administrator Panitia",
+          wilayah: sTps || "TPS 001",
+          status: "Aktif"
+        };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function isKppsActive(acc) {
+    if (!acc) return false;
+    return (
+      String(acc.mode || "").toLowerCase() === "kpps" ||
+      String(sessionStorage.getItem("pilkades_petugas_role") || "").toLowerCase() === "kpps" ||
+      isKppsRoleText(acc.peran || "")
+    );
+  }
+
+  function applyTpsFilter(tpsLabel) {
+    const num = extractTpsNum(tpsLabel);
+    if (!num) return;
+    const padded = String(num).padStart(3, "0");
+    const candidates = [tpsLabel, `TPS ${padded}`, `TPS ${num}`, padded, String(num)];
+
+    document.querySelectorAll("select").forEach(sel => {
+      if (sel.closest("form, [id*='akun' i], [id*='petugas' i]")) return;
+      const idCls = `${sel.id || ""} ${sel.className || ""}`.toLowerCase();
+      const hasTps = [...sel.options].some(o => /\btps\b/i.test(o.textContent || o.value || ""));
+      if (/tps/i.test(idCls) || hasTps) {
+        const hit = [...sel.options].find(o => {
+          const onum = extractTpsNum(o.value || o.textContent || "");
+          return onum === num || candidates.some(c => String(o.value).trim().toLowerCase() === String(c).toLowerCase());
+        });
+        if (hit && sel.value !== hit.value) {
+          sel.value = hit.value;
+          sel.dispatchEvent(new Event("input", { bubbles: true }));
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+    });
+
+    document.querySelectorAll("table tbody tr").forEach(tr => {
+      const cells = [...tr.children];
+      if (cells.length < 2) return;
+      const tpsCell = cells.find(td => {
+        const hdr = td.closest("table")?.querySelectorAll("thead th")[td.cellIndex]?.textContent || "";
+        return /\btps\b/i.test(hdr) || /\btps\s*\d+/i.test(td.textContent || "");
+      });
+      if (!tpsCell) return;
+      const rnum = extractTpsNum(tpsCell.textContent || "");
+      if (rnum !== null) tr.style.display = rnum === num ? "" : "none";
+    });
+  }
+
+  function enforceKppsSession() {
+    const acc = getActiveUser();
+    if (!isKppsActive(acc)) return;
+    const tpsLabel = formatTps(acc.wilayah || acc.tps || sessionStorage.getItem("pilkades_petugas_tps") || "TPS 001") || "TPS 001";
+    try {
+      sessionStorage.setItem("pilkades_petugas_login_ok", "1");
+      sessionStorage.setItem("pilkades_petugas_role", "kpps");
+      sessionStorage.setItem("pilkades_petugas_tps", tpsLabel);
+      sessionStorage.setItem("pilkades_petugas_nama", acc.nama || acc.username || "Petugas KPPS");
+      sessionStorage.setItem("pilkades_petugas_user", acc.username || "");
+      localStorage.setItem("pilkades_active_user", JSON.stringify({ ...acc, mode: "kpps", wilayah: tpsLabel }));
+    } catch (_) {}
+
+    if (typeof window.setMode === "function") {
+      try { window.setMode("kpps"); } catch (_) {}
+    }
+    const chipEl = document.getElementById("modeChip");
+    if (chipEl) chipEl.innerHTML = `<i></i>Mode Petugas TPS • ${tpsLabel}`;
+
+    const navBtn = [...document.querySelectorAll("button, a, [role='tab']")].find(el => {
+      const t = (el.textContent || "").trim().toLowerCase();
+      return /daftar\s*hadir\s*pemilih|data\s*pemilih|pendataan\s*pemilih|dpt/i.test(t) && t.length < 40;
+    });
+    if (navBtn && !navBtn.classList.contains("active")) {
+      try { navBtn.click(); } catch (_) {}
+    }
+
+    [60, 220, 500].forEach(d => setTimeout(() => applyTpsFilter(tpsLabel), d));
+  }
 
   document.addEventListener("submit", function (e) {
     const form = e.target && e.target.id === "formLoginPetugasResmi"
@@ -1481,15 +1694,19 @@ function rekapKehadiranCetak(){
       return;
     }
 
-    const roleFinal = matched.mode || rVal || "office";
+    const isKpps = matched.mode === "kpps" || isKppsRoleText(matched.peran) || isKppsRoleText(rVal);
+    const roleFinal = isKpps ? "kpps" : (matched.mode || rVal || "office");
+    const tpsFinal = formatTps(matched.wilayah || matched.tps || "TPS 001") || "TPS 001";
     const namaFinal = matched.nama || matched.username;
+
     try {
       sessionStorage.setItem("pilkades_target_page", "Daftar Hadir Pemilih (All)");
       sessionStorage.setItem("pilkades_petugas_login_ok", "1");
       sessionStorage.setItem("pilkades_petugas_role", roleFinal);
+      sessionStorage.setItem("pilkades_petugas_tps", tpsFinal);
       sessionStorage.setItem("pilkades_petugas_nama", namaFinal);
       sessionStorage.setItem("pilkades_petugas_user", matched.username);
-      localStorage.setItem("pilkades_active_user", JSON.stringify(matched));
+      localStorage.setItem("pilkades_active_user", JSON.stringify({ ...matched, mode: roleFinal, wilayah: tpsFinal }));
       localStorage.setItem("pilkades_logged_in", "1");
     } catch (_) {}
 
@@ -1501,6 +1718,33 @@ function rekapKehadiranCetak(){
     if (modal) modal.remove();
     location.href = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html";
   }, true);
+
+  document.addEventListener("change", function (e) {
+    const el = e.target;
+    if (el && el.tagName === "SELECT" && [...el.options].some(o => isKppsRoleText(o.value) || isKppsRoleText(o.textContent))) {
+      syncRoleTpsDropdown(el);
+    }
+  }, true);
+
+  let rafPending = false;
+  const obs = new MutationObserver(() => {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      scanRoleSelects();
+      const acc = getActiveUser();
+      if (isKppsActive(acc)) {
+        const tpsLabel = formatTps(acc.wilayah || acc.tps || sessionStorage.getItem("pilkades_petugas_tps") || "TPS 001") || "TPS 001";
+        applyTpsFilter(tpsLabel);
+      }
+    });
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+
+  syncAccounts();
+  scanRoleSelects();
+  enforceKppsSession();
 })();
 </script>
 </body>'+
@@ -3532,24 +3776,32 @@ function dptGenerateTampilkanPreview(info){
 
   var html='<div id="dptGenerateModal" style="position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto">'+
     '<div style="background:white;border-radius:12px;padding:20px;width:min(900px,100%);max-height:90vh;overflow:auto;color:#172033">'+
-    '<h3 style="margin:0 0 8px">Pratinjau Generate-DPT</h3>'+
-    '<p style="margin:0 0 14px;color:#64748b">Data diambil dari Hasil Pendataan dengan status Sesuai. Data DPT lama tidak akan dihapus.</p>'+
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:15px">'+
-    '<div style="background:#f1f5f9;padding:12px;border-radius:8px">Total terverifikasi<br><b>'+info.total.toLocaleString("id-ID")+'</b></div>'+
-    '<div style="background:#dcfce7;padding:12px;border-radius:8px">Siap ditambahkan<br><b>'+info.siap.toLocaleString("id-ID")+'</b></div>'+
-    '<div style="background:#e0f2fe;padding:12px;border-radius:8px">Sudah ada di DPT<br><b>'+info.sudahAda.toLocaleString("id-ID")+'</b></div>'+
-    '<div style="background:#fef3c7;padding:12px;border-radius:8px">NIK ganda<br><b>'+info.duplikat.toLocaleString("id-ID")+'</b></div>'+
-    '<div style="background:#fee2e2;padding:12px;border-radius:8px">Pengecualian<br><b>'+info.pengecualian.length.toLocaleString("id-ID")+'</b></div>'+
-    '</div>'+
-    (info.pengecualian.length?
-      '<h4>Data yang perlu diperbaiki ('+info.pengecualian.length+')</h4>'+
-      '<div style="max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th>No.</th><th>NIK</th><th>Nama</th><th>Alasan</th></tr></thead><tbody>'+baris+'</tbody></table></div>'+
-      (info.pengecualian.length>100?'<p>Ditampilkan 100 pengecualian pertama.</p>':''):'<p style="color:#15803d">Semua data lolos pemeriksaan.</p>')+
-    '<p style="font-size:12px;color:#64748b;margin-top:12px">Hanya data pada bagian Siap ditambahkan yang akan disimpan. Data pengecualian tidak akan masuk DPT.</p>'+
-    '<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px">'+
-    '<button class="btn" type="button" onclick="dptGenerateTutupPreview()">Batal</button>'+
-    '<button class="btn primary" type="button" '+(info.siap?'':'disabled')+' onclick="dptGenerateKonfirmasi()">Konfirmasi dan Tambahkan '+info.siap.toLocaleString("id-ID")+' Data</button>'+
-    '</div></div></div>';
+    '<h3 style="margin:0 0 8px">Pratinjau Generate-DPT</h3>
+    <p style="margin:0 0 14px;color:#64748b">Data diambil dari Hasil Pendataan dengan status Sesuai. Data DPT lama tidak akan dihapus.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:15px">
+      <div style="background:#f1f5f9;padding:12px;border-radius:8px">Total terverifikasi<br><b>${Number(info?.total || 0).toLocaleString("id-ID")}</b></div>
+      <div style="background:#dcfce7;padding:12px;border-radius:8px">Siap ditambahkan<br><b>${Number(info?.siap || 0).toLocaleString("id-ID")}</b></div>
+      <div style="background:#e0f2fe;padding:12px;border-radius:8px">Sudah ada di DPT<br><b>${Number(info?.sudahAda || 0).toLocaleString("id-ID")}</b></div>
+      <div style="background:#fef3c7;padding:12px;border-radius:8px">NIK ganda<br><b>${Number(info?.duplikat || 0).toLocaleString("id-ID")}</b></div>
+      <div style="background:#fee2e2;padding:12px;border-radius:8px">Pengecualian<br><b>${Number(info?.pengecualian?.length || 0).toLocaleString("id-ID")}</b></div>
+    </div>
+    ${
+      (info?.pengecualian?.length || 0) > 0
+        ? `<h4>Data yang perlu diperbaiki (${info.pengecualian.length})</h4>
+           <div style="max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px">
+             <table style="width:100%;border-collapse:collapse;font-size:12px">
+               <thead><tr><th>No.</th><th>NIK</th><th>Nama</th><th>Alasan</th></tr></thead>
+               <tbody>${typeof baris !== "undefined" ? baris : ""}</tbody>
+             </table>
+           </div>
+           ${info.pengecualian.length > 100 ? "<p>Ditampilkan 100 pengecualian pertama.</p>" : ""}`
+        : `<p style="color:#15803d">Semua data lolos pemeriksaan.</p>`
+    }
+    <p style="font-size:12px;color:#64748b;margin-top:12px">Hanya data pada bagian Siap ditambahkan yang akan disimpan. Data pengecualian tidak akan masuk DPT.</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px">
+      <button class="btn" type="button" onclick="dptGenerateTutupPreview()">Batal</button>
+      <button class="btn primary" type="button" ${Number(info?.siap || 0) > 0 ? "" : "disabled"} onclick="dptGenerateKonfirmasi()">Konfirmasi dan Tambahkan ${Number(info?.siap || 0).toLocaleString("id-ID")} Data</button>
+    </div>`n    </div>`n  </div>`n</div>`;
 
   document.body.insertAdjacentHTML("beforeend",html);
 }
@@ -9841,10 +10093,10 @@ async function handlePageSave(pageKey, shouldClose){
 })();
 </script>
 
-<script id="pilkades-akun-v17-final">
+<script id="pilkades-bundle-permanen-v1">
 (() => {
-  if (window.__pilkadesAkunV17Final) return;
-  window.__pilkadesAkunV17Final = true;
+  if (window.__pilkadesBundlePermanenV1) return;
+  window.__pilkadesBundlePermanenV1 = true;
 
   const KEY_V1 = "pilkades_akun_petugas_v1";
   const KEY_UPPER = "PILKADES_AKUN_PETUGAS_V1";
@@ -9855,17 +10107,31 @@ async function handlePageSave(pageKey, shouldClose){
     { id:"PTG-004", nama:"Baiq Nurul", username:"kpps.tps002", password:"123", peran:"Petugas Rekap / Quick Count", mode:"kpps", wilayah:"TPS 002", kontak:"0812-3456-7804", status:"Nonaktif" }
   ];
 
+  function extractTpsNum(val) {
+    const m = String(val || "").match(/\b(?:tps|t\.p\.s\.?)?\s*[-:#]?\s*0*(\d{1,3})\b/i);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function formatTps(val) {
+    const n = extractTpsNum(val);
+    return n ? "TPS " + String(n).padStart(3, "0") : String(val || "").trim();
+  }
+
+  function isKppsRoleText(val) {
+    return /\bkpps\b|petugas\s*tps|ketua\s*kpps|anggota\s*kpps/i.test(String(val || "").trim());
+  }
+
   function normAcc(a, idx) {
     const peran = a.peran || (a.mode === "kpps" ? "Ketua KPPS" : "Administrator Panitia");
-    const isTps = a.mode === "kpps" || /kpps|tps/i.test(peran);
+    const kpps = a.mode === "kpps" || isKppsRoleText(peran);
     return {
       id: a.id || ("PTG-" + String(idx + 1).padStart(3, "0")),
       nama: String(a.nama || a.username || "Petugas").trim(),
       username: String(a.username || "").trim(),
       password: String(a.password !== undefined ? a.password : "123"),
       peran,
-      mode: isTps ? "kpps" : "office",
-      wilayah: String(a.wilayah || (isTps ? "TPS 001" : "Admin")).trim(),
+      mode: kpps ? "kpps" : "office",
+      wilayah: String(a.wilayah || a.tps || (kpps ? "TPS 001" : "Admin")).trim(),
       kontak: String(a.kontak || "").trim(),
       status: a.status === "Nonaktif" ? "Nonaktif" : "Aktif"
     };
@@ -9891,7 +10157,206 @@ async function handlePageSave(pageKey, shouldClose){
     }
   }
 
-  syncAccounts();
+  function collectTpsOptions() {
+    const set = new Set();
+    document.querySelectorAll("select option, td, th, [data-tps]").forEach(el => {
+      const txt = String(el.value || el.getAttribute("data-tps") || el.textContent || "").trim();
+      const n = extractTpsNum(txt);
+      if (n && /\btps\b/i.test(txt)) {
+        set.add("TPS " + String(n).padStart(3, "0"));
+      }
+    });
+    if (set.size === 0) {
+      for (let i = 1; i <= 50; i++) {
+        set.add("TPS " + String(i).padStart(3, "0"));
+      }
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  function findFormRow(roleEl) {
+    let cur = roleEl ? roleEl.parentElement : null;
+    while (cur && cur !== document.body) {
+      if (cur.querySelectorAll("input, select").length >= 4) return cur;
+      cur = cur.parentElement;
+    }
+    return document.body;
+  }
+
+  function findPenugasanControl(roleEl) {
+    const scope = findFormRow(roleEl);
+    const labels = [...scope.querySelectorAll("label, div, span, p")];
+    const lbl = labels.find(el => {
+      const t = (el.textContent || "").trim();
+      return /penugasan\s*(wilayah\s*\/\s*tps|tps|wilayah)/i.test(t) && t.length < 45;
+    });
+    if (lbl) {
+      const box = lbl.parentElement || scope;
+      const ctrl = box.querySelector("input, select");
+      if (ctrl && ctrl !== roleEl) return ctrl;
+    }
+    const controls = [...scope.querySelectorAll("input, select")].filter(el => el.type !== "password");
+    const idx = controls.indexOf(roleEl);
+    return idx >= 0 && controls[idx + 1] ? controls[idx + 1] : null;
+  }
+
+  function syncRoleTpsDropdown(roleEl) {
+    if (!roleEl) return;
+    const target = findPenugasanControl(roleEl);
+    if (!target) return;
+    const kppsMode = isKppsRoleText(roleEl.value);
+    const curVal = String(target.value || "").trim();
+
+    if (kppsMode) {
+      let sel = target;
+      if (target.tagName !== "SELECT") {
+        sel = document.createElement("select");
+        sel.id = target.id || "";
+        sel.name = target.name || "";
+        sel.className = target.className || "";
+        sel.style.cssText = target.style.cssText;
+        sel.dataset.pilkadesOrigInput = "1";
+        target.replaceWith(sel);
+      }
+      const opts = collectTpsOptions();
+      const normCur = formatTps(curVal);
+      if (normCur && !opts.includes(normCur)) opts.unshift(normCur);
+      sel.innerHTML = `<option value="">-- Pilih TPS --</option>` + opts.map(t => `<option value="${t}">${t}</option>`).join("");
+      if (normCur && [...sel.options].some(o => o.value === normCur)) {
+        sel.value = normCur;
+      } else if (!sel.value && sel.options.length > 1) {
+        sel.value = sel.options[1].value;
+      }
+      sel.dispatchEvent(new Event("input", { bubbles: true }));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (target.tagName === "SELECT" && target.dataset.pilkadesOrigInput === "1") {
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.id = target.id || "";
+      inp.name = target.name || "";
+      inp.className = target.className || "";
+      inp.style.cssText = target.style.cssText;
+      inp.placeholder = "Wilayah / Kantor Panitia";
+      inp.value = /^TPS\s+\d+$/i.test(curVal) ? "Kantor Panitia Desa" : curVal;
+      target.replaceWith(inp);
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
+  function scanRoleSelects() {
+    document.querySelectorAll("select").forEach(sel => {
+      if ([...sel.options].some(o => isKppsRoleText(o.value) || isKppsRoleText(o.textContent))) {
+        syncRoleTpsDropdown(sel);
+      }
+    });
+  }
+
+  function getActiveUser() {
+    try {
+      const sUser = sessionStorage.getItem("pilkades_petugas_user") || "";
+      const sRole = sessionStorage.getItem("pilkades_petugas_role") || "";
+      const sNama = sessionStorage.getItem("pilkades_petugas_nama") || "";
+      const sTps = sessionStorage.getItem("pilkades_petugas_tps") || "";
+      const rawLocal = localStorage.getItem("pilkades_active_user") || localStorage.getItem("pilkades_session_user");
+      const parsed = rawLocal ? JSON.parse(rawLocal) : null;
+      if (parsed && typeof parsed === "object") {
+        return {
+          ...parsed,
+          username: parsed.username || sUser,
+          nama: parsed.nama || sNama || parsed.username || "Petugas",
+          mode: parsed.mode || sRole || (isKppsRoleText(parsed.peran || "") ? "kpps" : "office"),
+          wilayah: parsed.wilayah || parsed.tps || sTps || "TPS 001"
+        };
+      }
+      if (sUser || sRole || sTps) {
+        return {
+          username: sUser || "rafaizan",
+          nama: sNama || sUser || "Petugas",
+          mode: sRole || "office",
+          peran: isKppsRoleText(sRole) ? "Ketua KPPS" : "Administrator Panitia",
+          wilayah: sTps || "TPS 001",
+          status: "Aktif"
+        };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function isKppsActive(acc) {
+    if (!acc) return false;
+    return (
+      String(acc.mode || "").toLowerCase() === "kpps" ||
+      String(sessionStorage.getItem("pilkades_petugas_role") || "").toLowerCase() === "kpps" ||
+      isKppsRoleText(acc.peran || "")
+    );
+  }
+
+  function applyTpsFilter(tpsLabel) {
+    const num = extractTpsNum(tpsLabel);
+    if (!num) return;
+    const padded = String(num).padStart(3, "0");
+    const candidates = [tpsLabel, `TPS ${padded}`, `TPS ${num}`, padded, String(num)];
+
+    document.querySelectorAll("select").forEach(sel => {
+      if (sel.closest("form, [id*='akun' i], [id*='petugas' i]")) return;
+      const idCls = `${sel.id || ""} ${sel.className || ""}`.toLowerCase();
+      const hasTps = [...sel.options].some(o => /\btps\b/i.test(o.textContent || o.value || ""));
+      if (/tps/i.test(idCls) || hasTps) {
+        const hit = [...sel.options].find(o => {
+          const onum = extractTpsNum(o.value || o.textContent || "");
+          return onum === num || candidates.some(c => String(o.value).trim().toLowerCase() === String(c).toLowerCase());
+        });
+        if (hit && sel.value !== hit.value) {
+          sel.value = hit.value;
+          sel.dispatchEvent(new Event("input", { bubbles: true }));
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+    });
+
+    document.querySelectorAll("table tbody tr").forEach(tr => {
+      const cells = [...tr.children];
+      if (cells.length < 2) return;
+      const tpsCell = cells.find(td => {
+        const hdr = td.closest("table")?.querySelectorAll("thead th")[td.cellIndex]?.textContent || "";
+        return /\btps\b/i.test(hdr) || /\btps\s*\d+/i.test(td.textContent || "");
+      });
+      if (!tpsCell) return;
+      const rnum = extractTpsNum(tpsCell.textContent || "");
+      if (rnum !== null) tr.style.display = rnum === num ? "" : "none";
+    });
+  }
+
+  function enforceKppsSession() {
+    const acc = getActiveUser();
+    if (!isKppsActive(acc)) return;
+    const tpsLabel = formatTps(acc.wilayah || acc.tps || sessionStorage.getItem("pilkades_petugas_tps") || "TPS 001") || "TPS 001";
+    try {
+      sessionStorage.setItem("pilkades_petugas_login_ok", "1");
+      sessionStorage.setItem("pilkades_petugas_role", "kpps");
+      sessionStorage.setItem("pilkades_petugas_tps", tpsLabel);
+      sessionStorage.setItem("pilkades_petugas_nama", acc.nama || acc.username || "Petugas KPPS");
+      sessionStorage.setItem("pilkades_petugas_user", acc.username || "");
+      localStorage.setItem("pilkades_active_user", JSON.stringify({ ...acc, mode: "kpps", wilayah: tpsLabel }));
+    } catch (_) {}
+
+    if (typeof window.setMode === "function") {
+      try { window.setMode("kpps"); } catch (_) {}
+    }
+    const chipEl = document.getElementById("modeChip");
+    if (chipEl) chipEl.innerHTML = `<i></i>Mode Petugas TPS • ${tpsLabel}`;
+
+    const navBtn = [...document.querySelectorAll("button, a, [role='tab']")].find(el => {
+      const t = (el.textContent || "").trim().toLowerCase();
+      return /daftar\s*hadir\s*pemilih|data\s*pemilih|pendataan\s*pemilih|dpt/i.test(t) && t.length < 40;
+    });
+    if (navBtn && !navBtn.classList.contains("active")) {
+      try { navBtn.click(); } catch (_) {}
+    }
+
+    [60, 220, 500].forEach(d => setTimeout(() => applyTpsFilter(tpsLabel), d));
+  }
 
   document.addEventListener("submit", function (e) {
     const form = e.target && e.target.id === "formLoginPetugasResmi"
@@ -9930,15 +10395,19 @@ async function handlePageSave(pageKey, shouldClose){
       return;
     }
 
-    const roleFinal = matched.mode || rVal || "office";
+    const isKpps = matched.mode === "kpps" || isKppsRoleText(matched.peran) || isKppsRoleText(rVal);
+    const roleFinal = isKpps ? "kpps" : (matched.mode || rVal || "office");
+    const tpsFinal = formatTps(matched.wilayah || matched.tps || "TPS 001") || "TPS 001";
     const namaFinal = matched.nama || matched.username;
+
     try {
       sessionStorage.setItem("pilkades_target_page", "Daftar Hadir Pemilih (All)");
       sessionStorage.setItem("pilkades_petugas_login_ok", "1");
       sessionStorage.setItem("pilkades_petugas_role", roleFinal);
+      sessionStorage.setItem("pilkades_petugas_tps", tpsFinal);
       sessionStorage.setItem("pilkades_petugas_nama", namaFinal);
       sessionStorage.setItem("pilkades_petugas_user", matched.username);
-      localStorage.setItem("pilkades_active_user", JSON.stringify(matched));
+      localStorage.setItem("pilkades_active_user", JSON.stringify({ ...matched, mode: roleFinal, wilayah: tpsFinal }));
       localStorage.setItem("pilkades_logged_in", "1");
     } catch (_) {}
 
@@ -9950,9 +10419,39 @@ async function handlePageSave(pageKey, shouldClose){
     if (modal) modal.remove();
     location.href = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html";
   }, true);
+
+  document.addEventListener("change", function (e) {
+    const el = e.target;
+    if (el && el.tagName === "SELECT" && [...el.options].some(o => isKppsRoleText(o.value) || isKppsRoleText(o.textContent))) {
+      syncRoleTpsDropdown(el);
+    }
+  }, true);
+
+  let rafPending = false;
+  const obs = new MutationObserver(() => {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      scanRoleSelects();
+      const acc = getActiveUser();
+      if (isKppsActive(acc)) {
+        const tpsLabel = formatTps(acc.wilayah || acc.tps || sessionStorage.getItem("pilkades_petugas_tps") || "TPS 001") || "TPS 001";
+        applyTpsFilter(tpsLabel);
+      }
+    });
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+
+  syncAccounts();
+  scanRoleSelects();
+  enforceKppsSession();
 })();
 </script>
 </body></html>
+
+
+
 
 
 
