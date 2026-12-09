@@ -1008,21 +1008,47 @@
   const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
   const TEMPLATE_APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html";
-  const KODE_PETUGAS_VALID = "PRB2026";
+  const STORAGE_KEY_AKUN = "PILKADES_AKUN_PETUGAS_V1";
+  const AKUN_DEFAULT = [
+    { username: "admin", password: "123", nama: "Administrator Panitia", mode: "office" },
+    { username: "kpps001", password: "123", nama: "Petugas KPPS TPS 001", mode: "kpps" }
+  ];
 
   window.TEMPLATE_APP_URL = TEMPLATE_APP_URL;
+
+  function ambilDaftarAkunPetugas() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_AKUN);
+      if (!raw) {
+        localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(AKUN_DEFAULT));
+        return AKUN_DEFAULT.slice();
+      }
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(AKUN_DEFAULT));
+        return AKUN_DEFAULT.slice();
+      }
+      return parsed;
+    } catch (_) {
+      return AKUN_DEFAULT.slice();
+    }
+  }
 
   function tutupModalLoginPetugas() {
     const modal = document.getElementById("pilkades-modal-login-petugas");
     if (modal) modal.remove();
   }
 
-  function lanjutKeAplikasiPetugas(roleMode, namaPetugas) {
+  function lanjutKeAplikasiPetugas(akunCocok, modeDipilih) {
+    const roleFinal = (akunCocok && akunCocok.mode) || modeDipilih || "office";
+    const namaFinal = (akunCocok && akunCocok.nama) || (akunCocok && akunCocok.username) || "Petugas Resmi";
+    const userFinal = (akunCocok && akunCocok.username) || "";
     try {
       sessionStorage.setItem("pilkades_target_page", "Daftar Hadir Pemilih (All)");
       sessionStorage.setItem("pilkades_petugas_login_ok", "1");
-      sessionStorage.setItem("pilkades_petugas_role", roleMode || "office");
-      sessionStorage.setItem("pilkades_petugas_nama", namaPetugas || "Petugas Resmi");
+      sessionStorage.setItem("pilkades_petugas_role", roleFinal);
+      sessionStorage.setItem("pilkades_petugas_nama", namaFinal);
+      sessionStorage.setItem("pilkades_petugas_user", userFinal);
     } catch (_) {}
     tutupModalLoginPetugas();
     location.href = TEMPLATE_APP_URL;
@@ -1041,7 +1067,7 @@
           <div>
             <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#9d174d;">SI-PILKADES PRINGGABAYA 2026-2027</div>
             <h2 style="margin:4px 0 0;font-size:1.2rem;font-weight:800;color:#0f172a;">Login Petugas</h2>
-            <p style="margin:4px 0 0;font-size:0.82rem;color:#64748b;">Masuk terlebih dahulu untuk mengakses panel Panitia / KPPS &amp; Daftar Hadir.</p>
+            <p style="margin:4px 0 0;font-size:0.82rem;color:#64748b;">Masuk menggunakan username dan password petugas terdaftar.</p>
           </div>
           <button type="button" id="btnBatalLoginPetugas" aria-label="Tutup" style="border:1px solid #e2e8f0;background:#f8fafc;color:#334155;border-radius:10px;width:34px;height:34px;font-weight:700;cursor:pointer;">✕</button>
         </div>
@@ -1056,13 +1082,13 @@
           </div>
 
           <div>
-            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Nama / ID Petugas</label>
-            <input type="text" id="loginNamaPetugas" placeholder="Contoh: Ketua KPPS TPS 001" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;color:#0f172a;" />
+            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Username Petugas</label>
+            <input type="text" id="loginNamaPetugas" placeholder="Masukkan username petugas" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;color:#0f172a;" />
           </div>
 
           <div>
-            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Kode / Sandi Petugas</label>
-            <input type="password" id="loginSandiPetugas" placeholder="Masukkan kode akses petugas" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;color:#0f172a;" />
+            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Password</label>
+            <input type="password" id="loginSandiPetugas" placeholder="Masukkan password" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;color:#0f172a;" />
           </div>
 
           <div id="loginPetugasError" style="display:none;padding:9px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:0.78rem;font-weight:600;"></div>
@@ -1086,33 +1112,39 @@
 
     const form = overlay.querySelector("#formLoginPetugasResmi");
     const errBox = overlay.querySelector("#loginPetugasError");
-    const inputNama = overlay.querySelector("#loginNamaPetugas");
-    const inputSandi = overlay.querySelector("#loginSandiPetugas");
+    const inputUser = overlay.querySelector("#loginNamaPetugas");
+    const inputPass = overlay.querySelector("#loginSandiPetugas");
     const selectRole = overlay.querySelector("#loginRolePetugas");
 
-    setTimeout(() => inputNama && inputNama.focus(), 30);
+    setTimeout(() => inputUser && inputUser.focus(), 30);
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const namaVal = (inputNama.value || "").trim();
-      const sandiVal = (inputSandi.value || "").trim();
-      if (!namaVal) {
-        errBox.textContent = "Nama atau ID petugas wajib diisi.";
+      const userVal = (inputUser.value || "").trim();
+      const passVal = (inputPass.value || "").trim();
+      const roleVal = (selectRole.value || "office").trim();
+
+      if (!userVal || !passVal) {
+        errBox.textContent = "Username dan password wajib diisi.";
         errBox.style.display = "block";
         return;
       }
-      if (!sandiVal) {
-        errBox.textContent = "Kode atau sandi petugas wajib diisi.";
+
+      const daftar = ambilDaftarAkunPetugas();
+      const akunCocok = daftar.find(
+        (item) =>
+          String(item.username || "").trim().toLowerCase() === userVal.toLowerCase() &&
+          String(item.password || "") === passVal
+      );
+
+      if (!akunCocok) {
+        errBox.textContent = "Username atau password tidak sesuai.";
         errBox.style.display = "block";
         return;
       }
-      if (sandiVal.toUpperCase() !== KODE_PETUGAS_VALID) {
-        errBox.textContent = "Kode akses petugas tidak sesuai. Gunakan kode: " + KODE_PETUGAS_VALID;
-        errBox.style.display = "block";
-        return;
-      }
+
       errBox.style.display = "none";
-      lanjutKeAplikasiPetugas(selectRole.value, namaVal);
+      lanjutKeAplikasiPetugas(akunCocok, roleVal);
     });
   }
 
