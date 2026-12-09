@@ -1043,6 +1043,39 @@
     try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
   }
 
+  function bukaModalAtauHalamanLoginPetugas() {
+    const kandidat = Array.from(document.querySelectorAll("[id*='login'], [class*='login'], [id*='petugas'], [class*='petugas'], [data-modal*='login'], [data-target*='login']")).filter((el) => {
+      if (el.closest("header, nav")) return false;
+      const t = (el.textContent || "").trim().toLowerCase();
+      return t !== "login petugas" && (el.tagName === "A" || el.tagName === "FORM" || el.tagName === "DIALOG" || /password|sandi|pin|masuk petugas|portal petugas|login/i.test(t + " " + el.id + " " + el.className));
+    });
+
+    for (const el of kandidat) {
+      if (el.tagName === "A" && el.getAttribute("href") && !el.getAttribute("href").startsWith("#")) {
+        window.location.href = el.getAttribute("href");
+        return true;
+      }
+      el.classList.remove("hidden", "invisible", "opacity-0", "pointer-events-none");
+      if (el.style.display === "none") el.style.display = "block";
+      if (el.style.visibility === "hidden") el.style.visibility = "visible";
+      if (el.style.opacity === "0") el.style.opacity = "1";
+      el.style.pointerEvents = "auto";
+      if (typeof el.showModal === "function") {
+        try { el.showModal(); return true; } catch (_) {}
+      }
+    }
+
+    const linkLogin = Array.from(document.querySelectorAll("a")).find((a) => {
+      const h = (a.getAttribute("href") || "").toLowerCase();
+      return h.includes("login") || h.includes("petugas") || h.includes("admin");
+    });
+    if (linkLogin) {
+      window.location.href = linkLogin.href;
+      return true;
+    }
+    return false;
+  }
+
   function pulihkanTombolLoginPetugas() {
     if (!document.body) return;
     Array.from(document.querySelectorAll("button, a, div[role='button'], span")).forEach((el) => {
@@ -1054,8 +1087,21 @@
         target.removeAttribute("aria-disabled");
         target.style.pointerEvents = "auto";
         target.style.cursor = "pointer";
-        target.style.position = target.style.position || "relative";
-        if (!target.style.zIndex) target.style.zIndex = "5";
+        target.style.position = "relative";
+        target.style.zIndex = "999";
+
+        if (!target.dataset.loginPetugasBound) {
+          target.dataset.loginPetugasBound = "1";
+          target.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            if (target.tagName === "A" && target.getAttribute("href") && target.getAttribute("href") !== "#") {
+              return;
+            }
+            setTimeout(() => {
+              bukaModalAtauHalamanLoginPetugas();
+            }, 40);
+          }, true);
+        }
       }
     });
   }
