@@ -1043,40 +1043,15 @@
     try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
   }
 
-    function pulihkanLabelHeader() {
+  function pulihkanLabelSistem() {
     if (!document.body) return;
     document.querySelectorAll("header, nav, div, span, p, a, h1, h2, h3").forEach((el) => {
       if (el.children.length > 0) return;
       const t = (el.textContent || "").replace(/\s+/g, " ").trim();
       if (/^pilkades\s+digital\s+2026$/i.test(t)) {
         el.textContent = "SI-PILKADES PRINGGABAYA 2026-2027";
-      }
-    });
-  }
-
-  function hapusLabelAtas() {
-    if (!document.body) return;
-
-    const headerTema = document.getElementById("pilkades-tema-header");
-    if (headerTema) headerTema.remove();
-
-    Array.from(document.querySelectorAll("header, nav, div, span, p, a, h1, h2, h3")).forEach((el) => {
-      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      const cocokLabel =/^pilkades\s+digital\s+2026$/i.test(t) ||
-        /^portal\s+informasi\s*&\s*layanan\s+pemilih$/i.test(t) ||
-        /^polling\s+resmi\s+warga\s*•/i.test(t) ||
-        /^polling\s+calon\s+kepala\s+desa\s+pringgabaya$/i.test(t) ||
-        /^pilih\s+salah\s+satu\s+kandidat\s+dan\s+pantau\s+perolehan\s+suara/i.test(t);
-
-      if (!cocokLabel) return;
-      if (el.children.length === 0) {
-        el.remove();
-      } else {
-        Array.from(el.childNodes).forEach((node) => {
-          if (node.nodeType === Node.TEXT_NODE && cocokLabel) {
-            node.textContent = "";
-          }
-        });
+      } else if (/polling\s+resmi\s+warga\s*•\s*pilkades\s+digital\s+2026/i.test(t)) {
+        el.textContent = "POLLING RESMI WARGA • SI-PILKADES PRINGGABAYA 2026-2027";
       }
     });
   }
@@ -1125,14 +1100,14 @@
   function cariWadahPollingPalingAtas() {
     let section = document.getElementById("pilkades-polling-top-section");
     if (section) {
-      section.style.paddingTop = "14px";
-      section.style.paddingBottom = "20px";
+      section.style.paddingTop = "18px";
+      section.style.paddingBottom = "22px";
       return section;
     }
 
     section = document.createElement("section");
     section.id = "pilkades-polling-top-section";
-    section.style.cssText = "width:100%;padding:14px 14px 20px;background:linear-gradient(135deg,#2b0d2c 0%,#681443 55%,#1b2c4e 100%);color:#fff;";
+    section.style.cssText = "width:100%;padding:18px 14px 22px;background:linear-gradient(135deg,#2b0d2c 0%,#681443 55%,#1b2c4e 100%);color:#fff;";
 
     const header = document.querySelector("header, nav");
     if (header && header.parentElement) {
@@ -1142,6 +1117,27 @@
 
     document.body.prepend(section);
     return section;
+  }
+
+  function buatHeaderTemaPolling() {
+    let headerTema = document.getElementById("pilkades-tema-header");
+    if (headerTema) return headerTema;
+
+    headerTema = document.createElement("div");
+    headerTema.id = "pilkades-tema-header";
+    headerTema.style.cssText = "max-width:1140px;margin:0 auto 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;";
+    headerTema.innerHTML = `
+      <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#ffd54f;">
+        POLLING RESMI WARGA • SI-PILKADES PRINGGABAYA 2026-2027
+      </div>
+      <h1 style="margin:0;font-size:clamp(20px,3vw,30px);font-weight:800;line-height:1.2;color:#ffffff;">
+        Polling Calon Kepala Desa Pringgabaya
+      </h1>
+      <p style="margin:0;max-width:680px;font-size:13.5px;line-height:1.45;color:rgba(255,255,255,0.88);">
+        Pilih salah satu kandidat dan pantau perolehan suara masuk secara langsung.
+      </p>
+    `;
+    return headerTema;
   }
 
   function renderAvatarCalon(calon) {
@@ -1160,10 +1156,10 @@
     if (!document.body) return;
     bersihkanBlokJudulLama();
     bersihkanTeksMemuatCalon();
-    hapusLabelAtas();
-    pulihkanLabelHeader();
+    pulihkanLabelSistem();
 
     const section = cariWadahPollingPalingAtas();
+    const headerTema = buatHeaderTemaPolling();
 
     let grid = document.getElementById("pilkades-calon-grid-fallback");
     let totalBox = document.getElementById("pilkades-total-suara-fallback");
@@ -1194,6 +1190,7 @@
       totalBox.textContent = "Total Semua Suara Masuk: 0 Suara";
     }
 
+    if (headerTema.parentElement !== section) section.appendChild(headerTema);
     if (grid.parentElement !== section) section.appendChild(grid);
     if (totalBox.parentElement !== section) section.appendChild(totalBox);
 
@@ -1204,8 +1201,7 @@
     }
 
     bersihkanTeksMemuatCalon();
-    hapusLabelAtas();
-    pulihkanLabelHeader();
+    pulihkanLabelSistem();
   }
 
   function cocokkanCalonDariTeks(teks) {
@@ -1364,8 +1360,7 @@
     const observer = new MutationObserver(() => {
       if (sedangUpdate) return;
       bersihkanTeksMemuatCalon();
-      hapusLabelAtas();
-    pulihkanLabelHeader();
+      pulihkanLabelSistem();
       if (dataRekapTerakhir) terapkanRekap(dataRekapTerakhir);
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
