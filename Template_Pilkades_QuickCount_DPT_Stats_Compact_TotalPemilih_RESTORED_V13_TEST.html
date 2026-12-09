@@ -7330,9 +7330,88 @@ function pilkadesPasangPantauPetugasKPPS(){
     return tx;
   };
 }
+async function pilkadesMigrasiCadanganKeSync(){
+  const client=window.__pilkadesSupabase;
+  const auth=await client.auth.getUser();
+  const user=auth && auth.data && auth.data.user;
+  if(auth.error || !user)throw new Error('Akun admin tidak tersedia untuk migrasi cadangan.');
+  const cadangan=[];
+  for(let awal=0;;awal+=1000){
+    const hasil=await client.from('pilkades_backup_browser')
+      .select('nama_database,nama_tabel,data,nomor_bagian,jumlah_bagian')
+      .order('nama_database',{ascending:true})
+      .order('nama_tabel',{ascending:true})
+      .order('nomor_bagian',{ascending:true})
+      .range(awal,awal+999);
+    if(hasil.error)throw hasil.error;
+    cadangan.push(...(hasil.data||[]));
+    if(!hasil.data || hasil.data.length<1000)break;
+  }
+  if(!cadangan.length)return 0;
+  const grup=new Map();
+  for(const row of cadangan){
+    if(row.nama_database==='CADANGAN')continue;
+    const k=row.nama_database+'\\u0000'+row.nama_tabel;
+    if(!grup.has(k))grup.set(k,[]);
+    grup.get(k).push(row);
+  }
+  let jumlah=0;
+  for(const [k,bagian] of grup){
+    bagian.sort((a,b)=>(a.nomor_bagian||1)-(b.nomor_bagian||1));
+    const [dbName,storeName]=k.split('\\u0000');
+    if(dbName==='localStorage'){
+      const raw=bagian[0].data;
+      const cek=await client.from('pilkades_data_sync').select('record_id')
+        .eq('pemilik_id',user.id).eq('nama_database','localStorage')
+        .eq('nama_tabel','kv').eq('record_id',storeName).maybeSingle();
+      if(cek.error)throw cek.error;
+      if(!cek.data){
+        const up=await client.from('pilkades_data_sync').upsert({
+          pemilik_id:user.id,nama_database:'localStorage',nama_tabel:'kv',
+          record_id:storeName,data:{value:String(raw??''),deleted:false},
+          diperbarui_pada:new Date().toISOString()
+        },{onConflict:'pemilik_id,nama_database,nama_tabel,record_id'});
+        if(up.error)throw up.error;
+        jumlah++;
+      }
+      continue;
+    }
+    const records=bagian.flatMap(x=>Array.isArray(x.data)?x.data:[]);
+    if(!records.length)continue;
+    if(dbName==='PilkadesDataDptDB' && storeName==='aktif'){
+      const paket=records.filter(x=>x&&x.id).map(x=>({
+        pemilik_id:user.id,nama_database:dbName,nama_tabel:storeName,
+        record_id:String(x.id),data:x,diperbarui_pada:new Date().toISOString()
+      }));
+      for(let i=0;i<paket.length;i+=100){
+        const up=await client.from('pilkades_data_sync').upsert(paket.slice(i,i+100),
+          {onConflict:'pemilik_id,nama_database,nama_tabel,record_id'});
+        if(up.error)throw up.error;
+      }
+      jumlah+=paket.length;
+    }else{
+      const cek=await client.from('pilkades_data_sync').select('record_id')
+        .eq('pemilik_id',user.id).eq('nama_database',dbName)
+        .eq('nama_tabel',storeName).eq('record_id','__snapshot__').maybeSingle();
+      if(cek.error)throw cek.error;
+      if(!cek.data){
+        const up=await client.from('pilkades_data_sync').upsert({
+          pemilik_id:user.id,nama_database:dbName,nama_tabel:storeName,
+          record_id:'__snapshot__',data:records,
+          diperbarui_pada:new Date().toISOString()
+        },{onConflict:'pemilik_id,nama_database,nama_tabel,record_id'});
+        if(up.error)throw up.error;
+        jumlah++;
+      }
+    }
+  }
+  console.info('Migrasi cadangan Pilkades selesai:',jumlah,'record/paket.');
+  return jumlah;
+}
 async function pilkadesSinkronDPTSaatLogin(){
   const client=window.__pilkadesSupabase;
   if(!client)return false;
+  await pilkadesMigrasiCadanganKeSync();
   await pilkadesSinkronLocalStorage();
   await pilkadesSinkronPetugasKPPS();
   pilkadesPasangPantauPetugasKPPS();
