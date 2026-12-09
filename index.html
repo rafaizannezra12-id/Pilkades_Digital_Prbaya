@@ -1043,42 +1043,60 @@
     try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
   }
 
-  function cariBlokJudulAtas() {
-    const targetTeks = Array.from(document.querySelectorAll("h1, h2, p, div, section, a, button")).find((el) => {
-      const t = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
-      return /pemilihan kepala desa/i.test(t) || /cek status dpt/i.test(t);
-    });
-    if (!targetTeks) return null;
-
-    let curr = targetTeks;
-    for (let i = 0; i < 6 && curr && curr.parentElement && curr.parentElement !== document.body; i++) {
-      const parent = curr.parentElement;
-      const teksParent = (parent.innerText || parent.textContent || "").replace(/\s+/g, " ").trim();
-      const punyaJudul = /pemilihan kepala desa/i.test(teksParent);
-      const punyaTombol = /cek status dpt/i.test(teksParent) && /daftar hadir/i.test(teksParent);
-      const bukanHeaderNav = !parent.closest("header, nav");
-      if (bukanHeaderNav && (punyaJudul || punyaTombol) && teksParent.length < 700) {
-        curr = parent;
-      } else {
-        break;
+  function bersihkanBlokJudulLama() {
+    Array.from(document.querySelectorAll("h1, h2, p, div, section")).forEach((el) => {
+      if (el.closest("#pilkades-polling-top-section, header, nav")) return;
+      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (/^pemilihan kepala desa periode\s+2027/i.test(t) || /^portal informasi resmi warga dan layanan administrasi/i.test(t) || /^tranparan\s*•/i.test(t) || /^transparan\s*•\s*terintegrasi master data/i.test(t)) {
+        el.remove();
       }
+    });
+  }
+
+  function cariWadahPollingAtas() {
+    let section = document.getElementById("pilkades-polling-top-section");
+    if (section) return section;
+
+    section = document.createElement("section");
+    section.id = "pilkades-polling-top-section";
+    section.style.cssText = "width:100%;padding:28px 12px 16px;background:linear-gradient(135deg,#2b0d2c 0%,#681443 55%,#1b2c4e 100%);";
+
+    const areaShare = Array.from(document.querySelectorAll("div, section")).find((el) =>
+      /sebarkan polling/i.test(el.textContent || "") && (el.textContent || "").length < 400
+    );
+
+    if (areaShare && areaShare.parentElement) {
+      areaShare.parentElement.insertBefore(section, areaShare);
+      return section;
     }
-    return curr;
+
+    const header = document.querySelector("header, nav");
+    if (header && header.nextElementSibling) {
+      header.nextElementSibling.insertAdjacentElement("afterend", section);
+      return section;
+    }
+
+    document.body.prepend(section);
+    return section;
   }
 
   function renderAvatarCalon(calon) {
     if (calon.foto) {
       return `
-        <div style="width:76px;height:76px;border-radius:50%;margin:0 auto 10px;overflow:hidden;border:2px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;">
+        <div style="width:76px;height:76px;border-radius:50%;margin:0 auto 10px;overflow:hidden;border:2px solid rgba(255,255,255,0.45);background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;">
           <img src="${calon.foto}" alt="${calon.nama}" style="width:100%;height:100%;object-fit:cover;object-position:top center;display:block;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
-          <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-weight:700;font-size:18px;">${calon.no}</span>
+          <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:#fff;">${calon.no}</span>
         </div>
       `;
     }
-    return `<div style="width:60px;height:60px;line-height:60px;border-radius:50%;margin:0 auto 10px;background:rgba(255,255,255,0.16);font-weight:700;font-size:18px;">${calon.no}</div>`;
+    return `<div style="width:60px;height:60px;line-height:60px;border-radius:50%;margin:0 auto 10px;background:rgba(255,255,255,0.16);font-weight:700;font-size:18px;color:#fff;">${calon.no}</div>`;
   }
 
   function pastikanDaftarCalonDirender() {
+    if (!document.body) return;
+    bersihkanBlokJudulLama();
+
+    const section = cariWadahPollingAtas();
     let grid = document.getElementById("pilkades-calon-grid-fallback");
     let totalBox = document.getElementById("pilkades-total-suara-fallback");
 
@@ -1089,7 +1107,7 @@
 
       DAFTAR_CALON.forEach((c) => {
         const card = document.createElement("div");
-        card.style.cssText = "background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:14px;padding:18px 14px;text-align:center;color:#fff;";
+        card.style.cssText = "background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.2);border-radius:14px;padding:18px 14px;text-align:center;color:#fff;";
         card.innerHTML = `
           ${renderAvatarCalon(c)}
           <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${c.nama}</div>
@@ -1104,32 +1122,20 @@
     if (!totalBox) {
       totalBox = document.createElement("div");
       totalBox.id = "pilkades-total-suara-fallback";
-      totalBox.style.cssText = "text-align:center;color:#fff;font-weight:700;margin:14px 0 8px;";
+      totalBox.style.cssText = "text-align:center;color:#fff;font-weight:700;margin:16px 0 4px;";
       totalBox.textContent = "Total Semua Suara Masuk: 0 Suara";
     }
 
-    const wrapper = document.createElement("section");
-    wrapper.id = "pilkades-polling-top-replaced";
-    wrapper.style.cssText = "width:100%;padding:28px 0 12px;";
-    wrapper.appendChild(grid);
-    wrapper.appendChild(totalBox);
+    if (grid.parentElement !== section) section.appendChild(grid);
+    if (totalBox.parentElement !== section) section.appendChild(totalBox);
 
-    const blokJudul = cariBlokJudulAtas();
-    if (blokJudul && blokJudul.id !== "pilkades-polling-top-replaced") {
-      blokJudul.replaceWith(wrapper);
-    } else if (!document.getElementById("pilkades-polling-top-replaced")) {
-      const header = document.querySelector("header");
-      if (header && header.nextElementSibling) {
-        header.nextElementSibling.replaceWith(wrapper);
-      } else {
-        document.body.prepend(wrapper);
+    Array.from(document.querySelectorAll("p, div, span, h2, h3")).forEach((el) => {
+      if (el.closest("#pilkades-polling-top-section")) return;
+      const t = (el.textContent || "").trim();
+      if (/memuat data calon kepala desa/i.test(t) && t.length < 80) {
+        el.remove();
       }
-    }
-
-    const loadingEl = Array.from(document.querySelectorAll("p, div, span, h2, h3")).find((el) =>
-      /memuat data calon kepala desa/i.test((el.textContent || "").trim()) && (el.textContent || "").trim().length < 80
-    );
-    if (loadingEl) loadingEl.remove();
+    });
   }
 
   function cocokkanCalonDariTeks(teks) {
@@ -1290,6 +1296,8 @@
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
+
+  pastikanDaftarCalonDirender();
 
   window.addEventListener("DOMContentLoaded", () => {
     pastikanDaftarCalonDirender();
