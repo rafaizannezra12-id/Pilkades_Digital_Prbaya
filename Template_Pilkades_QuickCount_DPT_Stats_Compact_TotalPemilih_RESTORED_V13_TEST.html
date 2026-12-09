@@ -1051,7 +1051,7 @@ function heading(t,s,a=''){
   }
   return a ? `<div class="head" style="justify-content:flex-end"><div class="actions">${a}</div></div>` : '';
 }
-function officeDash(){return heading('Dashboard Monitoring','Ringkasan pelaksanaan Pilkades dan kondisi operasional seluruh TPS.','<button class="btn">15 November 2026 ▾</button><button class="btn primary" onclick="toast(\'Data diperbarui (simulasi)\')">↻ Perbarui</button>')+
+function officeDash(){return heading('Dashboard Monitoring','Ringkasan pelaksanaan Pilkades dan kondisi operasional seluruh TPS.','<button class="btn">15 November 2026 ▾</button><button class="btn primary" onclick="toast(&#39;Data diperbarui (simulasi)&#39;)">↻ Perbarui</button>')+
 `<div class="kpis">${stat('Total TPS','50','TPS terdaftar dalam sistem','▦')}${stat('TPS Online','48','96% dari total TPS','●')}${stat('TPS Offline','02','Perlu pemeriksaan koneksi','◌')}${stat('Kehadiran Pemilih','—','Menunggu data operasional','✓')}</div>
 <div class="cols">
 <div>${panel('Live Camera TPS',`<div class="pb"><div class="tools" style="margin-bottom:10px"><select id="dashCameraTps" onchange="document.getElementById('dashCameraName').textContent='Pratinjau Kamera '+this.value"><option>TPS 001</option><option>TPS 002</option><option>TPS 003</option><option>TPS 004</option><option>TPS 005</option></select><span class="state wait">Belum terhubung</span><button class="btn soft" onclick="go('Live Monitoring Kamera')">Buka Monitoring</button></div><div class="camera" style="height:155px;min-height:155px"><div class="camico">◉</div><b id="dashCameraName">Pratinjau Kamera TPS 001</b><small>Siaran tersedia setelah integrasi kamera dan server streaming.</small><em>PLACEHOLDER · BELUM LIVE</em></div></div>`,'Pilih satu TPS untuk pratinjau')}</div>
@@ -1063,7 +1063,7 @@ function kppsDash(){
     'Pusat kendali kegiatan pemungutan suara untuk wilayah kerja TPS 001.',
     '<button class="btn">TPS 001 · Pringgabaya</button>'+
     '<button class="btn primary" onclick="kameraMulaiPairing()">◉ Hubungkan Live Kamera</button>'+
-    '<button class="btn" onclick="toast(\'Sinkronisasi dimulai (simulasi)\')">↻ Sinkronisasi</button>'
+    '<button class="btn" onclick="toast(&#39;Sinkronisasi dimulai (simulasi)&#39;)">↻ Sinkronisasi</button>'
   )+
   `<div class="notice" style="margin-bottom:15px">
     <b>Selamat bertugas.</b> Anda masuk sebagai Ketua KPPS TPS 001.
@@ -5017,7 +5017,7 @@ else if(p==='Data Perangkat Kamera'){
 }
 else if(p==='Live Monitoring Kamera'){
  const cameraTps=selectedCameraTps || 'TPS 001';
- buttons='<button class="btn" onclick="go(\'Quick Count\')">&larr; KEMBALI KE QUICK COUNT</button> <button class="btn" onclick="toast(\'Penyegaran status kamera (simulasi)\')">Perbarui Status</button>';'<button class="btn" onclick="toast(\'Penyegaran status kamera (simulasi)\')">↻ Perbarui Status</button>';
+ buttons='<button class="btn" onclick="go(\'Quick Count\')">&larr; KEMBALI KE QUICK COUNT</button> <button class="btn" onclick="toast(&#39;Penyegaran status kamera (simulasi)&#39;)">Perbarui Status</button>';'<button class="btn" onclick="toast(&#39;Penyegaran status kamera (simulasi)&#39;)">↻ Perbarui Status</button>';
  body=info('Pemantauan satu kamera','Pilih satu TPS dari daftar. Tampilan ini merupakan tempat pratinjau; siaran belum tersambung ke perangkat kamera atau server video.')+
  `<div class="cols"><div>${panel('Tampilan Kamera',`<div class="pb"><div class="tools" style="margin-bottom:12px"><select><option>${cameraTps}</option></select><span class="state wait">Belum terhubung</span></div><div class="camera"><div class="camico">◉</div><b>Pratinjau Kamera ${cameraTps}</b><small>Video akan tampil setelah integrasi kamera dan server streaming selesai.</small><em>PLACEHOLDER · BELUM LIVE</em></div></div>`,'Satu kamera ditampilkan pada satu waktu')}</div><div>${panel('Informasi Perangkat',`<div class="pb"><div class="notice"><b>Protokol rencana:</b> RTSP / ONVIF<br><b>Resolusi sasaran:</b> minimal 1080p<br><b>Streaming:</b> WebRTC melalui server video<br><b>Perekaman:</b> Tidak dilakukan</div><div class="notice" style="margin-top:12px"><b>Privasi pemilih:</b> kamera hanya diarahkan ke area umum TPS. Kamera tidak boleh merekam bilik suara, surat suara yang sedang dipilih, atau pilihan pemilih.</div></div>`,'Spesifikasi dan perlindungan privasi')}</div></div>`;
 }
@@ -5254,7 +5254,7 @@ else if(p==='Quick Count'){
     </div>
   </div>`;
 }else if(p==='Rekap Kehadiran'){
- buttons='<button class="btn" onclick="toast(\'Ekspor rekap (simulasi)\')">⇩ Ekspor Rekap</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Ekspor rekap (simulasi)&#39;)">⇩ Ekspor Rekap</button>';
  body=info('Rekapitulasi kehadiran','Rekap memisahkan pemilih DPT yang hadir, DPT belum hadir, dan pemilih tambahan. Data dapat difilter per TPS.')+
  `<div class="tools" style="margin-bottom:13px">${tpsSelect}<select><option>Hari pemungutan</option><option>Semua tanggal</option></select></div><div class="kpis">${stat('DPT Terdaftar','22.500','Seluruh TPS (ilustrasi)','♙')}${stat('DPT Hadir','—','Menunggu data TPS','✓')}${stat('DPT Belum Hadir','—','DPT terdaftar dikurangi hadir','◷')}${stat('Pemilih Tambahan','—','Dicatat terpisah','＋')}</div>`+
  panel('Rincian Kehadiran per TPS',table(['TPS','DPT Terdaftar','DPT Hadir','DPT Belum Hadir','Pemilih Tambahan','Total Hadir'],[['TPS 001','450','—','—','0','—'],['TPS 002','432','—','—','0','—'],['TPS 003','418','—','—','0','—'],['TPS 004','461','—','—','0','—']]))+
@@ -5593,7 +5593,7 @@ else if(p==='Berita Acara & Laporan'){
  panel('Jenis Dokumen',`<div class="menuGrid">${[['Berita Acara Pemungutan','Dokumen pelaksanaan pemungutan'],['Berita Acara Penghitungan','Catatan hasil penghitungan'],['Laporan TPS','Ringkasan kegiatan masing-masing TPS'],['Rekapitulasi Panitia','Gabungan hasil dari seluruh TPS'],['Daftar Hadir KPPS','Administrasi petugas'],['Lampiran Pendukung','Dokumen pendukung lainnya']].map(x=>`<div class="menuCard"><span class="mi">▧</span><span><b>${x[0]}</b><small>${x[1]}</small></span></div>`).join('')}</div>`);
 }
 else if(p==='Notifikasi'){
- buttons='<button class="btn" onclick="toast(\'Semua notifikasi ditandai dibaca (simulasi)\')">Tandai Semua Dibaca</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Semua notifikasi ditandai dibaca (simulasi)&#39;)">Tandai Semua Dibaca</button>';
  loadDptData();
  body=info('Pusat notifikasi','Pemberitahuan mengenai TPS offline, sinkronisasi tertunda, kelengkapan dokumen, data yang perlu diperiksa, dan persetujuan yang menunggu tindakan.')+
  panel('Notifikasi Terbaru',table(['Waktu','Kategori','Sumber','Pesan','Prioritas','Status'],[['08:15','Koneksi','TPS 004','Perangkat TPS tidak terhubung',status('Tinggi','bad'),status('Baru')],['08:12','Sinkronisasi','TPS 003','Sinkronisasi masih berlangsung',status('Sedang'),status('Baru')],['08:02','Dokumen','TPS 002','Dokumen laporan menunggu pemeriksaan',status('Sedang'),status('Dibaca','ok')],['07:50','Sistem','Server','Pemeriksaan koneksi server berhasil',status('Info','ok'),status('Dibaca','ok')]]))+
@@ -5606,13 +5606,13 @@ else if(p==='Pengguna & Hak Akses'){
  panel('Matriks Hak Akses',table(['Fungsi','Admin Panitia','Ketua KPPS','Operator KPPS'],[['Pantau seluruh TPS','Ya','Tidak','Tidak'],['Kelola DPT pusat','Ya','Tidak','Tidak'],['Lihat DPT TPS tugas','Ya','Ya','Ya'],['Catat kehadiran','Sesuai izin','Ya','Ya'],['Sahkan hasil TPS','Sesuai kewenangan','Ya','Tidak'],['Kelola pengguna','Ya','Tidak','Tidak'],['Lihat log aktivitas','Ya','TPS sendiri','TPS sendiri']]));
 }
 else if(p==='Log Aktivitas'){
- buttons='<button class="btn" onclick="toast(\'Ekspor log (simulasi)\')">⇩ Ekspor Log</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Ekspor log (simulasi)&#39;)">⇩ Ekspor Log</button>';
  body=info('Audit trail','Riwayat login, perubahan data, impor, persetujuan, pembatalan/koreksi, dan sinkronisasi harus tercatat. Log tidak boleh dapat diubah oleh pengguna biasa.')+
  `<div class="tools" style="margin-bottom:13px">${search}${tpsSelect}<select><option>Semua aktivitas</option><option>Login</option><option>Perubahan data</option><option>Persetujuan</option><option>Sinkronisasi</option></select></div>`+
  panel('Riwayat Aktivitas',table(['Waktu','Pengguna','Peran','TPS','Aktivitas','Keterangan'],[['08:15:22','admin.pusat','Admin Panitia','Pusat','Login','Berhasil'],['08:12:10','kpps.001','Ketua KPPS','TPS 001','Buka dashboard','Berhasil'],['08:02:45','operator.002','Operator KPPS','TPS 002','Pembaruan kehadiran','Simulasi'],['07:55:01','admin.pusat','Admin Panitia','Pusat','Lihat rekap','Berhasil']]));
 }
 else if(p==='Pengaturan Sistem'){
- buttons='<button class="btn primary" onclick="toast(\'Pengaturan disimpan (simulasi)\')">Simpan Pengaturan</button>';
+ buttons='<button class="btn primary" onclick="toast(&#39;Pengaturan disimpan (simulasi)&#39;)">Simpan Pengaturan</button>';
  body=info('Konfigurasi pusat','Pengaturan umum identitas Pilkades, periode, server pusat, sinkronisasi, backup, dan keamanan aplikasi.')+
  form('Identitas Pemilihan',['Nama Desa','Kecamatan','Kabupaten','Periode Pilkades','Tanggal Pemungutan'])+
  form('Koneksi dan Sinkronisasi',['Alamat Server API','Interval Sinkronisasi','Status Koneksi','Mode Operasi Offline'])+
@@ -5654,14 +5654,14 @@ else if(p==='Pemeriksaan Pemilih'){
  `<div class="actions" style="margin-top:12px"><button class="btn soft" onclick="toast('Alur pemilih tambahan belum terhubung')">＋ Ajukan Pemilih Tambahan</button><button class="btn primary" onclick="toast('Hasil pemeriksaan belum disimpan')">Simpan Hasil Pemeriksaan</button></div>`;
 }
 else if(p==='Kehadiran Pemilih'){
- buttons='<button class="btn" onclick="toast(\'Ekspor daftar hadir (simulasi)\')">⇩ Daftar Hadir</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Ekspor daftar hadir (simulasi)&#39;)">⇩ Daftar Hadir</button>';
  body=info('Pencatatan kehadiran','Catat kehadiran pemilih setelah pemeriksaan. DPT dan pemilih tambahan harus dibedakan pada penyimpanan dan rekap. Hindari pencatatan ganda berdasarkan NIK.')+
  `<div class="kpis">${stat('DPT Terdaftar','450','TPS 001','♙')}${stat('DPT Hadir','—','Akan terhitung otomatis','✓')}${stat('Belum Hadir','—','Sisa DPT','◷')}${stat('Pemilih Tambahan','0','Terpisah dari DPT','＋')}</div>`+
  panel('Pencatatan Kehadiran',`<div class="pb"><div class="tools"><input placeholder="Cari NIK / nama pemilih"><button class="btn primary" onclick="toast('Pencarian kehadiran simulasi')">Cari</button><select><option>Semua kategori</option><option>DPT</option><option>Pemilih Tambahan</option></select></div><div class="notice" style="margin-top:12px">Pilih pemilih dari hasil pemeriksaan, lalu catat hadir. Satu NIK hanya boleh tercatat satu kali.</div></div>`)+
  panel('Rekap Kehadiran TPS 001',table(['Kategori','Jumlah','Status'],[['DPT hadir','—','Menunggu data'],['DPT belum hadir','—','Menunggu data'],['Pemilih tambahan','0','Belum ada'],['Total hadir','—','Menunggu data']]));
 }
 else if(p==='Pemungutan Suara'){
- buttons='<button class="btn primary" onclick="toast(\'Tahapan pemungutan belum disimpan\')">Simpan Status Tahapan</button>';
+ buttons='<button class="btn primary" onclick="toast(&#39;Tahapan pemungutan belum disimpan&#39;)">Simpan Status Tahapan</button>';
  body=info('Administrasi pemungutan','Halaman ini mencatat kesiapan dan tahapan pemungutan suara. Aplikasi tidak menentukan pilihan pemilih dan tidak menggantikan prosedur resmi pemungutan.')+
  panel('Checklist Persiapan TPS',table(['No','Pemeriksaan','Status','Catatan'],[['1','Kesiapan lokasi TPS',status('Menunggu'),''],['2','Kelengkapan perlengkapan',status('Menunggu'),''],['3','Kesiapan petugas KPPS',status('Menunggu'),''],['4','Kesiapan daftar pemilih',status('Menunggu'),''],['5','Pemeriksaan kotak dan perlengkapan',status('Menunggu'),'']]))+
  panel('Catatan Pelaksanaan',`<div class="pb"><textarea style="width:100%;min-height:95px;border:1px solid #e2eaf3;border-radius:8px;padding:10px" placeholder="Catatan kejadian atau administrasi pelaksanaan..."></textarea><div class="actions" style="margin-top:10px"><button class="btn primary" onclick="toast('Catatan belum disimpan ke database')">Simpan Catatan</button></div></div>`);
@@ -5678,13 +5678,13 @@ else if(p==='Penghitungan Suara'){
  panel('Pemeriksaan Dokumen',table(['Komponen','Status'],[['Identitas TPS',status('Menunggu')],['Data petugas',status('Menunggu')],['Ringkasan pemilih',status('Menunggu')],['Hasil penghitungan',status('Menunggu')],['Pengesahan dan tanda tangan',status('Menunggu')]]));
 }
 else if(p==='Laporan TPS'){
- buttons='<button class="btn" onclick="toast(\'Unduh laporan (simulasi)\')">⇩ Unduh Laporan</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Unduh laporan (simulasi)&#39;)">⇩ Unduh Laporan</button>';
  body=info('Ringkasan laporan TPS 001','Laporan merangkum data pemilih, kehadiran, tahapan pemungutan, hasil penghitungan, dokumen, dan status sinkronisasi TPS.')+
  `<div class="kpis">${stat('DPT','450','Daftar pemilih TPS','♙')}${stat('Kehadiran','—','Menunggu pencatatan','✓')}${stat('Suara Sah','—','Menunggu penghitungan','▥')}${stat('Dokumen','0 / 4','Belum diselesaikan','▧')}</div>`+
  panel('Isi Laporan',table(['Bagian Laporan','Ringkasan','Status'],[['Identitas TPS','TPS 001 · Pringgabaya',status('Tersedia','ok')],['Data pemilih','450 DPT',status('Tersedia','ok')],['Kehadiran','Belum ada rekap',status('Menunggu')],['Pemungutan','Belum diselesaikan',status('Menunggu')],['Penghitungan','Belum diinput',status('Menunggu')],['Berita acara','Belum lengkap',status('Menunggu')],['Sinkronisasi','Server belum terhubung',status('Offline','bad')]]));
 }
 else if(p==='Pengaturan'){
- buttons='<button class="btn primary" onclick="toast(\'Pengaturan disimpan (simulasi)\')">Simpan Pengaturan</button>';
+ buttons='<button class="btn primary" onclick="toast(&#39;Pengaturan disimpan (simulasi)&#39;)">Simpan Pengaturan</button>';
  body=info('Pengaturan aplikasi KPPS','Pengaturan terbatas untuk profil petugas, informasi TPS penugasan, preferensi aplikasi, dan status sinkronisasi. Identitas TPS tidak dapat diubah oleh operator.')+
  form('Profil Petugas',['Nama Petugas','Username','Nomor Kontak','Peran / Jabatan'])+
  panel('Identitas Penugasan',`<div class="pb"><div class="notice"><b>TPS:</b> 001<br><b>Wilayah:</b> Pringgabaya<br><b>Perubahan TPS:</b> Hanya dapat dilakukan oleh Administrator Panitia.</div></div>`)+
@@ -10013,3 +10013,349 @@ async function handlePageSave(pageKey, shouldClose){
 
 
 
+
+<script id="pilkades-akun-v10">
+(function () {
+  if (window.__pilkadesAkunV10) return;
+  window.__pilkadesAkunV10 = true;
+  function hasBrokenLiteral(v) {
+    if (v === null || v === undefined) return false;
+    const s = String(v);
+    return s.indexOf("\x27+") !== -1 || s.indexOf("+\x27") !== -1 || s.indexOf("${") !== -1 || s.indexOf("%7B") !== -1 || s.indexOf("%7D") !== -1;
+  }
+  document.addEventListener("error", function (ev) {
+    const el = ev.target;
+    if (!el || !el.tagName) return;
+    const tag = el.tagName.toUpperCase();
+    if (tag === "IMG" || tag === "SOURCE" || tag === "IFRAME" || tag === "EMBED" || tag === "SCRIPT" || tag === "LINK") {
+      const attrVal = el.getAttribute("src") || el.getAttribute("href") || "";
+      if (hasBrokenLiteral(attrVal)) {
+        if (el.hasAttribute("src")) el.removeAttribute("src");
+        if (tag === "IMG") el.style.display = "none";
+      }
+    }
+  }, true);
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  if (desc && typeof desc.set === "function" && !desc.set.__pilkadesV10Patched) {
+    const origSet = desc.set;
+    const safeSet = function (val) {
+      const str = val === null || val === undefined ? "" : String(val);
+      if (hasBrokenLiteral(str)) return origSet.call(this, "");
+      if (this.type === "date" && str !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(str)) return origSet.call(this, "");
+      if (this.type === "datetime-local" && str !== "" && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(str)) return origSet.call(this, "");
+      return origSet.call(this, val);
+    };
+    safeSet.__pilkadesV10Patched = true;
+    Object.defineProperty(HTMLInputElement.prototype, "value", {
+      get: desc.get,
+      set: safeSet,
+      configurable: true,
+      enumerable: desc.enumerable
+    });
+  }
+  const KEY = "pilkades_akun_petugas_v1";
+  const SEED = [
+    { id:"PTG-001", nama:"Rafaizannezra", username:"Rafaizannezra", password:"123", peran:"Administrator Panitia", wilayah:"Admin", kontak:"0812-3456-7801", status:"Aktif" },
+    { id:"PTG-002", nama:"Siti Aminah", username:"verif.dpt", password:"123", peran:"Operator Verifikasi / DPT", wilayah:"Kantor Panitia Desa", kontak:"0812-3456-7802", status:"Aktif" },
+    { id:"PTG-003", nama:"Lalu Hendra", username:"kpps.tps001", password:"123", peran:"Ketua KPPS", wilayah:"TPS 001", kontak:"0812-3456-7803", status:"Aktif" },
+    { id:"PTG-004", nama:"Baiq Nurul", username:"kpps.tps002", password:"123", peran:"Petugas Rekap / Quick Count", wilayah:"TPS 002", kontak:"0812-3456-7804", status:"Nonaktif" }
+  ];
+  let flt = { q:"", peran:"ALL", status:"ALL", editId:null };
+  let isRendering = false;
+  let pendingTimer = null;
+  let infoMsg = "";
+  function loadAcc() {
+    try {
+      const r = localStorage.getItem(KEY);
+      if (!r) { localStorage.setItem(KEY, JSON.stringify(SEED)); return SEED.slice(); }
+      const p = JSON.parse(r);
+      return Array.isArray(p) && p.length ? p : SEED.slice();
+    } catch (_) { return SEED.slice(); }
+  }
+  function saveAcc(list) {
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (_) {}
+    window.__pilkadesAkunPetugas = list;
+  }
+  function esc(v) {
+    return String(v ?? "")
+      .replace(/&/g,"&amp;")
+      .replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;")
+      .replace(/\x27/g,"&#39;");
+  }
+  function findLoginBox(el) {
+    let node = el;
+    while (node && node !== document.body) {
+      const txt = node.innerText || "";
+      if (/Login Petugas/i.test(txt) && /Masuk Aplikasi/i.test(txt)) return node;
+      node = node.parentElement;
+    }
+    const divs = document.querySelectorAll("div, section, form, dialog");
+    for (let i = 0; i < divs.length; i++) {
+      const d = divs[i];
+      const txt = d.innerText || "";
+      if (/Login Petugas/i.test(txt) && /Masuk Aplikasi/i.test(txt) && d.querySelectorAll("input").length >= 2) {
+        return d;
+      }
+    }
+    return null;
+  }
+  function closeModalContainer(box) {
+    if (!box) return;
+    let cur = box;
+    while (cur.parentElement && cur.parentElement !== document.body) {
+      const p = cur.parentElement;
+      const cls = (p.className || "").toString();
+      const st = window.getComputedStyle ? window.getComputedStyle(p) : null;
+      const isOverlay = /modal|backdrop|overlay|dialog|popup|login/i.test(cls) || (st && (st.position === "fixed" || st.position === "absolute") && p.innerText.length < 2500);
+      if (isOverlay) { cur = p; } else { break; }
+    }
+    cur.style.setProperty("display", "none", "important");
+    if (typeof cur.close === "function") try { cur.close(); } catch (_) {}
+  }
+  function applyAccountSession(acc, modeText) {
+    const mLower = String(modeText || "").toLowerCase();
+    const pLower = String(acc.peran || "").toLowerCase();
+    const isTps = mLower.indexOf("kpps") !== -1 || mLower.indexOf("tps") !== -1 || (/kpps|tps/i.test(pLower) && mLower.indexOf("admin") === -1 && mLower.indexOf("panitia") === -1);
+    const targetMode = isTps ? "kpps" : "office";
+    try {
+      localStorage.setItem("pilkades_active_user", JSON.stringify(acc));
+      localStorage.setItem("pilkades_session_user", JSON.stringify(acc));
+      window.__pilkadesActiveUser = acc;
+    } catch (_) {}
+    if (typeof window.setMode === "function") {
+      try { window.setMode(targetMode); } catch (_) {}
+    }
+    const uEl = document.getElementById("username");
+    const rEl = document.getElementById("role");
+    const chipEl = document.getElementById("modeChip");
+    const avEl = document.getElementById("avatar");
+    if (uEl) uEl.textContent = acc.nama || acc.username;
+    if (rEl) rEl.textContent = acc.peran || (isTps ? "Petugas TPS" : "Admin Kantor");
+    if (chipEl) chipEl.innerHTML = "<i></i>" + (acc.wilayah && acc.wilayah !== "Admin" ? acc.wilayah : (isTps ? "Mode Petugas TPS" : "Mode Panitia Kantor"));
+    if (avEl) {
+      const parts = String(acc.nama || acc.username || "PT").trim().split(/\s+/);
+      avEl.textContent = ((parts[0] && parts[0][0]) || "") + ((parts[1] && parts[1][0]) || (parts[0] && parts[0][1]) || "");
+      avEl.textContent = avEl.textContent.toUpperCase() || "PT";
+    }
+    if (typeof window.nav === "function") try { window.nav(); } catch (_) {}
+    if (typeof window.render === "function") try { window.render(); } catch (_) {}
+  }
+  document.addEventListener("click", function (ev) {
+    const loginBtn = ev.target && ev.target.closest ? ev.target.closest("button, [role=\x27button\x27], input[type=\x27submit\x27]") : null;
+    if (loginBtn && /Masuk Aplikasi/i.test(loginBtn.textContent || loginBtn.value || "")) {
+      const box = findLoginBox(loginBtn);
+      if (box) {
+        const inputs = Array.prototype.slice.call(box.querySelectorAll("input"));
+        const selects = Array.prototype.slice.call(box.querySelectorAll("select"));
+        const userInp = inputs.find(function (i) { return i.type !== "password"; }) || inputs[0];
+        const passInp = inputs.find(function (i) { return i.type === "password"; }) || inputs[1];
+        const modeSel = selects[0];
+        const uVal = ((userInp && userInp.value) || "").trim();
+        const pVal = ((passInp && passInp.value) || "").trim();
+        const mVal = modeSel ? (modeSel.options[modeSel.selectedIndex] ? modeSel.options[modeSel.selectedIndex].text : modeSel.value) : "";
+        if (uVal && pVal) {
+          const list = loadAcc();
+          const matched = list.find(function (a) {
+            const uname = String(a.username || "").trim();
+            const pass = String(a.password || "").trim();
+            return ((uname === uVal) || (uname.toLowerCase() === uVal.toLowerCase())) && pass === pVal;
+          });
+          if (matched) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            if (matched.status && matched.status !== "Aktif") {
+              alert("Akun " + matched.username + " berstatus " + matched.status + ". Aktifkan terlebih dahulu di Kelola Akun Petugas.");
+              return;
+            }
+            closeModalContainer(box);
+            applyAccountSession(matched, mVal);
+            return;
+          }
+        }
+      }
+    }
+    const b = ev.target && ev.target.closest ? ev.target.closest("[data-ptg]") : null;
+    if (!b) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const act = b.getAttribute("data-ptg");
+    const id = b.getAttribute("data-id");
+    const list = loadAcc();
+    if (act === "add") { flt.editId = null; window.__ptgFormOpen = true; infoMsg = "Mengisi akun petugas baru."; drawKelolaAkun("fNama"); return; }
+    if (act === "cancel") { flt.editId = null; window.__ptgFormOpen = false; drawKelolaAkun(); return; }
+    if (act === "edit") {
+      flt.editId = id; window.__ptgFormOpen = true;
+      const target = list.find(function (a) { return a.id === id; });
+      infoMsg = target ? ("Mengedit akun: " + target.nama + " (@" + target.username + " · " + target.wilayah + ")") : ("Mengedit akun " + id);
+      drawKelolaAkun("fNama"); return;
+    }
+    if (act === "toggle") {
+      const next = list.map(function (a) { return a.id !== id ? a : Object.assign({}, a, { status: a.status === "Aktif" ? "Nonaktif" : "Aktif" }); });
+      saveAcc(next);
+      const toggled = next.find(function (a) { return a.id === id; });
+      infoMsg = toggled ? ("Status " + toggled.nama + " diubah menjadi " + toggled.status + ".") : ("Status " + id + " diperbarui.");
+      drawKelolaAkun(); return;
+    }
+    if (act === "del") {
+      const next = list.filter(function (a) { return a.id !== id; });
+      saveAcc(next);
+      if (flt.editId === id) { flt.editId = null; window.__ptgFormOpen = false; }
+      infoMsg = "Akun " + id + " telah dihapus.";
+      drawKelolaAkun(); return;
+    }
+    if (act === "save") {
+      const nama = (((document.getElementById("fNama") && document.getElementById("fNama").value) || "")).trim();
+      const username = (((document.getElementById("fUser") && document.getElementById("fUser").value) || "")).trim();
+      if (!nama || !username) { alert("Nama lengkap dan username login wajib diisi."); return; }
+      const oldItem = flt.editId ? list.find(function (a) { return a.id === flt.editId; }) : null;
+      const passVal = (((document.getElementById("fPass") && document.getElementById("fPass").value) || "")).trim();
+      const item = {
+        id: flt.editId || ("PTG-" + String(Date.now()).slice(-4)),
+        nama: nama,
+        username: username,
+        password: passVal || (oldItem && oldItem.password) || "123",
+        peran: (document.getElementById("fPeran") && document.getElementById("fPeran").value) || "Anggota KPPS",
+        wilayah: (((document.getElementById("fWil") && document.getElementById("fWil").value) || "TPS 001")).trim(),
+        kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(),
+        status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif"
+      };
+      const next = list.some(function (a) { return a.id === item.id; }) ? list.map(function (a) { return a.id === item.id ? item : a; }) : [item].concat(list);
+      saveAcc(next); flt.editId = null; window.__ptgFormOpen = false;
+      infoMsg = "Akun @" + item.username + " (" + item.wilayah + ") tersimpan.";
+      drawKelolaAkun(); return;
+    }
+  }, true);
+  function isKelolaAkunSelected() {
+    const c = document.getElementById("content");
+    if (!c) return false;
+    if (c.querySelector("[data-akun-v10]")) return true;
+    if (/Kelola Akun Petugas/i.test(c.innerText || "") || /prototipe/i.test(c.innerText || "")) return true;
+    const activeItem = document.querySelector("#nav .active, #nav .is-active, #nav [aria-current=\x27page\x27], aside .active, aside .is-active");
+    if (activeItem && /Kelola Akun Petugas/i.test(activeItem.textContent || "")) return true;
+    const hdr = document.querySelector("header, .topbar, .breadcrumb, [class*=\x27header\x27], [class*=\x27top\x27]");
+    if (hdr && /Kelola Akun Petugas/i.test(hdr.textContent || "")) return true;
+    return false;
+  }
+  function drawKelolaAkun(forceFocusId) {
+    if (isRendering) return;
+    const c = document.getElementById("content");
+    if (!c || !isKelolaAkunSelected()) return;
+    if (!forceFocusId && c.querySelector("[data-akun-v10]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
+    isRendering = true;
+    try {
+      const list = loadAcc();
+      window.__pilkadesAkunPetugas = list;
+      const q = flt.q.trim().toLowerCase();
+      const rows = list.filter(function (a) {
+        const okQ = !q || a.nama.toLowerCase().indexOf(q) !== -1 || a.username.toLowerCase().indexOf(q) !== -1 || a.wilayah.toLowerCase().indexOf(q) !== -1 || a.peran.toLowerCase().indexOf(q) !== -1;
+        const okP = flt.peran === "ALL" || a.peran === flt.peran;
+        const okS = flt.status === "ALL" || a.status === flt.status;
+        return okQ && okP && okS;
+      });
+      const aktifCnt = list.filter(function (a) { return a.status === "Aktif"; }).length;
+      const tpsCnt = list.filter(function (a) { return /^TPS\b/i.test(a.wilayah); }).length;
+      const nonaktifCnt = list.length - aktifCnt;
+      const ed = flt.editId ? (list.find(function (a) { return a.id === flt.editId; }) || null) : null;
+      const peranList = ["Administrator Panitia","Operator Verifikasi / DPT","Ketua KPPS","Anggota KPPS","Petugas Rekap / Quick Count"];
+      const bodyRows = rows.length ? rows.map(function (a, i) {
+        const stStyle = a.status === "Aktif" ? "background:#dcfce7;color:#166534;border:1px solid #86efac;" : "background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;";
+        return "<tr>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;\x27>" + (i + 1) + "</td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27><div style=\x27font-weight:600;color:#0f172a;\x27>" + esc(a.nama) + "</div><div style=\x27font-size:12px;color:#64748b;\x27>@" + esc(a.username) + " · " + esc(a.id) + "</div></td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.peran) + "</td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.wilayah) + "</td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.kontak || "-") + "</td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27><span style=\x27display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;" + stStyle + "\x27>" + esc(a.status) + "</span></td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;white-space:nowrap;\x27>" +
+            "<button type=\x27button\x27 data-ptg=\x27toggle\x27 data-id=\x27" + esc(a.id) + "\x27 style=\x27padding:5px 9px;margin-right:4px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;font-size:12px;\x27>" + (a.status === "Aktif" ? "Nonaktifkan" : "Aktifkan") + "</button>" +
+            "<button type=\x27button\x27 data-ptg=\x27edit\x27 data-id=\x27" + esc(a.id) + "\x27 style=\x27padding:5px 9px;margin-right:4px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;font-size:12px;\x27>Edit</button>" +
+            "<button type=\x27button\x27 data-ptg=\x27del\x27 data-id=\x27" + esc(a.id) + "\x27 style=\x27padding:5px 9px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer;font-size:12px;\x27>Hapus</button>" +
+          "</td></tr>";
+      }).join("") : "<tr><td colspan=\x277\x27 style=\x27padding:20px;text-align:center;color:#64748b;\x27>Belum ada data akun petugas yang cocok.</td></tr>";
+      const formHtml = (window.__ptgFormOpen || ed) ? (
+        "<div style=\x27background:#fff;border:1px solid #93c5fd;border-radius:10px;padding:16px;margin-bottom:14px;\x27>" +
+          "<div style=\x27font-weight:700;font-size:15px;color:#0f172a;margin-bottom:10px;\x27>" + (ed ? "Atur Akun Login (" + esc(ed.nama) + " · " + esc(ed.id) + ")" : "Tambah Akun Petugas") + "</div>" +
+          "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;\x27>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Nama Lengkap *</label><input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Username Login *</label><input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login *</label><input id=\x27fPass\x27 type=\x27text\x27 value=\x27" + esc(ed ? (ed.password || "123") : "123") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Peran / Hak Akses</label><select id=\x27fPeran\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + ((ed && ed.peran === p) ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + "</select></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Penugasan Wilayah / TPS</label><input id=\x27fWil\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.wilayah : "TPS 001") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Kontak & Status</label><div style=\x27display:flex;gap:6px;\x27><input id=\x27fHp\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.kontak : "") + "\x27 placeholder=\x2708xx...\x27 style=\x27flex:1;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27><select id=\x27fSt\x27 style=\x27padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27Aktif\x27" + ((!ed || ed.status === "Aktif") ? " selected" : "") + ">Aktif</option><option value=\x27Nonaktif\x27" + ((ed && ed.status !== "Aktif") ? " selected" : "") + ">Nonaktif</option></select></div></div>" +
+          "</div>" +
+          "<div style=\x27display:flex;justify-content:flex-end;gap:8px;margin-top:12px;\x27>" +
+            "<button type=\x27button\x27 data-ptg=\x27cancel\x27 style=\x27padding:7px 13px;border:1px solid #cbd5e1;background:#fff;border-radius:7px;cursor:pointer;\x27>Batal</button>" +
+            "<button type=\x27button\x27 data-ptg=\x27save\x27 style=\x27padding:7px 15px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:7px;cursor:pointer;\x27>Simpan</button>" +
+          "</div>" +
+        "</div>"
+      ) : "";
+      const bannerHtml = infoMsg ? ("<div style=\x27background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;\x27>" + esc(infoMsg) + "</div>") : "";
+      c.innerHTML = "<div data-akun-v10=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
+        "<div style=\x27display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;\x27>" +
+          "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun panitia, operator, dan petugas TPS.</div></div>" +
+          "<button type=\x27button\x27 data-ptg=\x27add\x27 style=\x27padding:8px 14px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:8px;cursor:pointer;\x27>+ Tambah Akun Petugas</button>" +
+        "</div>" +
+        bannerHtml +
+        "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;\x27>" +
+          "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Total Akun</div><div style=\x27font-size:20px;font-weight:700;\x27>" + list.length + "</div></div>" +
+          "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Aktif</div><div style=\x27font-size:20px;font-weight:700;color:#15803d;\x27>" + aktifCnt + "</div></div>" +
+          "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Petugas TPS</div><div style=\x27font-size:20px;font-weight:700;color:#1d4ed8;\x27>" + tpsCnt + "</div></div>" +
+          "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;\x27><div style=\x27font-size:12px;color:#64748b;\x27>Nonaktif</div><div style=\x27font-size:20px;font-weight:700;color:#b91c1c;\x27>" + nonaktifCnt + "</div></div>" +
+        "</div>" +
+        formHtml +
+        "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;\x27>" +
+          "<input data-ptgflt=\x27q\x27 type=\x27text\x27 value=\x27" + esc(flt.q) + "\x27 placeholder=\x27Cari nama, username, atau TPS...\x27 style=\x27flex:1;min-width:190px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:7px;\x27>" +
+          "<select data-ptgflt=\x27peran\x27 style=\x27padding:7px 10px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27ALL\x27>Semua Peran</option>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + (flt.peran === p ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + "</select>" +
+          "<select data-ptgflt=\x27status\x27 style=\x27padding:7px 10px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27ALL\x27>Semua Status</option><option value=\x27Aktif\x27" + (flt.status === "Aktif" ? " selected" : "") + ">Aktif</option><option value=\x27Nonaktif\x27" + (flt.status === "Nonaktif" ? " selected" : "") + ">Nonaktif</option></select>" +
+        "</div>" +
+        "<div style=\x27background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:auto;\x27><table style=\x27width:100%;border-collapse:collapse;font-size:13px;\x27><thead><tr style=\x27background:#f8fafc;text-align:left;\x27><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>No</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Petugas</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Peran</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Penugasan</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Kontak</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Status</th><th style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>Aksi</th></tr></thead><tbody>" + bodyRows + "</tbody></table></div>" +
+      "</div>";
+      if (forceFocusId) {
+        const targetInp = document.getElementById(forceFocusId);
+        if (targetInp) { targetInp.focus(); targetInp.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+      }
+    } finally {
+      isRendering = false;
+    }
+  }
+  function scheduleDraw() {
+    if (isRendering) return;
+    const c = document.getElementById("content");
+    if (c && c.querySelector("[data-akun-v10]")) return;
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(function () { drawKelolaAkun(); }, 60);
+  }
+  document.addEventListener("input", function (ev) {
+    const el = ev.target && ev.target.closest ? ev.target.closest("[data-ptgflt]") : null;
+    if (!el) return;
+    flt[el.getAttribute("data-ptgflt")] = el.value;
+    drawKelolaAkun();
+  });
+  document.addEventListener("change", function (ev) {
+    const el = ev.target && ev.target.closest ? ev.target.closest("[data-ptgflt]") : null;
+    if (!el) return;
+    flt[el.getAttribute("data-ptgflt")] = el.value;
+    drawKelolaAkun();
+  });
+  function attachContentObserver() {
+    const c = document.getElementById("content");
+    if (!c || c.__pilkadesObservedV10) return;
+    c.__pilkadesObservedV10 = true;
+    new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
+  }
+  function bootAkun() {
+    attachContentObserver();
+    drawKelolaAkun();
+    setTimeout(drawKelolaAkun, 120);
+    setTimeout(drawKelolaAkun, 400);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootAkun);
+  } else {
+    bootAkun();
+  }
+  window.addEventListener("load", function () { setTimeout(drawKelolaAkun, 150); });
+})();
+</script>
