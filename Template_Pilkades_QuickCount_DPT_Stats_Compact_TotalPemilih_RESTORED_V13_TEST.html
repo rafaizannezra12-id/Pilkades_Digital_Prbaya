@@ -7330,6 +7330,14 @@ function pilkadesPasangPantauPetugasKPPS(){
     return tx;
   };
 }
+function pilkadesEkstrakBarisCadangan(data){
+  if(Array.isArray(data))return data;
+  if(!data || typeof data!=='object')return [];
+  for(const k of ['records','rows','items','entries','value','data','hasil']){
+    if(Array.isArray(data[k]))return data[k];
+  }
+  return [];
+}
 async function pilkadesMigrasiCadanganKeSync(){
   const client=window.__pilkadesSupabase;
   const auth=await client.auth.getUser();
@@ -7361,6 +7369,9 @@ async function pilkadesMigrasiCadanganKeSync(){
     const [dbName,storeName]=k.split('\\u0000');
     if(dbName==='localStorage'){
       const raw=bagian[0].data;
+      const value=raw && typeof raw==='object' && !Array.isArray(raw)
+        ? (typeof raw.value==='string'?raw.value:typeof raw.data==='string'?raw.data:JSON.stringify(raw.value??raw.data??raw))
+        : String(raw??'');
       const cek=await client.from('pilkades_data_sync').select('record_id')
         .eq('pemilik_id',user.id).eq('nama_database','localStorage')
         .eq('nama_tabel','kv').eq('record_id',storeName).maybeSingle();
@@ -7368,7 +7379,7 @@ async function pilkadesMigrasiCadanganKeSync(){
       if(!cek.data){
         const up=await client.from('pilkades_data_sync').upsert({
           pemilik_id:user.id,nama_database:'localStorage',nama_tabel:'kv',
-          record_id:storeName,data:{value:String(raw??''),deleted:false},
+          record_id:storeName,data:{value,deleted:false},
           diperbarui_pada:new Date().toISOString()
         },{onConflict:'pemilik_id,nama_database,nama_tabel,record_id'});
         if(up.error)throw up.error;
@@ -7376,7 +7387,7 @@ async function pilkadesMigrasiCadanganKeSync(){
       }
       continue;
     }
-    const records=bagian.flatMap(x=>Array.isArray(x.data)?x.data:[]);
+    const records=bagian.flatMap(x=>pilkadesEkstrakBarisCadangan(x.data));
     if(!records.length)continue;
     if(dbName==='PilkadesDataDptDB' && storeName==='aktif'){
       const paket=records.filter(x=>x&&x.id).map(x=>({
