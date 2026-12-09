@@ -10014,10 +10014,10 @@ async function handlePageSave(pageKey, shouldClose){
 
 
 
-<script id="pilkades-akun-v12">
+<script id="pilkades-akun-v13">
 (function () {
-  if (window.__pilkadesAkunV12) return;
-  window.__pilkadesAkunV12 = true;
+  if (window.__pilkadesAkunV13) return;
+  window.__pilkadesAkunV13 = true;
   function hasBrokenLiteral(v) {
     if (v === null || v === undefined) return false;
     const s = String(v);
@@ -10036,7 +10036,7 @@ async function handlePageSave(pageKey, shouldClose){
     }
   }, true);
   const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  if (desc && typeof desc.set === "function" && !desc.set.__pilkadesV12Patched) {
+  if (desc && typeof desc.set === "function" && !desc.set.__pilkadesV13Patched) {
     const origSet = desc.set;
     const safeSet = function (val) {
       const str = val === null || val === undefined ? "" : String(val);
@@ -10045,7 +10045,7 @@ async function handlePageSave(pageKey, shouldClose){
       if (this.type === "datetime-local" && str !== "" && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(str)) return origSet.call(this, "");
       return origSet.call(this, val);
     };
-    safeSet.__pilkadesV12Patched = true;
+    safeSet.__pilkadesV13Patched = true;
     Object.defineProperty(HTMLInputElement.prototype, "value", {
       get: desc.get,
       set: safeSet,
@@ -10191,7 +10191,7 @@ async function handlePageSave(pageKey, shouldClose){
   function isKelolaAkunSelected() {
     const c = document.getElementById("content");
     if (!c) return false;
-    if (c.querySelector("[data-akun-v12]")) return true;
+    if (c.querySelector("[data-akun-v13]")) return true;
     if (/Kelola Akun Petugas/i.test(c.innerText || "") || /prototipe/i.test(c.innerText || "")) return true;
     const activeItem = document.querySelector("#nav .active, #nav .is-active, #nav [aria-current=\x27page\x27], aside .active, aside .is-active");
     if (activeItem && /Kelola Akun Petugas/i.test(activeItem.textContent || "")) return true;
@@ -10203,7 +10203,7 @@ async function handlePageSave(pageKey, shouldClose){
     if (isRendering) return;
     const c = document.getElementById("content");
     if (!c || !isKelolaAkunSelected()) return;
-    if (!forceFocusId && c.querySelector("[data-akun-v12]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
+    if (!forceFocusId && c.querySelector("[data-akun-v13]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
     isRendering = true;
     try {
       const list = loadAcc();
@@ -10253,7 +10253,7 @@ async function handlePageSave(pageKey, shouldClose){
         "</div>"
       ) : "";
       const bannerHtml = infoMsg ? ("<div style=\x27background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;\x27>" + esc(infoMsg) + "</div>") : "";
-      c.innerHTML = "<div data-akun-v12=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
+      c.innerHTML = "<div data-akun-v13=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
         "<div style=\x27display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;\x27>" +
           "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun panitia, operator, dan petugas TPS.</div></div>" +
           "<button type=\x27button\x27 data-ptg=\x27add\x27 style=\x27padding:8px 14px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:8px;cursor:pointer;\x27>+ Tambah Akun Petugas</button>" +
@@ -10284,7 +10284,7 @@ async function handlePageSave(pageKey, shouldClose){
   function scheduleDraw() {
     if (isRendering) return;
     const c = document.getElementById("content");
-    if (c && c.querySelector("[data-akun-v12]")) return;
+    if (c && c.querySelector("[data-akun-v13]")) return;
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(function () { drawKelolaAkun(); }, 80);
   }
@@ -10354,8 +10354,8 @@ async function handlePageSave(pageKey, shouldClose){
   });
   function attachContentObserver() {
     const c = document.getElementById("content");
-    if (!c || c.__pilkadesObservedV12) return;
-    c.__pilkadesObservedV12 = true;
+    if (!c || c.__pilkadesObservedV13) return;
+    c.__pilkadesObservedV13 = true;
     new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
   }
   function bootAkun() {
