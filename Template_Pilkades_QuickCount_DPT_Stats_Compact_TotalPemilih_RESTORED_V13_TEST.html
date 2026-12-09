@@ -6144,11 +6144,19 @@ function render(){
     // Bersihkan panel status dari render sebelumnya agar tidak menumpuk.
   document.querySelectorAll('.main .top #qcStatusHeader').forEach(el=>el.remove());
 let c=document.getElementById('content');
-  c.innerHTML=(page==='Dashboard Monitoring'
-    ?officeDash()
-    :page==='Dashboard KPPS'
-      ?kppsDash()
-      :generic())
+  let kontenHalaman='';
+  try{
+    kontenHalaman=(page==='Dashboard Monitoring'
+      ?officeDash()
+      :page==='Dashboard KPPS'
+        ?kppsDash()
+        :generic());
+  }catch(error){
+    console.error('Gagal merender submenu:',page,error);
+    const escPesan=function(v){return String(v).replace(/[&<>"]/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]);});};
+    kontenHalaman='<div class="panel" style="margin:16px;padding:18px;border:1px solid #fecaca;background:#fff7f7"><b style="color:#b91c1c">Halaman gagal dimuat: '+escPesan(page)+'</b><p style="margin:8px 0;color:#7f1d1d">Kesalahan JavaScript: '+escPesan(error && error.message ? error.message : error)+'</p><small style="color:#64748b">Detail lengkap tersimpan di Console browser.</small></div>';
+  }
+  c.innerHTML=kontenHalaman
     +'<div class="foot">Pilkades Digital · Template konsep untuk review · Data seluruhnya ilustrasi</div>';
   // Transisi halus ketika konten submenu selesai dirender.
   c.classList.remove('pilkades-page-enter');
