@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pilkades Digital — Template Lengkap KPPS & Panitia</title>
+<title>Pilkades Digital â€” Template Lengkap KPPS & Panitia</title>
 <style>
 :root{--navy:#102c59;--navy2:#1c4775;--blue:#3978e8;--bluebg:#eaf2ff;--bg:#eaf0f8;--white:#fff;--ink:#24364b;--muted:#8492a5;--line:#dce5f0;--green:#24966d;--greenbg:#e8f6ef;--amber:#d99a38;--amberbg:#fff5e5;--red:#d9535d;--redbg:#fff0f1;--shadow:0 9px 26px #1734540b;--r:15px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px "Segoe UI",Arial,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}
@@ -13,10 +13,7 @@
 .nav-caption{font-size:9px;letter-spacing:1.4px;color:#8099b9;font-weight:800;padding:10px 11px 7px}.nav{display:flex;flex-direction:column;gap:3px;overflow:auto}.nav button{border:0;border-radius:8px;background:none;color:#c0cee0;text-align:left;min-height:38px;padding:8px 11px;display:flex;gap:11px;align-items:center;font-size:11px}.nav button:hover{background:#ffffff12;color:white}.nav button.active{background:linear-gradient(90deg,#316dc4,#28599f);color:#fff;box-shadow:inset 3px 0 #a5c5ff}.nav button{line-height:1.35}.nav .group{margin-top:3px}.nav .ico{width:17px;text-align:center;font-size:14px}.nav .group{padding:14px 11px 5px;color:#8198b7;font-size:9px;font-weight:800;letter-spacing:1.2px;pointer-events:none}
 .sidefoot{margin-top:auto;padding:14px 10px 0;border-top:1px solid #ffffff20;color:#8199b8;font-size:9px;line-height:1.7}
 .main{min-width:0}.top{height:69px;background:white;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 30px;position:sticky;top:0;z-index:5}.crumb{font-size:10px;color:#95a2b3}.crumb b{color:#344860}.right{display:flex;align-items:center;gap:17px}.chip{background:#f4f7fb;border:1px solid #edf1f6;border-radius:7px;padding:7px 10px;color:#60728a;font-size:9px}.chip i{display:inline-block;width:6px;height:6px;background:#25a174;border-radius:50%;margin-right:5px}.bell{border:0;background:none;color:#65758b;font-size:18px}.user{display:flex;align-items:center;gap:9px}.avatar{width:34px;height:34px;border-radius:50%;background:#eaf0fb;color:#315e9d;display:grid;place-items:center;font-size:10px;font-weight:800}.user b{display:block;font-size:10px}.user small{display:block;color:#8b99aa;font-size:9px;margin-top:3px}
-.content{max-width:1600px;margin:auto;padding:27px 30px 38px}
-.content.pilkades-page-enter{animation:pilkadesPageEnter .28s ease both}
-@keyframes pilkadesPageEnter{from{opacity:.35;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.content.pilkades-page-enter{animation:none}}.head{display:flex;justify-content:space-between;align-items:flex-end;gap:15px;margin-bottom:21px}.over{font-size:9px;letter-spacing:1.4px;color:#477bd2;font-weight:800;margin-bottom:7px}h1{font-size:24px;letter-spacing:-.5px;margin:0;color:#1a2e48}.sub{font-size:10px;color:#8794a6;margin-top:6px}.actions{display:flex;gap:7px;flex-wrap:wrap}.btn{border:1px solid #e1e8f1;background:white;color:#52647b;border-radius:8px;padding:9px 12px;font-size:10px;font-weight:700}.btn.primary{background:var(--blue);border-color:var(--blue);color:white;box-shadow:0 4px 12px #3978e82a}.btn.soft{background:var(--bluebg);border-color:#e0eaff;color:#3569bd}
+.content{max-width:1600px;margin:auto;padding:27px 30px 38px}.head{display:flex;justify-content:space-between;align-items:flex-end;gap:15px;margin-bottom:21px}.over{font-size:9px;letter-spacing:1.4px;color:#477bd2;font-weight:800;margin-bottom:7px}h1{font-size:24px;letter-spacing:-.5px;margin:0;color:#1a2e48}.sub{font-size:10px;color:#8794a6;margin-top:6px}.actions{display:flex;gap:7px;flex-wrap:wrap}.btn{border:1px solid #e1e8f1;background:white;color:#52647b;border-radius:8px;padding:9px 12px;font-size:10px;font-weight:700}.btn.primary{background:var(--blue);border-color:var(--blue);color:white;box-shadow:0 4px 12px #3978e82a}.btn.soft{background:var(--bluebg);border-color:#e0eaff;color:#3569bd}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:16px}.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:15px 17px;box-shadow:var(--shadow);min-height:108px}.kpi .topline{display:flex;justify-content:space-between;color:#8492a5;font-size:10px}.kico{width:30px;height:30px;background:#eef4ff;color:#3974d4;border-radius:9px;display:grid;place-items:center;font-size:15px}.val{font-size:25px;font-weight:760;letter-spacing:-.7px;color:#1b304c;margin:8px 0 2px}.hint{font-size:9px;color:#98a4b3}
 .cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,1fr);gap:15px;margin-bottom:15px}.panel{background:white;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;min-width:0}.ph{padding:15px 18px;border-bottom:1px solid #edf1f6;display:flex;justify-content:space-between;align-items:center;gap:10px}.pt{font-size:12px;font-weight:750;color:#2b405a}.ps{font-size:9px;color:#97a3b2;margin-top:4px}.pb{padding:16px 18px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th{text-align:left;background:#f8fafd;color:#8592a4;font-size:9px;letter-spacing:.55px;text-transform:uppercase;padding:11px 13px;border-bottom:1px solid var(--line)}td{font-size:10px;color:#4c5e74;padding:12px 13px;border-bottom:1px solid #edf1f6}tr:last-child td{border:0}tbody tr:hover{background:#fbfcff}.state{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:20px;font-size:9px;font-weight:750}.state:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}.ok{background:var(--greenbg);color:var(--green)}.wait{background:var(--amberbg);color:var(--amber)}.bad{background:var(--redbg);color:var(--red)}.link{color:#3978e8;font-weight:700}
 .notice{background:#f6f9fe;border:1px solid #e7effa;border-radius:10px;padding:11px 13px;color:#73839a;font-size:10px;line-height:1.6}.notice b{color:#3c5677}.bars{display:flex;flex-direction:column;gap:15px}.barlabel{display:flex;justify-content:space-between;font-size:10px;color:#697b91;margin-bottom:6px}.track{height:7px;border-radius:10px;background:#edf1f6;overflow:hidden}.fill{height:100%;background:linear-gradient(90deg,#4b80e0,#80a7ee);border-radius:10px}.fill.green{background:linear-gradient(90deg,#32a17a,#76c8a8)}.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.qbtn{border:1px solid #e8eef5;border-radius:10px;background:#fff;padding:11px 9px;text-align:left;color:#344a66}.qbtn:hover{border-color:#bfd2f2}.qico{width:29px;height:29px;background:#eff4ff;color:#3974d4;border-radius:8px;display:grid;place-items:center;margin-bottom:8px}.qbtn b{font-size:9px;display:block}.qbtn small{font-size:8px;color:#98a4b3}
@@ -935,57 +932,58 @@ html, body{
 <body>
 <div class="shell">
 <aside class="sidebar">
- <div class="brand"><div class="brandmark">✦</div><div><b>PILKADES DIGITAL</b><small>Sistem Administrasi Pemilihan</small></div></div>
+ <div class="brand"><div class="brandmark">âœ¦</div><div><b>PILKADES DIGITAL</b><small>Sistem Administrasi Pemilihan</small></div></div>
  <div class="switch"><button id="swOffice" class="active" onclick="setMode('office')">PANITIA</button><button id="swKpps" onclick="setMode('kpps')">KPPS / TPS</button></div>
  <div class="nav-caption">MENU APLIKASI</div><nav class="nav" id="nav"></nav>
- <div class="sidefoot"><b>PLATFORM PILKADES</b><br>Pratinjau desain dan alur menu<br>Versi konsep 1.0 · 2026</div>
+ <div class="sidefoot"><b>PLATFORM PILKADES</b><br>Pratinjau desain dan alur menu<br>Versi konsep 1.0 Â· 2026</div>
 </aside>
 <main class="main">
-<header class="top"><div class="crumb">Pilkades Digital <span style="padding:0 7px;color:#c5ced9">/</span><b id="crumb">Dashboard Monitoring</b></div><div id="qcHeaderStats"></div><div class="right"><div class="chip" id="modeChip"><i></i>Mode Panitia Kantor</div><button class="bell" onclick="toast('Tidak ada notifikasi baru')">♧</button><div class="user"><div class="avatar" id="avatar">AP</div><div><b id="username">Administrator Panitia</b><small id="role">Admin Kantor</small></div></div></div></header>
+<header class="top"><div class="crumb">Pilkades Digital <span style="padding:0 7px;color:#c5ced9">/</span><b id="crumb">Dashboard Monitoring</b></div><div id="qcHeaderStats"></div><div class="right"><div class="chip" id="modeChip"><i></i>Mode Panitia Kantor</div><button class="bell" onclick="toast('Tidak ada notifikasi baru')">â™§</button><div class="user"><div class="avatar" id="avatar">AP</div><div><b id="username">Administrator Panitia</b><small id="role">Admin Kantor</small></div></div></div></header>
 <section class="content" id="content"></section>
 </main></div><div class="toast" id="toast"></div>
 <script src="xlsx.full.min.js"></script>
 <script src="library_dokumen/jszip.min.js"></script>
 <script src="library_dokumen/mammoth.browser.min.js"></script>
 <script src="library_dokumen/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="data_calon_kepala_desa.js"></script>
 <script>
 const officeGroups=[
- ['DASHBOARD',[['Dashboard Monitoring','▦']]],
+ ['DASHBOARD',[['Dashboard Monitoring','â–¦']]],
  ['MASTER DATA',[
-   ['Data Calon Kepala Desa','♙'],
-   ['Pendataan Pemilih (DPS)','♧'],
-   ['Database DPS','▤'],
-   ['Rekap DPS','▤'],
-   ['Daftar Pemilih (DPT)','♧'],
-   ['Data Petugas KPPS','♙'],
-    ['Data Perangkat Kamera','◉'],
+   ['Data Calon Kepala Desa','â™™'],
+   ['Pendataan Pemilih (DPS)','â™§'],
+   ['Database DPS','â–¤'],
+   ['Rekap DPS','â–¤'],
+   ['Daftar Pemilih (DPT)','â™§'],
+   ['Data Petugas KPPS','â™™'],
+    ['Data Perangkat Kamera','â—‰'],
  ]],
  ['MONITORING TPS',[
-   ['Data TPS dan Kehadiran','▤'],
-   ['Monitoring Kegiatan','◷'],
-   ['Live Monitoring Kamera','◉'],
-   ['Daftar Hadir Pemilih (All)','♙']
+   ['Data TPS dan Kehadiran','â–¤'],
+   ['Monitoring Kegiatan','â—·'],
+   ['Live Monitoring Kamera','â—‰'],
+   ['Daftar Hadir Pemilih (All)','â™™']
  ]],
  ['REKAPITULASI',[
-   ['Quick Count','✓'],
-   ['Rekapitulasi Suara','▥'],
-   ['Berita Acara & Laporan','▧']
+   ['Quick Count','âœ“'],
+   ['Rekapitulasi Suara','â–¥'],
+   ['Berita Acara & Laporan','â–§']
  ]],
  ['ADMINISTRASI SISTEM',[
-   ['Notifikasi','♧'],
-   ['Pengguna & Hak Akses','♙'],
-    ['Kelola Akun Petugas','⚙'],
-   ['Log Aktivitas','◴'],
-   ['Pengaturan Sistem','⚙'],
-   ['Pengaturan Hosting','☁']
+   ['Notifikasi','â™§'],
+   ['Pengguna & Hak Akses','â™™'],
+    ['Kelola Akun Petugas','âš™'],
+   ['Log Aktivitas','â—´'],
+   ['Pengaturan Sistem','âš™'],
+   ['Pengaturan Hosting','â˜']
  ]]
 ];
 const kppsGroups=[
- ['DASHBOARD',[['Dashboard KPPS','▦']]],
- ['TAHAP PEMUNGUTAN SUARA',[['Daftar Hadir Pemilih','♙'],['Rekap Daftar hadir pemilih','✓']]],
- ['TAHAP PENGHITUNGAN SUARA',[['Penghitungan Suara','▥'],['Berita Acara','▧'],['Laporan TPS','▤']]],
- ['ADMINISTRASI',[['Log Aktivitas','◴'],['Pengaturan','⚙']]]
+ ['DASHBOARD',[['Dashboard KPPS','â–¦']]],
+ ['TAHAP PEMUNGUTAN SUARA',[['Daftar Hadir Pemilih','â™™'],['Rekap Daftar hadir pemilih','âœ“']]],
+ ['TAHAP PENGHITUNGAN SUARA',[['Penghitungan Suara','â–¥'],['Berita Acara','â–§'],['Laporan TPS','â–¤']]],
+ ['ADMINISTRASI',[['Log Aktivitas','â—´'],['Pengaturan','âš™']]]
 ];
 const __halamanTujuanPortal = sessionStorage.getItem('pilkades_target_page');
 let mode='office',page=__halamanTujuanPortal === 'Daftar Hadir Pemilih (All)' ? __halamanTujuanPortal : 'Dashboard Monitoring';
@@ -1005,7 +1003,7 @@ function nav(){
         aria-expanded="${isOpen?'true':'false'}"
         onclick="toggleNavGroup('${g}')">
         <span>${g}</span>
-        <span class="group-chevron">${isOpen?'▾':'▸'}</span>
+        <span class="group-chevron">${isOpen?'â–¾':'â–¸'}</span>
       </button>
       <div class="group-items" ${isOpen?'':'hidden'}>
         ${items.map(([n,i])=>`
@@ -1054,19 +1052,19 @@ function heading(t,s,a=''){
   }
   return a ? `<div class="head" style="justify-content:flex-end"><div class="actions">${a}</div></div>` : '';
 }
-function officeDash(){return heading('Dashboard Monitoring','Ringkasan pelaksanaan Pilkades dan kondisi operasional seluruh TPS.','<button class="btn">15 November 2026 ▾</button><button class="btn primary" onclick="toast(&#39;Data diperbarui (simulasi)&#39;)">↻ Perbarui</button>')+
-`<div class="kpis">${stat('Total TPS','50','TPS terdaftar dalam sistem','▦')}${stat('TPS Online','48','96% dari total TPS','●')}${stat('TPS Offline','02','Perlu pemeriksaan koneksi','◌')}${stat('Kehadiran Pemilih','—','Menunggu data operasional','✓')}</div>
+function officeDash(){return heading('Dashboard Monitoring','Ringkasan pelaksanaan Pilkades dan kondisi operasional seluruh TPS.','<button class="btn">15 November 2026 â–¾</button><button class="btn primary" onclick="toast(&#39;Data diperbarui (simulasi)&#39;)">â†» Perbarui</button>')+
+`<div class="kpis">${stat('Total TPS','50','TPS terdaftar dalam sistem','â–¦')}${stat('TPS Online','48','96% dari total TPS','â—')}${stat('TPS Offline','02','Perlu pemeriksaan koneksi','â—Œ')}${stat('Kehadiran Pemilih','â€”','Menunggu data operasional','âœ“')}</div>
 <div class="cols">
-<div>${panel('Live Camera TPS',`<div class="pb"><div class="tools" style="margin-bottom:10px"><select id="dashCameraTps" onchange="document.getElementById('dashCameraName').textContent='Pratinjau Kamera '+this.value"><option>TPS 001</option><option>TPS 002</option><option>TPS 003</option><option>TPS 004</option><option>TPS 005</option></select><span class="state wait">Belum terhubung</span><button class="btn soft" onclick="go('Live Monitoring Kamera')">Buka Monitoring</button></div><div class="camera" style="height:155px;min-height:155px"><div class="camico">◉</div><b id="dashCameraName">Pratinjau Kamera TPS 001</b><small>Siaran tersedia setelah integrasi kamera dan server streaming.</small><em>PLACEHOLDER · BELUM LIVE</em></div></div>`,'Pilih satu TPS untuk pratinjau')}</div>
-<div>${panel('Aktivitas Terbaru',table(['Waktu','TPS','Aktivitas','Status'],[['08:15','TPS 001','Login Ketua KPPS','<span class="state ok">Berhasil</span>'],['08:12','TPS 003','Sinkronisasi data','<span class="state wait">Proses</span>'],['08:02','TPS 002','Pembaruan kehadiran','<span class="state ok">Tersimpan</span>']]),'Aktivitas lintas TPS · data ilustrasi')}</div>
+<div>${panel('Live Camera TPS',`<div class="pb"><div class="tools" style="margin-bottom:10px"><select id="dashCameraTps" onchange="document.getElementById('dashCameraName').textContent='Pratinjau Kamera '+this.value"><option>TPS 001</option><option>TPS 002</option><option>TPS 003</option><option>TPS 004</option><option>TPS 005</option></select><span class="state wait">Belum terhubung</span><button class="btn soft" onclick="go('Live Monitoring Kamera')">Buka Monitoring</button></div><div class="camera" style="height:155px;min-height:155px"><div class="camico">â—‰</div><b id="dashCameraName">Pratinjau Kamera TPS 001</b><small>Siaran tersedia setelah integrasi kamera dan server streaming.</small><em>PLACEHOLDER Â· BELUM LIVE</em></div></div>`,'Pilih satu TPS untuk pratinjau')}</div>
+<div>${panel('Aktivitas Terbaru',table(['Waktu','TPS','Aktivitas','Status'],[['08:15','TPS 001','Login Ketua KPPS','<span class="state ok">Berhasil</span>'],['08:12','TPS 003','Sinkronisasi data','<span class="state wait">Proses</span>'],['08:02','TPS 002','Pembaruan kehadiran','<span class="state ok">Tersimpan</span>']]),'Aktivitas lintas TPS Â· data ilustrasi')}</div>
 </div>`}
 function kppsDash(){
   return heading(
     'Dashboard KPPS',
     'Pusat kendali kegiatan pemungutan suara untuk wilayah kerja TPS 001.',
-    '<button class="btn">TPS 001 · Pringgabaya</button>'+
-    '<button class="btn primary" onclick="kameraMulaiPairing()">◉ Hubungkan Live Kamera</button>'+
-    '<button class="btn" onclick="toast(&#39;Sinkronisasi dimulai (simulasi)&#39;)">↻ Sinkronisasi</button>'
+    '<button class="btn">TPS 001 Â· Pringgabaya</button>'+
+    '<button class="btn primary" onclick="kameraMulaiPairing()">â—‰ Hubungkan Live Kamera</button>'+
+    '<button class="btn" onclick="toast(&#39;Sinkronisasi dimulai (simulasi)&#39;)">â†» Sinkronisasi</button>'
   )+
   `<div class="notice" style="margin-bottom:15px">
     <b>Selamat bertugas.</b> Anda masuk sebagai Ketua KPPS TPS 001.
@@ -1074,10 +1072,10 @@ function kppsDash(){
   </div>
   <div id="kameraPairingBox"></div>
   <div class="kpis">
-    ${stat('Jumlah DPT','450','Data pemilih tetap TPS 001','♙')}
-    ${stat('Sudah Hadir','—','Menunggu pencatatan kehadiran','✓')}
-    ${stat('Belum Hadir','—','Menunggu proses pemeriksaan','◷')}
-    ${stat('Pemilih Tambahan','0','Dicatat terpisah dari DPT','＋')}
+    ${stat('Jumlah DPT','450','Data pemilih tetap TPS 001','â™™')}
+    ${stat('Sudah Hadir','â€”','Menunggu pencatatan kehadiran','âœ“')}
+    ${stat('Belum Hadir','â€”','Menunggu proses pemeriksaan','â—·')}
+    ${stat('Pemilih Tambahan','0','Dicatat terpisah dari DPT','ï¼‹')}
   </div>
   <div class="cols">
     <div>${panel('Tahapan Kegiatan TPS',`<div class="pb">${[
@@ -1089,12 +1087,12 @@ function kppsDash(){
       ['06','Berita Acara dan Laporan','Pemeriksaan dan penyelesaian dokumen']
     ].map(x=>`<div class="stage"><div class="stageL"><span class="num">${x[0]}</span><div><b>${x[1]}</b><small>${x[2]}</small></div></div><span class="state wait">Menunggu</span></div>`).join('')}</div>`,'Pantau urutan pekerjaan di TPS')}</div>
     <div>${panel('Menu Operasional',`<div class="pb"><div class="menuGrid" style="grid-template-columns:1fr 1fr">${[
-      ['Data Pemilih','♙','Daftar DPT'],
-      ['Pemeriksaan Pemilih','⌕','Verifikasi identitas'],
-      ['Kehadiran Pemilih','✓','Catat kehadiran'],
-      ['Pemungutan Suara','▣','Tahapan pemungutan'],
-      ['Penghitungan Suara','▥','Catat hasil'],
-      ['Berita Acara','▧','Dokumen TPS']
+      ['Data Pemilih','â™™','Daftar DPT'],
+      ['Pemeriksaan Pemilih','âŒ•','Verifikasi identitas'],
+      ['Kehadiran Pemilih','âœ“','Catat kehadiran'],
+      ['Pemungutan Suara','â–£','Tahapan pemungutan'],
+      ['Penghitungan Suara','â–¥','Catat hasil'],
+      ['Berita Acara','â–§','Dokumen TPS']
     ].map(x=>`<button class="menuCard" onclick="go('${x[0]}')"><span class="mi">${x[1]}</span><span><b>${x[0]}</b><small>${x[2]}</small></span></button>`).join('')}</div></div>`,'Akses cepat fungsi utama')}</div>
   </div>
   <div class="cols">
@@ -1260,7 +1258,7 @@ function rekapKehadiranAmbilData(){
   const dataSiap=loadDptData();
   const sudahImpor=dptSudahDiimpor();
   const headers=['TPS','DPT Terdaftar','DPT Hadir','DPT Belum Hadir','Pemilih Tambahan','Total Hadir'];
-  const fmt=n=>n===null||n===undefined?'—':Number(n).toLocaleString('id-ID');
+  const fmt=n=>n===null||n===undefined?'â€”':Number(n).toLocaleString('id-ID');
   const hitungan=daftarTpsData.map(t=>rekapKehadiranHitungTPS(t.id));
   const nilaiDPT=daftarTpsData.map((t,i)=>dataSiap?hitungan[i].terdaftar:t.dpt);
   const totalDPT=nilaiDPT.reduce((a,n)=>a+(Number.isFinite(Number(n))?Number(n):0),0);
@@ -1597,11 +1595,11 @@ function tampilkanDaftarTPS(){
       ?'<span style="color:#c04b4b">Tidak terbaca</span>'
       :(jumlahDPT!=='' && jumlahDPT!==undefined
         ?escapeTpsText(jumlahDPT)
-        :'—');
+        :'â€”');
     return [
       String(i+1),
       '<b>'+nomor+'</b>',
-      escapeTpsText(tps.wilayah||'—'),
+      escapeTpsText(tps.wilayah||'â€”'),
       '<span data-tps-ketua="'+id+'">Memuat...</span>',
       '<div style="display:flex;gap:5px;flex-wrap:nowrap;align-items:center;white-space:nowrap">'+
         '<button class="btn primary" type="button" onclick="editTPS(\''+
@@ -1691,7 +1689,7 @@ function tampilkanDaftarTPS(){
   );
   const formatJumlahRekapTPS=(nilai)=>{
     if(nilai===null || nilai===undefined || nilai===''){
-      return '—';
+      return 'â€”';
     }
     const angka=Number(nilai);
     return Number.isFinite(angka)
@@ -1779,7 +1777,7 @@ function tampilkanDaftarTPS(){
     '</div>',
     '',
     jumlah?'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
-      '<button class="btn primary" type="button" onclick="rekapKehadiranDownloadExcel()">⬇ Download Excel</button>'+
+      '<button class="btn primary" type="button" onclick="rekapKehadiranDownloadExcel()">â¬‡ Download Excel</button>'+
       '<button class="btn" type="button" onclick="rekapKehadiranCetak()">Cetak</button>'+
     '</div>':''
   );
@@ -1806,11 +1804,11 @@ function tampilkanHalamanDPT(){
       ?'<span style="color:#c04b4b">Tidak terbaca</span>'
       :(jumlah!=='' && jumlah!==undefined
         ?escapeTpsText(jumlah)
-        :'—');
+        :'â€”');
     return [
       String(i+1),
       '<b>TPS '+String(i+1).padStart(3,'0')+'</b>',
-      escapeTpsText(tps.wilayah||'—'),
+      escapeTpsText(tps.wilayah||'â€”'),
       tampilan
     ];
   });
@@ -1883,7 +1881,7 @@ async function kameraMulaiPairing(){
     box.innerHTML = `
       <div class="panel" style="margin-bottom:15px">
         <div class="ph">
-          <b>Hubungkan Live Kamera · ${escapeTpsText(tpsLabel)}</b>
+          <b>Hubungkan Live Kamera Â· ${escapeTpsText(tpsLabel)}</b>
           <span class="state wait" id="kameraPairingStatus">Menunggu pemindaian</span>
         </div>
         <div class="pb" style="text-align:center">
@@ -2053,12 +2051,12 @@ function tampilkanDataPerangkatKamera(){
       Pendaftaran perangkat belum mengaktifkan siaran video langsung.
     </div>
     <div class="kpis">
-      ${stat('Jumlah TPS',daftarTpsData.length,'Mengikuti Data TPS','▤')}
-      ${stat('Perangkat Terdaftar',jumlahTerdaftar,'Berhasil dipasangkan','◉')}
+      ${stat('Jumlah TPS',daftarTpsData.length,'Mengikuti Data TPS','â–¤')}
+      ${stat('Perangkat Terdaftar',jumlahTerdaftar,'Berhasil dipasangkan','â—‰')}
       ${stat('Belum Terdaftar',daftarTpsData.length-jumlahTerdaftar,'Belum didaftarkan','!')}
     </div>
     <div class="actions" style="margin:12px 0">
-      <button class="btn primary" onclick="kameraMuatPerangkatServer()">↻ Perbarui Data</button>
+      <button class="btn primary" onclick="kameraMuatPerangkatServer()">â†» Perbarui Data</button>
     </div>
     ${kartu}`;
 }
@@ -2254,7 +2252,7 @@ function dptbToggleReview(){
  const box=document.getElementById('dptbReviewPanel');if(!box)return;
  if(box.innerHTML.trim()){box.innerHTML='';return;}
  const records=dptbAmbil();
- box.innerHTML=`<section class="panel" style="margin:12px 0"><div class="ph"><div><div class="pt">Review Daftar Pemilih Tambahan (DPTb)</div><div class="ps">${records.length.toLocaleString('id-ID')} pemilih tambahan terdaftar</div></div><div class="tools"><button class="btn primary" onclick="dptbDownloadReview()">⬇ Download</button><button class="btn" onclick="dptbToggleReview()">Tutup</button></div></div><div class="pb">${dptbTabel(records)}</div></section>`;
+ box.innerHTML=`<section class="panel" style="margin:12px 0"><div class="ph"><div><div class="pt">Review Daftar Pemilih Tambahan (DPTb)</div><div class="ps">${records.length.toLocaleString('id-ID')} pemilih tambahan terdaftar</div></div><div class="tools"><button class="btn primary" onclick="dptbDownloadReview()">â¬‡ Download</button><button class="btn" onclick="dptbToggleReview()">Tutup</button></div></div><div class="pb">${dptbTabel(records)}</div></section>`;
  box.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function dptbDownloadReview(){
@@ -2278,20 +2276,20 @@ function dptFormatTanggal(tgl){
   return m?m[3]+'-'+m[2]+'-'+m[1]:s;
 }
 function dptUsia(tgl){
-  if(!tgl)return '—';const d=new Date(tgl+'T00:00:00');if(isNaN(d))return '—';
+  if(!tgl)return 'â€”';const d=new Date(tgl+'T00:00:00');if(isNaN(d))return 'â€”';
   const n=new Date();let a=n.getFullYear()-d.getFullYear();
   if(n.getMonth()<d.getMonth()||(n.getMonth()===d.getMonth()&&n.getDate()<d.getDate()))a--;
-  return a>=0?a:'—';
+  return a>=0?a:'â€”';
 }
 function dptLabelTps(id){
   loadDaftarTps();const i=daftarTpsData.findIndex(x=>String(x.id)===String(id));
-  return i<0?'—':'TPS '+String(i+1).padStart(3,'0');
+  return i<0?'â€”':'TPS '+String(i+1).padStart(3,'0');
 }
 function dptStatusFlag(r,kode){
   const v=String(r.status||'').toLowerCase();
-  if(kode==='K')return /kawin/.test(v)&&!/belum|tidak/.test(v)?'✓':'';
-  if(kode==='JD')return /janda|duda|cerai/.test(v)?'✓':'';
-  if(kode==='BK')return /belum kawin|tidak kawin|belum menikah/.test(v)?'✓':'';
+  if(kode==='K')return /kawin/.test(v)&&!/belum|tidak/.test(v)?'âœ“':'';
+  if(kode==='JD')return /janda|duda|cerai/.test(v)?'âœ“':'';
+  if(kode==='BK')return /belum kawin|tidak kawin|belum menikah/.test(v)?'âœ“':'';
   return '';
 }
 function dptTabelHTML(records,showActions,showKppsColumns,nomorAwal=0){
@@ -2343,11 +2341,11 @@ function dptMainDataTersaring(){
   const akhir=Math.min(awal+state.pageSize,total);
   const jumlahHalaman=Math.max(1,Math.ceil(total/state.pageSize));
   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 4px">
-    <span style="font-size:12px;color:#64748b">Menampilkan ${total?awal+1:0}–${akhir} dari ${total.toLocaleString('id-ID')} pemilih</span>
+    <span style="font-size:12px;color:#64748b">Menampilkan ${total?awal+1:0}â€“${akhir} dari ${total.toLocaleString('id-ID')} pemilih</span>
     <div style="display:flex;align-items:center;gap:8px">
-      <button class="btn" type="button" onclick="dptMainPindahHalaman(-1)" ${page<=0?'disabled':''}>‹ Sebelumnya</button>
+      <button class="btn" type="button" onclick="dptMainPindahHalaman(-1)" ${page<=0?'disabled':''}>â€¹ Sebelumnya</button>
       <span style="font-size:12px">Halaman ${page+1} / ${jumlahHalaman}</span>
-      <button class="btn" type="button" onclick="dptMainPindahHalaman(1)" ${page>=jumlahHalaman-1?'disabled':''}>Berikutnya ›</button>
+      <button class="btn" type="button" onclick="dptMainPindahHalaman(1)" ${page>=jumlahHalaman-1?'disabled':''}>Berikutnya â€º</button>
     </div>
   </div>`;
 }
@@ -2905,13 +2903,12 @@ function tampilkanRekapDaftarHadirPemilih(semuaTPS=false){
     judulHalaman,
     isi,
     '',
-    '<button class="btn primary" type="button" onclick="rekapDaftarHadirDownloadExcel()">⬇ Download Excel</button>'
+    '<button class="btn primary" type="button" onclick="rekapDaftarHadirDownloadExcel()">â¬‡ Download Excel</button>'
   ) + panel(
     'Rekap Kehadiran Pemilih',
     ringkasanHTML
   );
-const hostStatis = location.hostname.endsWith('github.io') || location.protocol === 'file:';
-if (semuaTPS && !hostStatis) {
+if (semuaTPS) {
   fetch('/api/website-konten/publikasi/rekap-hadir', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -3504,7 +3501,7 @@ function tampilkanHalamanDaftarDPT(){
   const totalTPS=new Set(data.map(x=>String(x.tpsId))).size;
   const totalLaki=data.filter(x=>String(x.jenisKelamin||'').trim().toUpperCase()==='L').length;
   const totalPerempuan=data.filter(x=>String(x.jenisKelamin||'').trim().toUpperCase()==='P').length;
-  const approval=pending.length?pending.map(k=>{const r=data.find(x=>String(x.id)===String(k.dptId))||{};return `<tr><td>${dptEscape(k.waktu?new Date(k.waktu).toLocaleString('id-ID'):'—')}</td><td>${dptEscape(dptLabelTps(k.tpsId))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td><td>${dptEscape(k.pengaju)}</td><td><button class="btn soft" onclick="dptLihatUsulan('${k.id}')">Periksa</button> <button class="btn primary" onclick="dptProsesPersetujuan('${k.id}',true)">Setujui</button> <button class="btn" onclick="dptProsesPersetujuan('${k.id}',false)">Tolak</button></td></tr>`;}).join(''):'<tr><td colspan="6" style="text-align:center">Tidak ada usulan yang menunggu persetujuan.</td></tr>';
+  const approval=pending.length?pending.map(k=>{const r=data.find(x=>String(x.id)===String(k.dptId))||{};return `<tr><td>${dptEscape(k.waktu?new Date(k.waktu).toLocaleString('id-ID'):'â€”')}</td><td>${dptEscape(dptLabelTps(k.tpsId))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td><td>${dptEscape(k.pengaju)}</td><td><button class="btn soft" onclick="dptLihatUsulan('${k.id}')">Periksa</button> <button class="btn primary" onclick="dptProsesPersetujuan('${k.id}',true)">Setujui</button> <button class="btn" onclick="dptProsesPersetujuan('${k.id}',false)">Tolak</button></td></tr>`;}).join(''):'<tr><td colspan="6" style="text-align:center">Tidak ada usulan yang menunggu persetujuan.</td></tr>';
   return `<div id="dptbReviewPanel"></div>
   <div id="dptMainPanel">${panel('Daftar Pemilih (DPT dan DPTb)',`<div class="ph"><div class="dpt-panel-heading"><div><div class="pt">Data Pemilih Seluruh TPS</div><div class="ps">Data DPT dan DPTb ditampilkan dalam satu tabel gabungan</div></div><div class="dpt-inline-stats">
 <div><span>Total DPT</span><b>${data.length.toLocaleString('id-ID')}</b></div>
@@ -3517,7 +3514,7 @@ function tampilkanHalamanDaftarDPT(){
 </div></div><div class="tools"><input placeholder="Cari NIK / nama / alamat" oninput="dptMainCari(this.value)"><div style="display:flex;flex-direction:column;align-items:center;gap:4px">
 <select onchange="dptMainFilterTps(this.value)" id="dptFilterTPS"><option value="">Semua TPS</option>${daftarTpsData.map((tps,i)=>`<option value="${dptEscape(tps.id)}">${dptEscape(dptLabelTps(tps.id))}</option>`).join('')}</select>
 <button type="button" class="btn" style="padding:4px 12px;font-size:11px" onclick="dptDownloadGabunganExcel(document.getElementById('dptFilterTPS').value)">Download</button>
-</div><button class="btn primary" type="button" onclick="dptGenerateBukaPreview()">GENERATE-DPT</button><button class="btn primary" onclick="dptbBukaForm()">＋ Pemilih Tambahan (DPTb)</button></div></div></div><style id="master-dpt-fit-style">
+</div><button class="btn primary" type="button" onclick="dptGenerateBukaPreview()">GENERATE-DPT</button><button class="btn primary" onclick="dptbBukaForm()">ï¼‹ Pemilih Tambahan (DPTb)</button></div></div></div><style id="master-dpt-fit-style">
 #master-dpt-fit {
     width:100%;
     max-width:100%;
@@ -3567,7 +3564,7 @@ function tampilkanHalamanDaftarDPT(){
 #master-dpt-fit col:nth-child(15) {width:6.1728%!important}
 #master-dpt-fit col:nth-child(16) {width:9.8765%!important}
 #master-dpt-fit col:nth-child(n+17) {display:none!important}</style>
-<div id="dptMainTableHost"><div id="master-dpt-fit">${dptTabelHTML(dataGabungan.slice(0,50),false,false,0)}</div><div id="dptMainPagination">${dptMainPaginationHTML(dataGabungan.length,0)}</div></div>`,'',`<div class="dpt-quick-stats"><div class="dpt-quick-stat dpt-total-download" role="button" tabindex="0" title="Download seluruh data pemilih Excel" style="cursor:pointer" onclick="dptDownloadGabunganExcel()" onkeydown="if(event.keyCode===13||event.keyCode===32){event.preventDefault();dptDownloadGabunganExcel()}"><span>Total Pemilih</span><b>${dataGabungan.length.toLocaleString('id-ID')}</b><small>⬇ Download Excel · DPT + DPTb</small></div><div class="dpt-quick-stat dptb-stat-click" role="button" tabindex="0" onclick="dptbToggleReview()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();dptbToggleReview()}"><span>Jml DPTb</span><b>${dptbAmbil().length.toLocaleString('id-ID')}</b><small>Klik untuk review daftar DPTb</small></div><div class="dpt-quick-stat"><span>TPS Terisi</span><b>${totalTPS.toLocaleString('id-ID')}</b><small>TPS memiliki data pemilih</small></div></div><button type="button" class="btn" onclick="dptDownloadFormatDPT()">⬇ Download Format DPT</button>`)}</div>
+<div id="dptMainTableHost"><div id="master-dpt-fit">${dptTabelHTML(dataGabungan.slice(0,50),false,false,0)}</div><div id="dptMainPagination">${dptMainPaginationHTML(dataGabungan.length,0)}</div></div>`,'',`<div class="dpt-quick-stats"><div class="dpt-quick-stat dpt-total-download" role="button" tabindex="0" title="Download seluruh data pemilih Excel" style="cursor:pointer" onclick="dptDownloadGabunganExcel()" onkeydown="if(event.keyCode===13||event.keyCode===32){event.preventDefault();dptDownloadGabunganExcel()}"><span>Total Pemilih</span><b>${dataGabungan.length.toLocaleString('id-ID')}</b><small>â¬‡ Download Excel Â· DPT + DPTb</small></div><div class="dpt-quick-stat dptb-stat-click" role="button" tabindex="0" onclick="dptbToggleReview()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();dptbToggleReview()}"><span>Jml DPTb</span><b>${dptbAmbil().length.toLocaleString('id-ID')}</b><small>Klik untuk review daftar DPTb</small></div><div class="dpt-quick-stat"><span>TPS Terisi</span><b>${totalTPS.toLocaleString('id-ID')}</b><small>TPS memiliki data pemilih</small></div></div><button type="button" class="btn" onclick="dptDownloadFormatDPT()">â¬‡ Download Format DPT</button>`)}</div>
 
   <div id="dptbForm"></div>
   
@@ -3609,7 +3606,7 @@ function dptUpdateRingkasanTps(id){
   if(elLaki)elLaki.textContent=laki.toLocaleString('id-ID');
   if(elPerempuan)elPerempuan.textContent=perempuan.toLocaleString('id-ID');
 }
-function dptLihatUsulan(id){const k=dptAmbilKoreksi().find(x=>x.id===id);const box=document.getElementById('dptUsulanDetail');if(!k||!box)return;const labels={nik:'NIK',nama:'Nama',tempatLahir:'Tempat Lahir',tanggalLahir:'Tanggal Lahir',jenisKelamin:'L/P',status:'Status',alamat:'Alamat',rt:'RT',rw:'RW',disabilitas:'Disabilitas',ket:'Ket'};box.innerHTML=`<div class="pb"><h3>Rincian Usulan Koreksi</h3><p><b>Alasan:</b> ${dptEscape(k.alasan)}</p><table><thead><tr><th>Kolom</th><th>Data Saat Ini</th><th>Data Usulan</th></tr></thead><tbody>${Object.entries(k.changes).map(([key,val])=>`<tr><td>${labels[key]||key}</td><td>${dptEscape((k.dataSebelum||{})[key]||'—')}</td><td>${dptEscape(val)}</td></tr>`).join('')}</tbody></table></div>`;}
+function dptLihatUsulan(id){const k=dptAmbilKoreksi().find(x=>x.id===id);const box=document.getElementById('dptUsulanDetail');if(!k||!box)return;const labels={nik:'NIK',nama:'Nama',tempatLahir:'Tempat Lahir',tanggalLahir:'Tanggal Lahir',jenisKelamin:'L/P',status:'Status',alamat:'Alamat',rt:'RT',rw:'RW',disabilitas:'Disabilitas',ket:'Ket'};box.innerHTML=`<div class="pb"><h3>Rincian Usulan Koreksi</h3><p><b>Alasan:</b> ${dptEscape(k.alasan)}</p><table><thead><tr><th>Kolom</th><th>Data Saat Ini</th><th>Data Usulan</th></tr></thead><tbody>${Object.entries(k.changes).map(([key,val])=>`<tr><td>${labels[key]||key}</td><td>${dptEscape((k.dataSebelum||{})[key]||'â€”')}</td><td>${dptEscape(val)}</td></tr>`).join('')}</tbody></table></div>`;}
 function tampilkanDPTKpps(){
   loadDptData();
   loadDaftarTps();
@@ -3651,8 +3648,8 @@ function tampilkanDPTKpps(){
       </div>
     </div>`;
   return `
-  ${panel('Semua Daftar Hadir — '+(tps?'TPS 001':'TPS belum tersedia'),`<div class="ph"><div><div class="pt">${records.length.toLocaleString('id-ID')} pemilih</div><div class="ps">Gabungan data DPT dan DPTb · hanya dapat mengajukan koreksi</div></div>${ringkasanGender}<div class="tools"><input placeholder="Cari NIK atau nama..." oninput="filterRows(this,this.value)"></div></div>${dptTabelHTML(records,true,true)}`)}
-  ${panel('Pemilih Tambahan (DPTb) — '+(tps?'TPS 001':'TPS belum tersedia'),`<div class="ph"><div><div class="pt">${recordsDptb.length.toLocaleString('id-ID')} pemilih tambahan</div><div class="ps">Data tambahan yang dicatat Panitia dan tersedia untuk KPPS</div></div></div>${dptbTabel(recordsDptb,false)}`)}
+  ${panel('Semua Daftar Hadir â€” '+(tps?'TPS 001':'TPS belum tersedia'),`<div class="ph"><div><div class="pt">${records.length.toLocaleString('id-ID')} pemilih</div><div class="ps">Gabungan data DPT dan DPTb Â· hanya dapat mengajukan koreksi</div></div>${ringkasanGender}<div class="tools"><input placeholder="Cari NIK atau nama..." oninput="filterRows(this,this.value)"></div></div>${dptTabelHTML(records,true,true)}`)}
+  ${panel('Pemilih Tambahan (DPTb) â€” '+(tps?'TPS 001':'TPS belum tersedia'),`<div class="ph"><div><div class="pt">${recordsDptb.length.toLocaleString('id-ID')} pemilih tambahan</div><div class="ps">Data tambahan yang dicatat Panitia dan tersedia untuk KPPS</div></div></div>${dptbTabel(recordsDptb,false)}`)}
   <div id="dptKoreksiForm"></div>`;
 }function petugasKPPSBukaForm(){
   const modal=document.getElementById('petugasKPPSModal');
@@ -4163,13 +4160,13 @@ function tampilkanDataPetugasKPPS(){
   const awal=`
     <div style="background:white;border:1px solid #e2eaf3;border-radius:12px;overflow:hidden">
       <div style="padding:14px 14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-  <button type="button" class="btn primary" onclick="petugasKPPSUnduhFormatExcel()">⬇ UNDUH FORMAT EXCEL</button>
-  <button type="button" class="btn" onclick="petugasKPPSPilihImporExcel()">＋ IMPOR EXCEL</button>
+  <button type="button" class="btn primary" onclick="petugasKPPSUnduhFormatExcel()">â¬‡ UNDUH FORMAT EXCEL</button>
+  <button type="button" class="btn" onclick="petugasKPPSPilihImporExcel()">ï¼‹ IMPOR EXCEL</button>
   <input id="petugasKPPSFileExcel" type="file" accept=".xlsx" style="display:none" onchange="petugasKPPSProsesImporExcel(event)">
 </div>
 <div id="petugasKPPSImportPreview" style="padding:0 14px"></div>
 <div id="petugasKPPSContent" style="padding:14px">
-        <div style="padding:20px;text-align:center;color:#718198">Memuat data penugasan petugas…</div>
+        <div style="padding:20px;text-align:center;color:#718198">Memuat data penugasan petugasâ€¦</div>
       </div>
     </div>`;
   Promise.resolve().then(async()=>{
@@ -4239,7 +4236,7 @@ function tampilkanDataPetugasKPPS(){
           </table>
         </div>
         <div style="font-size:10px;color:#8795a8;margin-top:12px">
-          Total ${tpsList.length} TPS · Setiap TPS memiliki 9 posisi petugas
+          Total ${tpsList.length} TPS Â· Setiap TPS memiliki 9 posisi petugas
         </div>`;
     }catch(error){
       const target=document.getElementById('petugasKPPSContent');
@@ -4284,7 +4281,7 @@ async function petugasKPPSReviewMuat(){
         ? identitas.find(x=>String(x.id)===String(tugas.petugasId))
         : null;
       const statusOrang=tugasAktif?'Aktif':(orang?'Nonaktif':'Kosong');
-      const nilai=v=>orang?aman(v||'—'):'—';
+      const nilai=v=>orang?aman(v||'â€”'):'â€”';
       return `<tr>
         <td style="padding:10px;border-bottom:1px solid #e8edf4;text-align:center">${index+1}</td>
         <td style="padding:10px;border-bottom:1px solid #e8edf4;font-weight:700;min-width:145px">${aman(nama)}</td>
@@ -4292,7 +4289,7 @@ async function petugasKPPSReviewMuat(){
         <td style="padding:10px;border-bottom:1px solid #e8edf4;white-space:nowrap">${nilai(orang?.nik)}</td>
         <td style="padding:10px;border-bottom:1px solid #e8edf4">${nilai(orang?.tempatLahir)}</td>
         <td style="padding:10px;border-bottom:1px solid #e8edf4;white-space:nowrap">${nilai(orang?.tanggalLahir)}</td>
-        <td style="padding:10px;border-bottom:1px solid #e8edf4">${orang?(orang.jenisKelamin==='L'?'Laki-laki':orang.jenisKelamin==='P'?'Perempuan':'—'):'—'}</td>
+        <td style="padding:10px;border-bottom:1px solid #e8edf4">${orang?(orang.jenisKelamin==='L'?'Laki-laki':orang.jenisKelamin==='P'?'Perempuan':'â€”'):'â€”'}</td>
         <td style="padding:10px;border-bottom:1px solid #e8edf4;min-width:180px">${nilai(orang?.alamat)}</td>
         <td style="padding:10px;border-bottom:1px solid #e8edf4;white-space:nowrap">${nilai(orang?.nomorHP)}</td>
         <td style="padding:10px;border-bottom:1px solid #e8edf4">
@@ -4315,7 +4312,7 @@ async function petugasKPPSReviewMuat(){
         <div style="padding:16px;border-bottom:1px solid #e2eaf3">
           <div style="font-size:17px;font-weight:800;color:#243b5a">Daftar Petugas KPPS</div>
           <div style="font-size:12px;color:#718198;margin-top:5px">
-            TPS ${aman(tps.nomor||'-')} · ${aman(tps.wilayah||'-')}
+            TPS ${aman(tps.nomor||'-')} Â· ${aman(tps.wilayah||'-')}
           </div>
           <div style="font-size:12px;color:#245da8;font-weight:700;margin-top:8px">
             ${jumlah} dari 9 posisi aktif
@@ -4572,7 +4569,7 @@ async function petugasKPPSReviewBukaEdit(slotKey,petugasId){
     modal.innerHTML=`
       <div style="background:#fff;border:1px solid #dce5ef;border-radius:10px;padding:16px;margin:12px 0">
         <div style="font-weight:800;color:#243b5a;margin-bottom:12px">
-          ${orang?'EDIT DATA PETUGAS':'ISI DATA PETUGAS'} — ${aman(PETUGAS_KPPS_POSISI[slotKey])}
+          ${orang?'EDIT DATA PETUGAS':'ISI DATA PETUGAS'} â€” ${aman(PETUGAS_KPPS_POSISI[slotKey])}
         </div>
         <form onsubmit="petugasKPPSReviewSimpanEdit(event)">
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
@@ -4968,7 +4965,7 @@ function publikasiRenderPanel(){
  <div class="panel">
   <div class="panelHead" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
    <b>Halaman Publik Tambahan</b>
-   <button class="btn primary" onclick="publikasiTambahHalaman()">＋ Tambah Halaman</button>
+   <button class="btn primary" onclick="publikasiTambahHalaman()">ï¼‹ Tambah Halaman</button>
   </div>
   <div>${tambahan||'<div style="padding:20px;text-align:center;color:#718198">Belum ada halaman tambahan.</div>'}</div>
  </div>
@@ -4979,7 +4976,7 @@ function publikasiRenderPanel(){
 function generic(){
 const isOffice=mode==='office', p=page;
 const sub=isOffice?'Pusat kendali administrasi dan pemantauan seluruh TPS.':'Administrasi dan pelaksanaan pemilihan khusus TPS 001.';
-const action=(label)=>`<button class="btn primary" onclick="toast('${label} masih berupa simulasi prototipe')">＋ ${label}</button>`;
+const action=(label)=>`<button class="btn primary" onclick="toast('${label} masih berupa simulasi prototipe')">ï¼‹ ${label}</button>`;
 const search=`<input placeholder="Cari data..." oninput="filterRows(this,this.value)">`;
 const tpsSelect=`<select><option>Semua TPS</option><option>TPS 001</option><option>TPS 002</option><option>TPS 003</option></select>`;
 const status=(v,c='wait')=>`<span class="state ${c}">${v}</span>`;
@@ -5021,9 +5018,9 @@ else if(p==='Data Perangkat Kamera'){
 }
 else if(p==='Live Monitoring Kamera'){
  const cameraTps=selectedCameraTps || 'TPS 001';
- buttons='<button class="btn" onclick="go(\'Quick Count\')">&larr; KEMBALI KE QUICK COUNT</button> <button class="btn" onclick="toast(&#39;Penyegaran status kamera (simulasi)&#39;)">Perbarui Status</button>';'<button class="btn" onclick="toast(&#39;Penyegaran status kamera (simulasi)&#39;)">↻ Perbarui Status</button>';
+ buttons='<button class="btn" onclick="go(\'Quick Count\')">&larr; KEMBALI KE QUICK COUNT</button> <button class="btn" onclick="toast(&#39;Penyegaran status kamera (simulasi)&#39;)">Perbarui Status</button>';'<button class="btn" onclick="toast(&#39;Penyegaran status kamera (simulasi)&#39;)">â†» Perbarui Status</button>';
  body=info('Pemantauan satu kamera','Pilih satu TPS dari daftar. Tampilan ini merupakan tempat pratinjau; siaran belum tersambung ke perangkat kamera atau server video.')+
- `<div class="cols"><div>${panel('Tampilan Kamera',`<div class="pb"><div class="tools" style="margin-bottom:12px"><select><option>${cameraTps}</option></select><span class="state wait">Belum terhubung</span></div><div class="camera"><div class="camico">◉</div><b>Pratinjau Kamera ${cameraTps}</b><small>Video akan tampil setelah integrasi kamera dan server streaming selesai.</small><em>PLACEHOLDER · BELUM LIVE</em></div></div>`,'Satu kamera ditampilkan pada satu waktu')}</div><div>${panel('Informasi Perangkat',`<div class="pb"><div class="notice"><b>Protokol rencana:</b> RTSP / ONVIF<br><b>Resolusi sasaran:</b> minimal 1080p<br><b>Streaming:</b> WebRTC melalui server video<br><b>Perekaman:</b> Tidak dilakukan</div><div class="notice" style="margin-top:12px"><b>Privasi pemilih:</b> kamera hanya diarahkan ke area umum TPS. Kamera tidak boleh merekam bilik suara, surat suara yang sedang dipilih, atau pilihan pemilih.</div></div>`,'Spesifikasi dan perlindungan privasi')}</div></div>`;
+ `<div class="cols"><div>${panel('Tampilan Kamera',`<div class="pb"><div class="tools" style="margin-bottom:12px"><select><option>${cameraTps}</option></select><span class="state wait">Belum terhubung</span></div><div class="camera"><div class="camico">â—‰</div><b>Pratinjau Kamera ${cameraTps}</b><small>Video akan tampil setelah integrasi kamera dan server streaming selesai.</small><em>PLACEHOLDER Â· BELUM LIVE</em></div></div>`,'Satu kamera ditampilkan pada satu waktu')}</div><div>${panel('Informasi Perangkat',`<div class="pb"><div class="notice"><b>Protokol rencana:</b> RTSP / ONVIF<br><b>Resolusi sasaran:</b> minimal 1080p<br><b>Streaming:</b> WebRTC melalui server video<br><b>Perekaman:</b> Tidak dilakukan</div><div class="notice" style="margin-top:12px"><b>Privasi pemilih:</b> kamera hanya diarahkan ke area umum TPS. Kamera tidak boleh merekam bilik suara, surat suara yang sedang dipilih, atau pilihan pemilih.</div></div>`,'Spesifikasi dan perlindungan privasi')}</div></div>`;
 }
 else if(p==='Quick Count'){
   loadDaftarTps();
@@ -5144,7 +5141,7 @@ else if(p==='Quick Count'){
       <td style="padding:9px 8px;text-align:center;min-width:105px">
         <div style="display:flex;flex-direction:column;gap:5px">
           <div style="font-size:12px;font-weight:800;color:#24364d;white-space:nowrap">
-            ${totalTpsVotes.toLocaleString('id-ID')} / ${attendedCount?attendedCount.toLocaleString('id-ID'):'—'}
+            ${totalTpsVotes.toLocaleString('id-ID')} / ${attendedCount?attendedCount.toLocaleString('id-ID'):'â€”'}
           </div>
           <div style="display:flex;align-items:center;gap:7px;width:100%">
             <div style="flex:1;min-width:20px;height:9px;background:#e9edf2;border-radius:20px;overflow:hidden">
@@ -5157,7 +5154,7 @@ else if(p==='Quick Count'){
         </div>
       </td>
       <td style="padding:9px 8px;text-align:right;font-weight:800;color:#244b7c">
-        ${dptTps===null?'—':dptTps.toLocaleString('id-ID')}
+        ${dptTps===null?'â€”':dptTps.toLocaleString('id-ID')}
       </td>
     </tr>`;
   }).join('');
@@ -5227,7 +5224,7 @@ else if(p==='Quick Count'){
                 ${totalColumns}
                 <th style="padding:11px 8px;text-align:right">${totalDemo.toLocaleString('id-ID')}</th>
                 <th style="padding:11px 8px;text-align:right;color:#244b7c">
-                  ${totalDptQC===null?'—':totalDptQC.toLocaleString('id-ID')}
+                  ${totalDptQC===null?'â€”':totalDptQC.toLocaleString('id-ID')}
                 </th>
                 
               </tr>
@@ -5246,11 +5243,11 @@ else if(p==='Quick Count'){
         </div>
         <div style="background:#fff;border:1px solid #e1e8f1;border-radius:8px;padding:9px 8px;min-width:0">
           <div style="font-size:8px;color:#8492a5;font-weight:700">TOTAL DPT</div>
-          <div style="font-size:19px;font-weight:800;color:#1b304c">${totalDptQC===null?'—':totalDptQC.toLocaleString('id-ID')}</div>
+          <div style="font-size:19px;font-weight:800;color:#1b304c">${totalDptQC===null?'â€”':totalDptQC.toLocaleString('id-ID')}</div>
         </div>
       </div>
       <div style="display:flex;justify-content:flex-end;margin-top:8px">
-        <button class="btn" onclick="toast('Pembaruan Quick Count masih berupa simulasi')">↻ Perbarui</button>
+        <button class="btn" onclick="toast('Pembaruan Quick Count masih berupa simulasi')">â†» Perbarui</button>
       </div>
       <div class="qc-foot" style="grid-column:1/-1;margin-top:0">
         SIMULASI SUARA: Ilustrasi suara ditampilkan pada maksimal 18 TPS. Jumlah TPS dan DPT mengikuti data Daftar TPS. Angka suara bukan hasil resmi.
@@ -5258,11 +5255,11 @@ else if(p==='Quick Count'){
     </div>
   </div>`;
 }else if(p==='Rekap Kehadiran'){
- buttons='<button class="btn" onclick="toast(&#39;Ekspor rekap (simulasi)&#39;)">⇩ Ekspor Rekap</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Ekspor rekap (simulasi)&#39;)">â‡© Ekspor Rekap</button>';
  body=info('Rekapitulasi kehadiran','Rekap memisahkan pemilih DPT yang hadir, DPT belum hadir, dan pemilih tambahan. Data dapat difilter per TPS.')+
- `<div class="tools" style="margin-bottom:13px">${tpsSelect}<select><option>Hari pemungutan</option><option>Semua tanggal</option></select></div><div class="kpis">${stat('DPT Terdaftar','22.500','Seluruh TPS (ilustrasi)','♙')}${stat('DPT Hadir','—','Menunggu data TPS','✓')}${stat('DPT Belum Hadir','—','DPT terdaftar dikurangi hadir','◷')}${stat('Pemilih Tambahan','—','Dicatat terpisah','＋')}</div>`+
- panel('Rincian Kehadiran per TPS',table(['TPS','DPT Terdaftar','DPT Hadir','DPT Belum Hadir','Pemilih Tambahan','Total Hadir'],[['TPS 001','450','—','—','0','—'],['TPS 002','432','—','—','0','—'],['TPS 003','418','—','—','0','—'],['TPS 004','461','—','—','0','—']]))+
- panel('Ringkasan Kategori',table(['Kategori','Jumlah','Keterangan'],[['DPT hadir','—','Pemilih tetap yang sudah tercatat hadir'],['DPT belum hadir','—','DPT yang belum tercatat hadir'],['Pemilih tambahan','—','Disimpan terpisah dari daftar DPT'],['Total kehadiran','—','DPT hadir ditambah pemilih tambahan']]));
+ `<div class="tools" style="margin-bottom:13px">${tpsSelect}<select><option>Hari pemungutan</option><option>Semua tanggal</option></select></div><div class="kpis">${stat('DPT Terdaftar','22.500','Seluruh TPS (ilustrasi)','â™™')}${stat('DPT Hadir','â€”','Menunggu data TPS','âœ“')}${stat('DPT Belum Hadir','â€”','DPT terdaftar dikurangi hadir','â—·')}${stat('Pemilih Tambahan','â€”','Dicatat terpisah','ï¼‹')}</div>`+
+ panel('Rincian Kehadiran per TPS',table(['TPS','DPT Terdaftar','DPT Hadir','DPT Belum Hadir','Pemilih Tambahan','Total Hadir'],[['TPS 001','450','â€”','â€”','0','â€”'],['TPS 002','432','â€”','â€”','0','â€”'],['TPS 003','418','â€”','â€”','0','â€”'],['TPS 004','461','â€”','â€”','0','â€”']]))+
+ panel('Ringkasan Kategori',table(['Kategori','Jumlah','Keterangan'],[['DPT hadir','â€”','Pemilih tetap yang sudah tercatat hadir'],['DPT belum hadir','â€”','DPT yang belum tercatat hadir'],['Pemilih tambahan','â€”','Disimpan terpisah dari daftar DPT'],['Total kehadiran','â€”','DPT hadir ditambah pemilih tambahan']]));
 }
 else if(p==='Rekap DPS'){
  buttons='';
@@ -5525,9 +5522,9 @@ else if(p==='Rekapitulasi Suara'){
     return [
       nomor,
       ...nilaiCalon.map(nilai=>'<span class="rekap-calon-nilai">'+nilai.toLocaleString('id-ID')+'</span>'),
-      '<span class="rekap-col-suara-sah">'+(adaHasil?suaraSah.toLocaleString('id-ID'):'—')+'</span>',
-      adaHasil?tidakSah.toLocaleString('id-ID'):'—',
-      `<span class="rekap-col-total"><span class="rekap-progress"><span class="rekap-progress-head"><span class="rekap-progress-value" ${adaHasil?'role="button" tabindex="0" title="Buka penghitungan '+nomor+'" onclick="bukaPenghitunganTpsDariRekap(this.dataset.tpsId)" data-tps-id="'+id+'"':''} style="left:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?78:jumlahPemilihHadir!==null&&Number(jumlahPemilihHadir)>0?Math.min(100,totalSuratSuara/Number(jumlahPemilihHadir)*100):0}%;transform:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?'translateX(-100%)':'translateX(-50%)'}">${adaHasil?totalSuratSuara.toLocaleString('id-ID'):'—'}</span><span class="rekap-progress-target">/${jumlahPemilihHadir===null?'—':Number(jumlahPemilihHadir).toLocaleString('id-ID')}</span></span><span class="rekap-progress-track"><span class="rekap-progress-fill" style="width:${jumlahPemilihHadir!==null&&Number(jumlahPemilihHadir)>0?Math.min(100,totalSuratSuara/Number(jumlahPemilihHadir)*100):0}%;background:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?'#dc2626':'#16a34a'}"></span></span></span></span>`,
+      '<span class="rekap-col-suara-sah">'+(adaHasil?suaraSah.toLocaleString('id-ID'):'â€”')+'</span>',
+      adaHasil?tidakSah.toLocaleString('id-ID'):'â€”',
+      `<span class="rekap-col-total"><span class="rekap-progress"><span class="rekap-progress-head"><span class="rekap-progress-value" ${adaHasil?'role="button" tabindex="0" title="Buka penghitungan '+nomor+'" onclick="bukaPenghitunganTpsDariRekap(this.dataset.tpsId)" data-tps-id="'+id+'"':''} style="left:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?78:jumlahPemilihHadir!==null&&Number(jumlahPemilihHadir)>0?Math.min(100,totalSuratSuara/Number(jumlahPemilihHadir)*100):0}%;transform:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?'translateX(-100%)':'translateX(-50%)'}">${adaHasil?totalSuratSuara.toLocaleString('id-ID'):'â€”'}</span><span class="rekap-progress-target">/${jumlahPemilihHadir===null?'â€”':Number(jumlahPemilihHadir).toLocaleString('id-ID')}</span></span><span class="rekap-progress-track"><span class="rekap-progress-fill" style="width:${jumlahPemilihHadir!==null&&Number(jumlahPemilihHadir)>0?Math.min(100,totalSuratSuara/Number(jumlahPemilihHadir)*100):0}%;background:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?'#dc2626':'#16a34a'}"></span></span></span></span>`,
       adaHasil&&jumlahPemilihHadir!==null?(()=>{const selisih=totalSuratSuara-Number(jumlahPemilihHadir);return '<span style="color:'+(selisih>0?'#dc2626':selisih<0?'#2563eb':'inherit')+';font-weight:600">'+(selisih>0?'+':'')+selisih.toLocaleString('id-ID')+'</span>';})():String.fromCharCode(8212),
       `<span class="state ${adaHasil?'success':'wait'}" data-tps-id="${id}">${adaHasil?'Ada Hasil':'Menunggu'}</span>`
     ];
@@ -5553,9 +5550,9 @@ else if(p==='Rekapitulasi Suara'){
     ...totalCalonRekap.map(nilai=>'<span class="rekap-calon-nilai">'+nilai.toLocaleString('id-ID')+'</span>'),
     '<span class="rekap-col-suara-sah">'+totalSuaraSahRekap.toLocaleString('id-ID')+'</span>',
     totalTidakSahRekap.toLocaleString('id-ID'),
-    `<span class="rekap-col-total"><span class="rekap-progress"><span class="rekap-progress-head"><span class="rekap-progress-value" style="left:${totalPemilihHadirRekap!==null&&totalSuratSuaraRekap>totalPemilihHadirRekap?78:totalPemilihHadirRekap!==null&&totalPemilihHadirRekap>0?Math.min(100,totalSuratSuaraRekap/totalPemilihHadirRekap*100):0}%;transform:${totalPemilihHadirRekap!==null&&totalSuratSuaraRekap>totalPemilihHadirRekap?'translateX(-100%)':'translateX(-50%)'}">${totalSuratSuaraRekap.toLocaleString('id-ID')}</span><span class="rekap-progress-target">/${totalPemilihHadirRekap===null?'—':totalPemilihHadirRekap.toLocaleString('id-ID')}</span></span><span class="rekap-progress-track"><span class="rekap-progress-fill" style="width:${totalPemilihHadirRekap!==null&&totalPemilihHadirRekap>0?Math.min(100,totalSuratSuaraRekap/totalPemilihHadirRekap*100):0}%;background:${totalPemilihHadirRekap!==null&&totalSuratSuaraRekap>totalPemilihHadirRekap?'#dc2626':'#16a34a'}"></span></span></span></span>`,
+    `<span class="rekap-col-total"><span class="rekap-progress"><span class="rekap-progress-head"><span class="rekap-progress-value" style="left:${totalPemilihHadirRekap!==null&&totalSuratSuaraRekap>totalPemilihHadirRekap?78:totalPemilihHadirRekap!==null&&totalPemilihHadirRekap>0?Math.min(100,totalSuratSuaraRekap/totalPemilihHadirRekap*100):0}%;transform:${totalPemilihHadirRekap!==null&&totalSuratSuaraRekap>totalPemilihHadirRekap?'translateX(-100%)':'translateX(-50%)'}">${totalSuratSuaraRekap.toLocaleString('id-ID')}</span><span class="rekap-progress-target">/${totalPemilihHadirRekap===null?'â€”':totalPemilihHadirRekap.toLocaleString('id-ID')}</span></span><span class="rekap-progress-track"><span class="rekap-progress-fill" style="width:${totalPemilihHadirRekap!==null&&totalPemilihHadirRekap>0?Math.min(100,totalSuratSuaraRekap/totalPemilihHadirRekap*100):0}%;background:${totalPemilihHadirRekap!==null&&totalSuratSuaraRekap>totalPemilihHadirRekap?'#dc2626':'#16a34a'}"></span></span></span></span>`,
     totalPemilihHadirRekap===null?String.fromCharCode(8212):(()=>{const selisih=totalSuratSuaraRekap-totalPemilihHadirRekap;return '<span style="color:'+(selisih>0?'#dc2626':selisih<0?'#2563eb':'inherit')+';font-weight:600">'+(selisih>0?'+':'')+selisih.toLocaleString('id-ID')+'</span>';})(),
-    '—'
+    'â€”'
   ];
   const filterTpsRekap=`<select>
     <option value="">Semua TPS</option>
@@ -5571,7 +5568,7 @@ else if(p==='Rekapitulasi Suara'){
   </select>`;
   const kontrolRekapSuara=
     `<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap">
-      <button class="btn" onclick="rekapSuaraDownloadExcel()">⇩ Ekspor Rekap</button>
+      <button class="btn" onclick="rekapSuaraDownloadExcel()">â‡© Ekspor Rekap</button>
     </div>`;
   buttons='';
   body=
@@ -5593,15 +5590,15 @@ else if(p==='Rekapitulasi Suara'){
 else if(p==='Berita Acara & Laporan'){
  buttons=action('Buat Dokumen');
  body=info('Dokumen tingkat panitia','Kumpulan berita acara, laporan TPS, dokumen serah terima, dan lampiran yang dikirim dari masing-masing TPS.')+
- panel('Daftar Dokumen',table(['No','TPS','Nama Dokumen','Dikirim','Pemeriksaan','Aksi'],[['1','TPS 001','Berita Acara Pemungutan','—',status('Menunggu'),'Lihat'],['2','TPS 001','Berita Acara Penghitungan','—',status('Belum dikirim'),'Lihat'],['3','TPS 002','Laporan Pelaksanaan','—',status('Menunggu'),'Lihat'],['4','Semua TPS','Rekapitulasi Panitia','—',status('Draft'),'Lihat']]))+
- panel('Jenis Dokumen',`<div class="menuGrid">${[['Berita Acara Pemungutan','Dokumen pelaksanaan pemungutan'],['Berita Acara Penghitungan','Catatan hasil penghitungan'],['Laporan TPS','Ringkasan kegiatan masing-masing TPS'],['Rekapitulasi Panitia','Gabungan hasil dari seluruh TPS'],['Daftar Hadir KPPS','Administrasi petugas'],['Lampiran Pendukung','Dokumen pendukung lainnya']].map(x=>`<div class="menuCard"><span class="mi">▧</span><span><b>${x[0]}</b><small>${x[1]}</small></span></div>`).join('')}</div>`);
+ panel('Daftar Dokumen',table(['No','TPS','Nama Dokumen','Dikirim','Pemeriksaan','Aksi'],[['1','TPS 001','Berita Acara Pemungutan','â€”',status('Menunggu'),'Lihat'],['2','TPS 001','Berita Acara Penghitungan','â€”',status('Belum dikirim'),'Lihat'],['3','TPS 002','Laporan Pelaksanaan','â€”',status('Menunggu'),'Lihat'],['4','Semua TPS','Rekapitulasi Panitia','â€”',status('Draft'),'Lihat']]))+
+ panel('Jenis Dokumen',`<div class="menuGrid">${[['Berita Acara Pemungutan','Dokumen pelaksanaan pemungutan'],['Berita Acara Penghitungan','Catatan hasil penghitungan'],['Laporan TPS','Ringkasan kegiatan masing-masing TPS'],['Rekapitulasi Panitia','Gabungan hasil dari seluruh TPS'],['Daftar Hadir KPPS','Administrasi petugas'],['Lampiran Pendukung','Dokumen pendukung lainnya']].map(x=>`<div class="menuCard"><span class="mi">â–§</span><span><b>${x[0]}</b><small>${x[1]}</small></span></div>`).join('')}</div>`);
 }
 else if(p==='Notifikasi'){
  buttons='<button class="btn" onclick="toast(&#39;Semua notifikasi ditandai dibaca (simulasi)&#39;)">Tandai Semua Dibaca</button>';
  loadDptData();
  body=info('Pusat notifikasi','Pemberitahuan mengenai TPS offline, sinkronisasi tertunda, kelengkapan dokumen, data yang perlu diperiksa, dan persetujuan yang menunggu tindakan.')+
  panel('Notifikasi Terbaru',table(['Waktu','Kategori','Sumber','Pesan','Prioritas','Status'],[['08:15','Koneksi','TPS 004','Perangkat TPS tidak terhubung',status('Tinggi','bad'),status('Baru')],['08:12','Sinkronisasi','TPS 003','Sinkronisasi masih berlangsung',status('Sedang'),status('Baru')],['08:02','Dokumen','TPS 002','Dokumen laporan menunggu pemeriksaan',status('Sedang'),status('Dibaca','ok')],['07:50','Sistem','Server','Pemeriksaan koneksi server berhasil',status('Info','ok'),status('Dibaca','ok')]]))+
- panel('Persetujuan Koreksi DPT',`<div class="tablewrap"><table><thead><tr><th>Waktu</th><th>No. TPS</th><th>NIK</th><th>Nama</th><th>Pengaju</th><th>Aksi</th></tr></thead><tbody>${dptAmbilKoreksi().filter(x=>x.status==='Menunggu Persetujuan').map(k=>{const r=(daftarDptData||[]).find(x=>String(x.id)===String(k.dptId))||{};return `<tr><td>${dptEscape(k.waktu?new Date(k.waktu).toLocaleString('id-ID'):'—')}</td><td>${dptEscape(dptLabelTps(k.tpsId))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td><td>${dptEscape(k.pengaju)}</td><td><button class="btn soft" onclick="dptLihatUsulan('${k.id}')">Periksa</button> <button class="btn primary" onclick="dptProsesPersetujuan('${k.id}',true)">Setujui</button> <button class="btn" onclick="dptProsesPersetujuan('${k.id}',false)">Tolak</button></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center">Tidak ada usulan yang menunggu persetujuan.</td></tr>'}</tbody></table></div><div id="dptUsulanDetail"></div>`);
+ panel('Persetujuan Koreksi DPT',`<div class="tablewrap"><table><thead><tr><th>Waktu</th><th>No. TPS</th><th>NIK</th><th>Nama</th><th>Pengaju</th><th>Aksi</th></tr></thead><tbody>${dptAmbilKoreksi().filter(x=>x.status==='Menunggu Persetujuan').map(k=>{const r=(daftarDptData||[]).find(x=>String(x.id)===String(k.dptId))||{};return `<tr><td>${dptEscape(k.waktu?new Date(k.waktu).toLocaleString('id-ID'):'â€”')}</td><td>${dptEscape(dptLabelTps(k.tpsId))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td><td>${dptEscape(k.pengaju)}</td><td><button class="btn soft" onclick="dptLihatUsulan('${k.id}')">Periksa</button> <button class="btn primary" onclick="dptProsesPersetujuan('${k.id}',true)">Setujui</button> <button class="btn" onclick="dptProsesPersetujuan('${k.id}',false)">Tolak</button></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center">Tidak ada usulan yang menunggu persetujuan.</td></tr>'}</tbody></table></div><div id="dptUsulanDetail"></div>`);
 }
 else if(p==='Pengguna & Hak Akses'){
  buttons=action('Tambah Pengguna');
@@ -5610,7 +5607,7 @@ else if(p==='Pengguna & Hak Akses'){
  panel('Matriks Hak Akses',table(['Fungsi','Admin Panitia','Ketua KPPS','Operator KPPS'],[['Pantau seluruh TPS','Ya','Tidak','Tidak'],['Kelola DPT pusat','Ya','Tidak','Tidak'],['Lihat DPT TPS tugas','Ya','Ya','Ya'],['Catat kehadiran','Sesuai izin','Ya','Ya'],['Sahkan hasil TPS','Sesuai kewenangan','Ya','Tidak'],['Kelola pengguna','Ya','Tidak','Tidak'],['Lihat log aktivitas','Ya','TPS sendiri','TPS sendiri']]));
 }
 else if(p==='Log Aktivitas'){
- buttons='<button class="btn" onclick="toast(&#39;Ekspor log (simulasi)&#39;)">⇩ Ekspor Log</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Ekspor log (simulasi)&#39;)">â‡© Ekspor Log</button>';
  body=info('Audit trail','Riwayat login, perubahan data, impor, persetujuan, pembatalan/koreksi, dan sinkronisasi harus tercatat. Log tidak boleh dapat diubah oleh pengguna biasa.')+
  `<div class="tools" style="margin-bottom:13px">${search}${tpsSelect}<select><option>Semua aktivitas</option><option>Login</option><option>Perubahan data</option><option>Persetujuan</option><option>Sinkronisasi</option></select></div>`+
  panel('Riwayat Aktivitas',table(['Waktu','Pengguna','Peran','TPS','Aktivitas','Keterangan'],[['08:15:22','admin.pusat','Admin Panitia','Pusat','Login','Berhasil'],['08:12:10','kpps.001','Ketua KPPS','TPS 001','Buka dashboard','Berhasil'],['08:02:45','operator.002','Operator KPPS','TPS 002','Pembaruan kehadiran','Simulasi'],['07:55:01','admin.pusat','Admin Panitia','Pusat','Lihat rekap','Berhasil']]));
@@ -5620,7 +5617,7 @@ else if(p==='Pengaturan Sistem'){
  body=info('Konfigurasi pusat','Pengaturan umum identitas Pilkades, periode, server pusat, sinkronisasi, backup, dan keamanan aplikasi.')+
  form('Identitas Pemilihan',['Nama Desa','Kecamatan','Kabupaten','Periode Pilkades','Tanggal Pemungutan'])+
  form('Koneksi dan Sinkronisasi',['Alamat Server API','Interval Sinkronisasi','Status Koneksi','Mode Operasi Offline'])+
- panel('Backup dan Keamanan',`<div class="pb"><div class="menuGrid">${[['Backup Otomatis','Penjadwalan backup database pusat'],['Backup Manual','Backup oleh Administrator'],['Pemulihan Data','Restore dari backup terverifikasi'],['Perlindungan Data','Kata sandi terenkripsi dan pembatasan akses'],['Persetujuan Perubahan','Konfirmasi untuk tindakan penting'],['Periode Sistem','Kunci periode dan pembukaan oleh admin']].map(x=>`<div class="menuCard"><span class="mi">⚙</span><span><b>${x[0]}</b><small>${x[1]}</small></span></div>`).join('')}</div></div>`);
+ panel('Backup dan Keamanan',`<div class="pb"><div class="menuGrid">${[['Backup Otomatis','Penjadwalan backup database pusat'],['Backup Manual','Backup oleh Administrator'],['Pemulihan Data','Restore dari backup terverifikasi'],['Perlindungan Data','Kata sandi terenkripsi dan pembatasan akses'],['Persetujuan Perubahan','Konfirmasi untuk tindakan penting'],['Periode Sistem','Kunci periode dan pembukaan oleh admin']].map(x=>`<div class="menuCard"><span class="mi">âš™</span><span><b>${x[0]}</b><small>${x[1]}</small></span></div>`).join('')}</div></div>`);
 }
 else if(p==='Pengaturan Hosting'){
  buttons='';
@@ -5655,14 +5652,14 @@ else if(p==='Pemeriksaan Pemilih'){
  body=info('Alur pemeriksaan','Cari pemilih berdasarkan NIK atau nama. Cocokkan identitas dan TPS pada DPT. Jika tidak ditemukan, gunakan alur pemilih tambahan; sistem harus memeriksa NIK terhadap seluruh DPT lintas TPS sebelum diajukan untuk penilaian.')+
  panel('Pencarian dan Pencocokan Pemilih',`<div class="pb"><div class="tools"><input id="pemeriksaanCariInput" placeholder="Masukkan NIK 16 digit atau nama lengkap" style="min-width:260px" oninput="pemeriksaanCariPemilih(this.value)" onkeydown="if(event.key==='Enter'){pemeriksaanCariPemilih();}"><button class="btn primary" onclick="pemeriksaanCariPemilih()">Cari Pemilih</button></div><div id="pemeriksaanHasilCari" class="notice" style="margin-top:14px"><b>Hasil pencarian:</b> Masukkan NIK atau nama pemilih untuk mencari seluruh data DPT hasil impor.</div></div>`)+
  panel('Pemeriksaan Identitas',table(['Elemen','Hasil','Catatan'],[['Kecocokan NIK','Belum diperiksa','Harus 16 digit'],['Kecocokan nama','Belum diperiksa','Bandingkan dengan identitas'],['Penempatan TPS','TPS 001','Harus sesuai DPT'],['Status pemilih','Belum diperiksa','Cek apakah sudah tercatat hadir']]))+
- `<div class="actions" style="margin-top:12px"><button class="btn soft" onclick="toast('Alur pemilih tambahan belum terhubung')">＋ Ajukan Pemilih Tambahan</button><button class="btn primary" onclick="toast('Hasil pemeriksaan belum disimpan')">Simpan Hasil Pemeriksaan</button></div>`;
+ `<div class="actions" style="margin-top:12px"><button class="btn soft" onclick="toast('Alur pemilih tambahan belum terhubung')">ï¼‹ Ajukan Pemilih Tambahan</button><button class="btn primary" onclick="toast('Hasil pemeriksaan belum disimpan')">Simpan Hasil Pemeriksaan</button></div>`;
 }
 else if(p==='Kehadiran Pemilih'){
- buttons='<button class="btn" onclick="toast(&#39;Ekspor daftar hadir (simulasi)&#39;)">⇩ Daftar Hadir</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Ekspor daftar hadir (simulasi)&#39;)">â‡© Daftar Hadir</button>';
  body=info('Pencatatan kehadiran','Catat kehadiran pemilih setelah pemeriksaan. DPT dan pemilih tambahan harus dibedakan pada penyimpanan dan rekap. Hindari pencatatan ganda berdasarkan NIK.')+
- `<div class="kpis">${stat('DPT Terdaftar','450','TPS 001','♙')}${stat('DPT Hadir','—','Akan terhitung otomatis','✓')}${stat('Belum Hadir','—','Sisa DPT','◷')}${stat('Pemilih Tambahan','0','Terpisah dari DPT','＋')}</div>`+
+ `<div class="kpis">${stat('DPT Terdaftar','450','TPS 001','â™™')}${stat('DPT Hadir','â€”','Akan terhitung otomatis','âœ“')}${stat('Belum Hadir','â€”','Sisa DPT','â—·')}${stat('Pemilih Tambahan','0','Terpisah dari DPT','ï¼‹')}</div>`+
  panel('Pencatatan Kehadiran',`<div class="pb"><div class="tools"><input placeholder="Cari NIK / nama pemilih"><button class="btn primary" onclick="toast('Pencarian kehadiran simulasi')">Cari</button><select><option>Semua kategori</option><option>DPT</option><option>Pemilih Tambahan</option></select></div><div class="notice" style="margin-top:12px">Pilih pemilih dari hasil pemeriksaan, lalu catat hadir. Satu NIK hanya boleh tercatat satu kali.</div></div>`)+
- panel('Rekap Kehadiran TPS 001',table(['Kategori','Jumlah','Status'],[['DPT hadir','—','Menunggu data'],['DPT belum hadir','—','Menunggu data'],['Pemilih tambahan','0','Belum ada'],['Total hadir','—','Menunggu data']]));
+ panel('Rekap Kehadiran TPS 001',table(['Kategori','Jumlah','Status'],[['DPT hadir','â€”','Menunggu data'],['DPT belum hadir','â€”','Menunggu data'],['Pemilih tambahan','0','Belum ada'],['Total hadir','â€”','Menunggu data']]));
 }
 else if(p==='Pemungutan Suara'){
  buttons='<button class="btn primary" onclick="toast(&#39;Tahapan pemungutan belum disimpan&#39;)">Simpan Status Tahapan</button>';
@@ -5672,20 +5669,20 @@ else if(p==='Pemungutan Suara'){
 }
 else if(p==='Penghitungan Suara'){
    buttons=window.penghitunganReviewDariRekap===true
-     ?'<button class="btn" onclick="kembaliKeRekapSuaraDariReview()">← Kembali ke Rekapitulasi Suara</button>'
+     ?'<button class="btn" onclick="kembaliKeRekapSuaraDariReview()">â† Kembali ke Rekapitulasi Suara</button>'
      :'';
    body=monitoringPenghitunganHtml();
 }else if(p==='Berita Acara'){
  buttons=action('Buat Berita Acara');
  body=info('Dokumen resmi TPS','Susun dan periksa berita acara pemungutan, berita acara penghitungan, serta dokumen pendukung. Dokumen final perlu melalui pemeriksaan dan persetujuan sesuai kewenangan.')+
- panel('Daftar Berita Acara',table(['No','Nama Dokumen','Status','Terakhir Diperbarui','Aksi'],[['1','Berita Acara Persiapan TPS',status('Draft'),'—','Buka'],['2','Berita Acara Pemungutan Suara',status('Belum dibuat'),'—','Buka'],['3','Berita Acara Penghitungan Suara',status('Menunggu hasil'),'—','Buka'],['4','Catatan Kejadian Khusus',status('Belum dibuat'),'—','Buka']]))+
+ panel('Daftar Berita Acara',table(['No','Nama Dokumen','Status','Terakhir Diperbarui','Aksi'],[['1','Berita Acara Persiapan TPS',status('Draft'),'â€”','Buka'],['2','Berita Acara Pemungutan Suara',status('Belum dibuat'),'â€”','Buka'],['3','Berita Acara Penghitungan Suara',status('Menunggu hasil'),'â€”','Buka'],['4','Catatan Kejadian Khusus',status('Belum dibuat'),'â€”','Buka']]))+
  panel('Pemeriksaan Dokumen',table(['Komponen','Status'],[['Identitas TPS',status('Menunggu')],['Data petugas',status('Menunggu')],['Ringkasan pemilih',status('Menunggu')],['Hasil penghitungan',status('Menunggu')],['Pengesahan dan tanda tangan',status('Menunggu')]]));
 }
 else if(p==='Laporan TPS'){
- buttons='<button class="btn" onclick="toast(&#39;Unduh laporan (simulasi)&#39;)">⇩ Unduh Laporan</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Unduh laporan (simulasi)&#39;)">â‡© Unduh Laporan</button>';
  body=info('Ringkasan laporan TPS 001','Laporan merangkum data pemilih, kehadiran, tahapan pemungutan, hasil penghitungan, dokumen, dan status sinkronisasi TPS.')+
- `<div class="kpis">${stat('DPT','450','Daftar pemilih TPS','♙')}${stat('Kehadiran','—','Menunggu pencatatan','✓')}${stat('Suara Sah','—','Menunggu penghitungan','▥')}${stat('Dokumen','0 / 4','Belum diselesaikan','▧')}</div>`+
- panel('Isi Laporan',table(['Bagian Laporan','Ringkasan','Status'],[['Identitas TPS','TPS 001 · Pringgabaya',status('Tersedia','ok')],['Data pemilih','450 DPT',status('Tersedia','ok')],['Kehadiran','Belum ada rekap',status('Menunggu')],['Pemungutan','Belum diselesaikan',status('Menunggu')],['Penghitungan','Belum diinput',status('Menunggu')],['Berita acara','Belum lengkap',status('Menunggu')],['Sinkronisasi','Server belum terhubung',status('Offline','bad')]]));
+ `<div class="kpis">${stat('DPT','450','Daftar pemilih TPS','â™™')}${stat('Kehadiran','â€”','Menunggu pencatatan','âœ“')}${stat('Suara Sah','â€”','Menunggu penghitungan','â–¥')}${stat('Dokumen','0 / 4','Belum diselesaikan','â–§')}</div>`+
+ panel('Isi Laporan',table(['Bagian Laporan','Ringkasan','Status'],[['Identitas TPS','TPS 001 Â· Pringgabaya',status('Tersedia','ok')],['Data pemilih','450 DPT',status('Tersedia','ok')],['Kehadiran','Belum ada rekap',status('Menunggu')],['Pemungutan','Belum diselesaikan',status('Menunggu')],['Penghitungan','Belum diinput',status('Menunggu')],['Berita acara','Belum lengkap',status('Menunggu')],['Sinkronisasi','Server belum terhubung',status('Offline','bad')]]));
 }
 else if(p==='Pengaturan'){
  buttons='<button class="btn primary" onclick="toast(&#39;Pengaturan disimpan (simulasi)&#39;)">Simpan Pengaturan</button>';
@@ -5726,23 +5723,16 @@ function toggleReview(){
       shell.classList.add('menu-open');
       return;
     }
-    // Kursor menyentuh tepi kiri layar: tampilkan panel.
-    // Jangan menutup sidebar hanya karena kursor bergerak ke area halaman.
+    // Kursor menyentuh tepi kiri layar: tampilkan panel
     if(e.clientX<=14){
-      shell.classList.add('menu-open');
-    }
-  },{passive:true});
-  // Tutup hanya jika pengguna benar-benar mengklik area di luar sidebar.
-  // Klik item navigasi di dalam sidebar tidak akan menutup panel.
-  document.addEventListener('pointerdown',function(e){
-    if(mode==='kpps'){
       shell.classList.add('menu-open');
       return;
     }
+    // Panel kembali tersembunyi saat kursor meninggalkannya
     if(!sidebar.contains(e.target)){
       closeSidebar();
     }
-  });
+  },{passive:true});
   window.addEventListener('blur',closeSidebar);
 })();
 window.qcObjectUrlsCalon = window.qcObjectUrlsCalon || [];
@@ -6126,17 +6116,16 @@ function render(){
   // Mode Review aktif otomatis hanya pada halaman Review
   const reviewActive=mode==='office' && page==='Penghitungan Suara' && window.penghitunganReviewDariRekap===true;
   if(shell){
-    const sidebarSebelumnyaTerbuka = shell.classList.contains('menu-open');
     shell.classList.toggle('review-mode',reviewActive);
     shell.classList.toggle('kpps-mode',mode==='kpps');
     if(mode==='kpps'){
       shell.classList.add('menu-open');
     }else{
-      shell.classList.toggle('menu-open',sidebarSebelumnyaTerbuka);
+      shell.classList.remove('menu-open');
     }
   }
   if(button){
-    button.innerHTML=reviewActive?'☰ Menu':'☰ Review';
+    button.innerHTML=reviewActive?'â˜° Menu':'â˜° Review';
     button.title=reviewActive
       ?'Kembali ke menu navigasi'
       :'Sembunyikan panel menu';
@@ -6145,24 +6134,12 @@ function render(){
     // Bersihkan panel status dari render sebelumnya agar tidak menumpuk.
   document.querySelectorAll('.main .top #qcStatusHeader').forEach(el=>el.remove());
 let c=document.getElementById('content');
-  let kontenHalaman='';
-  try{
-    kontenHalaman=(page==='Dashboard Monitoring'
-      ?officeDash()
-      :page==='Dashboard KPPS'
-        ?kppsDash()
-        :generic());
-  }catch(error){
-    console.error('Gagal merender submenu:',page,error);
-    const escPesan=function(v){return String(v).replace(/[&<>"]/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]);});};
-    kontenHalaman='<div class="panel" style="margin:16px;padding:18px;border:1px solid #fecaca;background:#fff7f7"><b style="color:#b91c1c">Halaman gagal dimuat: '+escPesan(page)+'</b><p style="margin:8px 0;color:#7f1d1d">Kesalahan JavaScript: '+escPesan(error && error.message ? error.message : error)+'</p><small style="color:#64748b">Detail lengkap tersimpan di Console browser.</small></div>';
-  }
-  c.innerHTML=kontenHalaman
-    +'<div class="foot">Pilkades Digital · Template konsep untuk review · Data seluruhnya ilustrasi</div>';
-  // Transisi halus ketika konten submenu selesai dirender.
-  c.classList.remove('pilkades-page-enter');
-  void c.offsetWidth;
-  c.classList.add('pilkades-page-enter');
+  c.innerHTML=(page==='Dashboard Monitoring'
+    ?officeDash()
+    :page==='Dashboard KPPS'
+      ?kppsDash()
+      :generic())
+    +'<div class="foot">Pilkades Digital Â· Template konsep untuk review Â· Data seluruhnya ilustrasi</div>';
         // Rekap jumlah pemilih dari tiga tabel hasil impor.
 if (page === 'Rekap DPS') {
   const sumberUtama = Array.isArray(window.__dbDpsRows) ? window.__dbDpsRows : [];
@@ -7391,8 +7368,8 @@ function pemeriksaanCariPemilih(nilai){
       <td>${dptEscape(r.nik)}</td>
       <td>${dptEscape(dptLabelTps(r.tpsId))}</td>
       <td>${dptEscape(alamat)}</td>
-      <td>${dptEscape(rtRw||'—')}</td>
-      <td>${dptEscape(r.ket||r.keterangan||'—')}</td>
+      <td>${dptEscape(rtRw||'â€”')}</td>
+      <td>${dptEscape(r.ket||r.keterangan||'â€”')}</td>
     </tr>`;
   }).join('');
   output.innerHTML=`
@@ -8349,8 +8326,7 @@ async function handlePageSave(pageKey, shouldClose){
     var all = Array.prototype.slice.call(document.querySelectorAll("div, section"));
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
-      // Wadah utama halaman bukan kartu placeholder; jangan sampai seluruh konten tersembunyi.
-      if (!el || el.id === "pilkades-pd-patch-root" || el.id === "content") continue;
+      if (!el || el.id === "pilkades-pd-patch-root") continue;
       if (el.closest && (el.closest("#pilkades-pd-patch-root") || el.closest("aside, nav, header"))) continue;
       if (el.querySelector && el.querySelector("#pilkades-pd-patch-root")) continue;
       var txt = (el.textContent || "").trim().toLowerCase();
@@ -8363,9 +8339,6 @@ async function handlePageSave(pageKey, shouldClose){
 
   function syncPrototypePlaceholder(){
     if (!isPdActive()) {
-      // Pulihkan area konten utama jika sebelumnya sempat tersembunyi.
-      var mainContent = document.getElementById("content");
-      if (mainContent) mainContent.style.display = "";
       var pdRoot = document.getElementById("pilkades-pd-patch-root");
       if (pdRoot && pdRoot.parentNode) {
         pdRoot.parentNode.removeChild(pdRoot);
@@ -8860,7 +8833,7 @@ async function handlePageSave(pageKey, shouldClose){
         ? ("Sumber: Data Ganda" + (gInfo && gInfo.tpsSummary ? " (" + gInfo.tpsSummary + ")" : ""))
         : "";
       var catVal = manualCat
-        ? (isFromGanda && manualCat.toLowerCase().indexOf("sumber:") === -1 ? (gandaCat + " • " + manualCat) : manualCat)
+        ? (isFromGanda && manualCat.toLowerCase().indexOf("sumber:") === -1 ? (gandaCat + " â€¢ " + manualCat) : manualCat)
         : gandaCat;
 
       var uniq = nikFinal + "|" + String(e.petugas || "").trim() + "|" + String(data.tps || "").trim();
@@ -9041,7 +9014,7 @@ async function handlePageSave(pageKey, shouldClose){
     return '<div data-pd-edit13-box="1" style="background:#fffbeb;border:1px solid #f59e0b;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-bottom:10px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
         '<div>' +
-          '<b style="font-size:13px;color:#78350f">Form Perbaikan Data Pemilih (13 Kolom) • ' + esc(rowData.nama || base.nama || st.editKey) + '</b>' +
+          '<b style="font-size:13px;color:#78350f">Form Perbaikan Data Pemilih (13 Kolom) â€¢ ' + esc(rowData.nama || base.nama || st.editKey) + '</b>' +
           '<div style="font-size:11px;color:#92400e">Setelah klik <b>Simpan Perbaikan</b>, data 13 kolom tersimpan dan status otomatis berubah menjadi <b>Sesuai</b>.</div>' +
         '</div>' +
         '<div style="display:flex;gap:6px">' +
@@ -9149,7 +9122,7 @@ async function handlePageSave(pageKey, shouldClose){
 
     st.openAddDp4 = false;
     dp4Draft = null;
-    st.msg = "Pemilih baru DP4 (" + namaVal + " • NIK: " + nikVal + ") berhasil ditambahkan oleh " + off.nama + ".";
+    st.msg = "Pemilih baru DP4 (" + namaVal + " â€¢ NIK: " + nikVal + ") berhasil ditambahkan oleh " + off.nama + ".";
     render();
   };
 
@@ -9437,9 +9410,9 @@ async function handlePageSave(pageKey, shouldClose){
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px">' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
           '<button type="button" class="btn '+(st.view==="form"?"primary":"")+'" onclick="pdSetView(\'form\')">Pendataan Pemilih</button>' +
-          '<button type="button" class="btn '+(st.view==="hasil"?"primary":"")+'" onclick="pdSetView(\'hasil\')">Hasil Pendataan ('+sesuaiOff.length+' Sesuai • '+esc(off.nama)+')</button>' +
+          '<button type="button" class="btn '+(st.view==="hasil"?"primary":"")+'" onclick="pdSetView(\'hasil\')">Hasil Pendataan ('+sesuaiOff.length+' Sesuai â€¢ '+esc(off.nama)+')</button>' +
         '</div>' +
-        '<span style="font-size:12px;color:#475569">DP4 Baru: <b>'+dp4Baru.length+'</b> • Rekap Semua Petugas: <b>'+sesuaiAll.length+'</b></span>' +
+        '<span style="font-size:12px;color:#475569">DP4 Baru: <b>'+dp4Baru.length+'</b> â€¢ Rekap Semua Petugas: <b>'+sesuaiAll.length+'</b></span>' +
       '</div>' +
       (st.msg ? '<div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:12px;font-weight:600;padding:10px;border-radius:10px;margin-bottom:10px">'+esc(st.msg)+'</div>' : '');
 
@@ -9573,7 +9546,7 @@ async function handlePageSave(pageKey, shouldClose){
             '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">TPS '+esc(kr.data.tps)+' / '+esc(kr.data.klpDusun)+' / '+esc(kr.data.rtRw)+'</td>' +
             '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><select class="pd-sel" onchange="pdChgStatus(\''+esc(kr.k)+'\',this.value)">'+sts.map(function(s){return '<option value="'+esc(s)+'"'+(e.status===s?" selected":"")+'>'+esc(s)+'</option>';}).join("")+'</select></td>' +
             '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><input class="pd-in" placeholder="Catatan koreksi..." value="'+esc(catVal)+'" onchange="pdChgCatatan(\''+esc(kr.k)+'\',this.value)"></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(e.petugas||"-")+' • '+esc(e.waktu||"-")+'</td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(e.petugas||"-")+' â€¢ '+esc(e.waktu||"-")+'</td>' +
           '</tr>';
         }).join("") : '<tr><td colspan="6" style="text-align:center;padding:12px;color:#64748b">Belum ada data koreksi sesuai penugasan wilayah ini.</td></tr>') +
         '</tbody></table></div>' +
@@ -9581,7 +9554,7 @@ async function handlePageSave(pageKey, shouldClose){
 
     host.innerHTML = topBar +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px">' +
-        '<div><b>Petugas:</b> '+esc(off.nama)+' | <b>Tugas:</b> TPS ['+esc(off.tps||"Semua")+'] • Dusun ['+esc(off.dusun||"Semua")+'] • RT/RW ['+esc(off.rtRw||"Semua")+']</div>' +
+        '<div><b>Petugas:</b> '+esc(off.nama)+' | <b>Tugas:</b> TPS ['+esc(off.tps||"Semua")+'] â€¢ Dusun ['+esc(off.dusun||"Semua")+'] â€¢ RT/RW ['+esc(off.rtRw||"Semua")+']</div>' +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
     '<select class="pd-sel" style="width:auto;min-height:32px;font-size:12px" onchange="pdSetOff(this.value)">'+asg.officers.map(function(o){return '<option value="'+esc(o.id)+'"'+(o.id===off.id?" selected":"")+'>'+esc(o.nama)+'</option>';}).join("")+'</select>' +
     ((off.role === "ADMIN" && off.id === "ALL") ?
@@ -9916,35 +9889,83 @@ async function handlePageSave(pageKey, shouldClose){
     if (typeof window.nav === "function") try { window.nav(); } catch (_) {}
     if (typeof window.render === "function") try { window.render(); } catch (_) {}
   }
-  document.addEventListener("submit", function (e) {
-    const form = e.target && e.target.id === "formLoginPetugasResmi" ? e.target : (e.target && e.target.closest ? e.target.closest("#formLoginPetugasResmi") : null);
+  document.addEventListener("submit", async function (e) {
+    const form = e.target && e.target.id === "formLoginPetugasResmi"
+        ? e.target
+        : (e.target && e.target.closest ? e.target.closest("#formLoginPetugasResmi") : null);
+
     if (!form) return;
-    form.__pilkadesHookedV17 = true;
-    const list = loadAcc();
-    saveAcc(list);
+
     const fields = Array.prototype.slice.call(form.querySelectorAll("input, select"));
-    const uInp = fields.find(function (el) { return el.tagName === "INPUT" && el.type !== "password"; }) || fields[0];
-    const pInp = fields.find(function (el) { return el.tagName === "INPUT" && el.type === "password"; }) || fields[1];
-    const rSel = fields.find(function (el) { return el.tagName === "SELECT"; });
+    const uInp = fields.find(el => el.tagName === "INPUT" && el.type !== "password") || fields[0];
+    const pInp = fields.find(el => el.tagName === "INPUT" && el.type === "password") || fields[1];
+
     const uVal = ((uInp && uInp.value) || "").trim();
     const pVal = ((pInp && pInp.value) || "").trim();
-    const rVal = ((rSel && rSel.value) || "office").trim();
+
     if (!uVal || !pVal) return;
-    const matched = list.find(function (item) {
-      return String(item.username || "").trim().toLowerCase() === uVal.toLowerCase() && String(item.password || "") === pVal;
-    });
-    if (!matched) return;
+
     e.preventDefault();
     e.stopImmediatePropagation();
+
     const errBox = form.querySelector("[id*=err i], [class*=err i], [id*=pesan i], [class*=alert i]");
-    if (errBox) errBox.style.display = "none";
-    if (matched.status && matched.status !== "Aktif") {
-      if (errBox) { errBox.textContent = "Akun petugas berstatus Nonaktif."; errBox.style.display = "block"; }
-      else { alert("Akun petugas berstatus Nonaktif."); }
-      return;
+
+    function tampilkanError(pesan) {
+        if (errBox) {
+            errBox.textContent = pesan;
+            errBox.style.display = "block";
+        } else {
+            alert(pesan);
+        }
     }
-    applySessionAndEnter(matched, rVal, form);
-  }, true);
+
+    if (uVal.toLowerCase() !== "rafaizan") {
+        tampilkanError("Username atau password tidak sesuai.");
+        return;
+    }
+
+    try {
+        if (!window.supabase || !window.supabase.createClient) {
+            tampilkanError("Layanan autentikasi belum berhasil dimuat. Periksa koneksi internet.");
+            return;
+        }
+
+        if (!window.__pilkadesSupabase) {
+            window.__pilkadesSupabase = window.supabase.createClient(
+                "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
+                "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+            );
+        }
+
+        const hasil = await window.__pilkadesSupabase.auth.signInWithPassword({
+            email: "rafaizannezra12@gmail.com",
+            password: pVal
+        });
+
+        if (hasil.error || !hasil.data || !hasil.data.user) {
+            tampilkanError("Username atau password tidak sesuai.");
+            return;
+        }
+
+        const akun = {
+            id: "PTG-001",
+            nama: "Rafaizannezra",
+            username: "rafaizan",
+            peran: "Administrator Panitia",
+            mode: "office",
+            wilayah: "Kantor Panitia Desa",
+            kontak: "",
+            status: "Aktif"
+        };
+
+        if (errBox) errBox.style.display = "none";
+        applySessionAndEnter(akun, "office", form);
+
+    } catch (err) {
+        console.error("Login Supabase:", err);
+        tampilkanError("Login gagal. Periksa koneksi internet dan coba kembali.");
+    }
+}, true);
   function esc(v) {
     return String(v ?? "")
       .replace(/&/g,"&amp;")
@@ -9990,7 +10011,7 @@ async function handlePageSave(pageKey, shouldClose){
         const stStyle = a.status === "Aktif" ? "background:#dcfce7;color:#166534;border:1px solid #86efac;" : "background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;";
         return "<tr>" +
           "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;\x27>" + (i + 1) + "</td>" +
-          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27><div style=\x27font-weight:600;color:#0f172a;\x27>" + esc(a.nama) + "</div><div style=\x27font-size:12px;color:#64748b;\x27>@" + esc(a.username) + " · " + esc(a.id) + "</div></td>" +
+          "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27><div style=\x27font-weight:600;color:#0f172a;\x27>" + esc(a.nama) + "</div><div style=\x27font-size:12px;color:#64748b;\x27>@" + esc(a.username) + " Â· " + esc(a.id) + "</div></td>" +
           "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.peran) + "</td>" +
           "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.wilayah) + "</td>" +
           "<td style=\x27padding:10px 12px;border-bottom:1px solid #e2e8f0;\x27>" + esc(a.kontak || "-") + "</td>" +
@@ -10003,7 +10024,7 @@ async function handlePageSave(pageKey, shouldClose){
       }).join("") : "<tr><td colspan=\x277\x27 style=\x27padding:20px;text-align:center;color:#64748b;\x27>Belum ada data akun petugas yang cocok.</td></tr>";
       const formHtml = (window.__ptgFormOpen || ed) ? (
         "<div style=\x27background:#fff;border:1px solid #93c5fd;border-radius:10px;padding:16px;margin-bottom:14px;\x27>" +
-          "<div style=\x27font-weight:700;font-size:15px;color:#0f172a;margin-bottom:10px;\x27>" + (ed ? "Atur Akun Login (" + esc(ed.nama) + " · " + esc(ed.id) + ")" : "Tambah Akun Petugas") + "</div>" +
+          "<div style=\x27font-weight:700;font-size:15px;color:#0f172a;margin-bottom:10px;\x27>" + (ed ? "Atur Akun Login (" + esc(ed.nama) + " Â· " + esc(ed.id) + ")" : "Tambah Akun Petugas") + "</div>" +
           "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;\x27>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Nama Lengkap *</label><input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Username Login *</label><input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
@@ -10072,7 +10093,7 @@ async function handlePageSave(pageKey, shouldClose){
     if (act === "edit") {
       flt.editId = id; window.__ptgFormOpen = true;
       const target = list.find(function (a) { return a.id === id; });
-      infoMsg = target ? ("Mengedit akun: " + target.nama + " (@" + target.username + " · " + target.wilayah + ")") : ("Mengedit akun " + id);
+      infoMsg = target ? ("Mengedit akun: " + target.nama + " (@" + target.username + " Â· " + target.wilayah + ")") : ("Mengedit akun " + id);
       drawKelolaAkun("fNama"); return;
     }
     if (act === "toggle") {
@@ -10156,3 +10177,4 @@ async function handlePageSave(pageKey, shouldClose){
   }
 })();
 </script>
+
