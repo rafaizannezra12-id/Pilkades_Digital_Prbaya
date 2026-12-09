@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pilkades Digital 2026 — Portal Informasi & Layanan Pemilih</title>
+  <title>SI-PILKADES PRINGGABAYA 2026-2027 — Portal Informasi & Layanan Pemilih</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -879,7 +879,7 @@
       <div class="brand" onclick="bukaHalamanPublik('beranda')" style="cursor:pointer;">
         <div class="brand-badge" aria-hidden="true">&#10003;</div>
         <div>
-          <p class="brand-title">PILKADES DIGITAL 2026</p>
+          <p class="brand-title">SI-PILKADES PRINGGABAYA 2026-2027</p>
           <p class="brand-sub">Portal Informasi &amp; Layanan Pemilih</p>
         </div>
       </div>
@@ -1116,7 +1116,7 @@
         </svg>
       </div>
       <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#ffd54f;">
-        POLLING RESMI WARGA • PILKADES DIGITAL 2026
+        POLLING RESMI WARGA • SI-PILKADES PRINGGABAYA 2026-2027
       </div>
       <h1 style="margin:0;font-size:clamp(22px,3.2vw,34px);font-weight:800;line-height:1.2;color:#ffffff;">
         Polling Calon Kepala Desa Pringgabaya
@@ -1140,10 +1140,24 @@
     return `<div style="width:60px;height:60px;line-height:60px;border-radius:50%;margin:0 auto 10px;background:rgba(255,255,255,0.16);font-weight:700;font-size:18px;color:#fff;">${calon.no}</div>`;
   }
 
+    function sinkronkanLabelSistem() {
+    if (!document.body) return;
+    document.querySelectorAll("header, nav, div, span, p, a, h1, h2, h3").forEach((el) => {
+      if (el.children.length > 0) return;
+      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (/^pilkades\s+digital\s+2026$/i.test(t)) {
+        el.textContent = "SI-PILKADES PRINGGABAYA 2026-2027";
+      } else if (/polling\s+resmi\s+warga\s*•\s*pilkades\s+digital\s+2026/i.test(t)) {
+        el.textContent = "POLLING RESMI WARGA • SI-PILKADES PRINGGABAYA 2026-2027";
+      }
+    });
+  }
+
   function pastikanDaftarCalonDirender() {
     if (!document.body) return;
     bersihkanBlokJudulLama();
     bersihkanTeksMemuatCalon();
+    sinkronkanLabelSistem();
 
     const section = cariWadahPollingPalingAtas();
     const headerTema = buatHeaderTemaPolling();
@@ -1188,6 +1202,7 @@
     }
 
     bersihkanTeksMemuatCalon();
+    sinkronkanLabelSistem();
   }
 
   function cocokkanCalonDariTeks(teks) {
@@ -1346,6 +1361,7 @@
     const observer = new MutationObserver(() => {
       if (sedangUpdate) return;
       bersihkanTeksMemuatCalon();
+    sinkronkanLabelSistem();
       if (dataRekapTerakhir) terapkanRekap(dataRekapTerakhir);
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
