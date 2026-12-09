@@ -9741,10 +9741,10 @@ async function handlePageSave(pageKey, shouldClose){
 
 
 
-<script id="pilkades-akun-v15-final">
+<script id="pilkades-akun-v16-final">
 (function () {
-  if (window.__pilkadesAkunV15Final) return;
-  window.__pilkadesAkunV15Final = true;
+  if (window.__pilkadesAkunV16Final) return;
+  window.__pilkadesAkunV16Final = true;
   function hasBrokenLiteral(v) {
     if (v === null || v === undefined) return false;
     const s = String(v);
@@ -9763,7 +9763,7 @@ async function handlePageSave(pageKey, shouldClose){
     }
   }, true);
   const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  if (desc && typeof desc.set === "function" && !desc.set.__pilkadesV15Patched) {
+  if (desc && typeof desc.set === "function" && !desc.set.__pilkadesV16Patched) {
     const origSet = desc.set;
     const safeSet = function (val) {
       const str = val === null || val === undefined ? "" : String(val);
@@ -9772,7 +9772,7 @@ async function handlePageSave(pageKey, shouldClose){
       if (this.type === "datetime-local" && str !== "" && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(str)) return origSet.call(this, "");
       return origSet.call(this, val);
     };
-    safeSet.__pilkadesV15Patched = true;
+    safeSet.__pilkadesV16Patched = true;
     Object.defineProperty(HTMLInputElement.prototype, "value", {
       get: desc.get,
       set: safeSet,
@@ -9792,7 +9792,6 @@ async function handlePageSave(pageKey, shouldClose){
   let isRendering = false;
   let pendingTimer = null;
   let infoMsg = "";
-  let lastLoginTs = 0;
   function normalizeAcc(a, idx) {
     const peran = a.peran || ((a.mode === "kpps") ? "Ketua KPPS" : "Administrator Panitia");
     const isTps = (a.mode === "kpps") || /kpps|tps/i.test(peran);
@@ -9823,16 +9822,49 @@ async function handlePageSave(pageKey, shouldClose){
   }
   function saveAcc(list) {
     const norm = (Array.isArray(list) ? list : []).map(normalizeAcc);
-    const upperCompat = norm.filter(function (a) { return a.status === "Aktif"; }).map(function (a) {
-      return { username: a.username, password: a.password, nama: a.nama, mode: a.mode };
+    const aktifOnly = norm.filter(function (a) { return a.status === "Aktif"; }).map(function (a) {
+      return Object.assign({}, a, { username: a.username, password: a.password, nama: a.nama, mode: a.mode });
     });
     try {
       localStorage.setItem(KEY_V1, JSON.stringify(norm));
-      localStorage.setItem(KEY_UPPER, JSON.stringify(upperCompat));
+      localStorage.setItem(KEY_UPPER, JSON.stringify(aktifOnly));
       localStorage.setItem("pilkades_petugas_accounts", JSON.stringify(norm));
       localStorage.setItem("pilkades_users", JSON.stringify(norm));
     } catch (_) {}
     window.__pilkadesAkunPetugas = norm;
+  }
+  function hookOfficialLoginForm() {
+    const form = document.getElementById("formLoginPetugasResmi");
+    if (!form || form.__pilkadesHookedV16) return;
+    form.__pilkadesHookedV16 = true;
+    form.addEventListener("submit", function (e) {
+      const list = loadAcc();
+      saveAcc(list);
+      const fields = Array.prototype.slice.call(form.querySelectorAll("input, select"));
+      const uInp = fields.find(function (el) { return el.tagName === "INPUT" && el.type !== "password"; }) || fields[0];
+      const pInp = fields.find(function (el) { return el.tagName === "INPUT" && el.type === "password"; }) || fields[1];
+      const rSel = fields.find(function (el) { return el.tagName === "SELECT"; });
+      const uVal = ((uInp && uInp.value) || "").trim();
+      const pVal = ((pInp && pInp.value) || "").trim();
+      const rVal = ((rSel && rSel.value) || "office").trim();
+      if (!uVal || !pVal) return;
+      const matched = list.find(function (item) {
+        return String(item.username || "").trim().toLowerCase() === uVal.toLowerCase() && String(item.password || "") === pVal;
+      });
+      if (!matched) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const errBox = form.querySelector("[id*=err i], [class*=err i], [id*=pesan i], [class*=alert i]");
+      if (errBox) errBox.style.display = "none";
+      if (matched.status && matched.status !== "Aktif") {
+        if (errBox) { errBox.textContent = "Akun petugas berstatus Nonaktif."; errBox.style.display = "block"; }
+        else { alert("Akun petugas berstatus Nonaktif."); }
+        return;
+      }
+      if (typeof window.lanjutKeAplikasiPetugas === "function") {
+        window.lanjutKeAplikasiPetugas(matched, rVal);
+      }
+    }, true);
   }
   function esc(v) {
     return String(v ?? "")
@@ -9842,110 +9874,10 @@ async function handlePageSave(pageKey, shouldClose){
       .replace(/"/g,"&quot;")
       .replace(/\x27/g,"&#39;");
   }
-  function findLoginModal(el) {
-    let cur = el;
-    while (cur && cur !== document.body) {
-      const t = cur.innerText || "";
-      if (/Login Petugas/i.test(t) && /Masuk Aplikasi/i.test(t)) return cur;
-      cur = cur.parentElement;
-    }
-    const all = document.querySelectorAll("div, section, form, dialog");
-    for (let i = 0; i < all.length; i++) {
-      const d = all[i];
-      const t = d.innerText || "";
-      if (/Login Petugas/i.test(t) && /Masuk Aplikasi/i.test(t) && d.querySelectorAll("input").length >= 2) return d;
-    }
-    return null;
-  }
-  function closeModal(box) {
-    if (!box) return;
-    let target = box;
-    while (target.parentElement && target.parentElement !== document.body) {
-      const p = target.parentElement;
-      const cls = (p.className || "").toString();
-      const st = window.getComputedStyle ? window.getComputedStyle(p) : null;
-      const isOverlay = /modal|backdrop|overlay|dialog|popup|login/i.test(cls) || (st && (st.position === "fixed" || st.position === "absolute") && p.innerText.length < 3000);
-      if (isOverlay) target = p; else break;
-    }
-    target.style.setProperty("display", "none", "important");
-    target.classList.remove("open", "active", "show", "visible");
-    if (typeof target.close === "function") try { target.close(); } catch (_) {}
-  }
-  function completeLogin(acc, modeText) {
-    const mLower = String(modeText || "").toLowerCase();
-    const pLower = String(acc.peran || "").toLowerCase();
-    const isTps = (acc.mode === "kpps") || mLower.indexOf("kpps") !== -1 || mLower.indexOf("tps") !== -1 || (/kpps|tps/i.test(pLower) && mLower.indexOf("admin") === -1 && mLower.indexOf("panitia") === -1);
-    const targetMode = isTps ? "kpps" : "office";
-    try {
-      localStorage.setItem("pilkades_active_user", JSON.stringify(acc));
-      localStorage.setItem("pilkades_session_user", JSON.stringify(acc));
-      localStorage.setItem("pilkades_logged_in", "1");
-      sessionStorage.setItem("pilkades_active_user", JSON.stringify(acc));
-    } catch (_) {}
-    window.currentUser = acc;
-    window.activeUser = acc;
-    window.__pilkadesActiveUser = acc;
-    if (typeof window.setMode === "function") {
-      try { window.setMode(targetMode); } catch (_) {}
-    }
-    const uEl = document.getElementById("username");
-    const rEl = document.getElementById("role");
-    const chipEl = document.getElementById("modeChip");
-    const avEl = document.getElementById("avatar");
-    if (uEl) uEl.textContent = acc.nama || acc.username;
-    if (rEl) rEl.textContent = acc.peran || (isTps ? "Petugas TPS" : "Admin Kantor");
-    if (chipEl) chipEl.innerHTML = "<i></i>" + (acc.wilayah && acc.wilayah !== "Admin" ? acc.wilayah : (isTps ? "Mode Petugas TPS" : "Mode Panitia Kantor"));
-    if (avEl) {
-      const parts = String(acc.nama || acc.username || "PT").trim().split(/\s+/);
-      avEl.textContent = (((parts[0] && parts[0][0]) || "") + ((parts[1] && parts[1][0]) || (parts[0] && parts[0][1]) || "")).toUpperCase() || "PT";
-    }
-    if (typeof window.nav === "function") try { window.nav(); } catch (_) {}
-    if (typeof window.render === "function") try { window.render(); } catch (_) {}
-  }
-  function handleLoginSubmit(ev) {
-    const now = Date.now();
-    if (ev.type !== "submit" && now - lastLoginTs < 250) return;
-    const target = ev.target;
-    const btn = target && target.closest ? target.closest("button, [role=\x27button\x27], input[type=\x27submit\x27]") : null;
-    const isFormSubmit = ev.type === "submit" && target && target.tagName === "FORM";
-    if (!isFormSubmit && (!btn || !/Masuk Aplikasi/i.test(btn.textContent || btn.value || ""))) return;
-    const box = findLoginModal(btn || target);
-    if (!box) return;
-    const inputs = Array.prototype.slice.call(box.querySelectorAll("input"));
-    const selects = Array.prototype.slice.call(box.querySelectorAll("select"));
-    const userInp = inputs.find(function (i) { return i.type !== "password"; }) || inputs[0];
-    const passInp = inputs.find(function (i) { return i.type === "password"; }) || inputs[1];
-    const modeSel = selects[0];
-    const uVal = ((userInp && userInp.value) || "").trim();
-    const pVal = ((passInp && passInp.value) || "").trim();
-    const mVal = modeSel ? (modeSel.options[modeSel.selectedIndex] ? modeSel.options[modeSel.selectedIndex].text : modeSel.value) : "";
-    if (!uVal || !pVal) return;
-    const list = loadAcc();
-    saveAcc(list);
-    const matched = list.find(function (a) {
-      const uname = String(a.username || "").trim();
-      const pass = String(a.password || "").trim();
-      return ((uname === uVal) || (uname.toLowerCase() === uVal.toLowerCase())) && pass === pVal;
-    });
-    if (!matched) return;
-    lastLoginTs = now;
-    ev.preventDefault();
-    ev.stopImmediatePropagation();
-    if (matched.status && matched.status !== "Aktif") {
-      alert("Akun " + matched.username + " berstatus " + matched.status + ". Aktifkan terlebih dahulu di Kelola Akun Petugas.");
-      return;
-    }
-    closeModal(box);
-    completeLogin(matched, mVal);
-  }
-  document.addEventListener("pointerdown", handleLoginSubmit, true);
-  document.addEventListener("mousedown", handleLoginSubmit, true);
-  document.addEventListener("click", handleLoginSubmit, true);
-  document.addEventListener("submit", handleLoginSubmit, true);
   function isKelolaAkunSelected() {
     const c = document.getElementById("content");
     if (!c) return false;
-    if (c.querySelector("[data-akun-v15]")) return true;
+    if (c.querySelector("[data-akun-v16]")) return true;
     if (/Kelola Akun Petugas/i.test(c.innerText || "") || /prototipe/i.test(c.innerText || "")) return true;
     const activeItem = document.querySelector("#nav .active, #nav .is-active, #nav [aria-current=\x27page\x27], aside .active, aside .is-active");
     if (activeItem && /Kelola Akun Petugas/i.test(activeItem.textContent || "")) return true;
@@ -9954,10 +9886,11 @@ async function handlePageSave(pageKey, shouldClose){
     return false;
   }
   function drawKelolaAkun(forceFocusId) {
+    hookOfficialLoginForm();
     if (isRendering) return;
     const c = document.getElementById("content");
     if (!c || !isKelolaAkunSelected()) return;
-    if (!forceFocusId && c.querySelector("[data-akun-v15]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
+    if (!forceFocusId && c.querySelector("[data-akun-v16]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
     isRendering = true;
     try {
       const list = loadAcc();
@@ -10007,7 +9940,7 @@ async function handlePageSave(pageKey, shouldClose){
         "</div>"
       ) : "";
       const bannerHtml = infoMsg ? ("<div style=\x27background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;\x27>" + esc(infoMsg) + "</div>") : "";
-      c.innerHTML = "<div data-akun-v15=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
+      c.innerHTML = "<div data-akun-v16=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
         "<div style=\x27display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;\x27>" +
           "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun panitia, operator, dan petugas TPS.</div></div>" +
           "<button type=\x27button\x27 data-ptg=\x27add\x27 style=\x27padding:8px 14px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:8px;cursor:pointer;\x27>+ Tambah Akun Petugas</button>" +
@@ -10038,7 +9971,7 @@ async function handlePageSave(pageKey, shouldClose){
   function scheduleDraw() {
     if (isRendering) return;
     const c = document.getElementById("content");
-    if (c && c.querySelector("[data-akun-v15]")) return;
+    if (c && c.querySelector("[data-akun-v16]")) return;
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(function () { drawKelolaAkun(); }, 80);
   }
@@ -10111,15 +10044,23 @@ async function handlePageSave(pageKey, shouldClose){
   });
   function attachContentObserver() {
     const c = document.getElementById("content");
-    if (!c || c.__pilkadesObservedV15) return;
-    c.__pilkadesObservedV15 = true;
+    if (!c || c.__pilkadesObservedV16) return;
+    c.__pilkadesObservedV16 = true;
     new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
+  }
+  function attachBodyObserver() {
+    if (document.body && !document.body.__pilkadesLoginObsV16) {
+      document.body.__pilkadesLoginObsV16 = true;
+      new MutationObserver(hookOfficialLoginForm).observe(document.body, { childList: true, subtree: true });
+    }
   }
   function bootAkun() {
     saveAcc(loadAcc());
+    hookOfficialLoginForm();
+    attachBodyObserver();
     attachContentObserver();
     drawKelolaAkun();
-    setTimeout(drawKelolaAkun, 120);
+    setTimeout(function () { hookOfficialLoginForm(); drawKelolaAkun(); }, 120);
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bootAkun);
