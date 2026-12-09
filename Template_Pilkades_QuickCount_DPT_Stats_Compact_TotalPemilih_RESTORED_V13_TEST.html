@@ -946,7 +946,6 @@ html, body{
 <script src="library_dokumen/mammoth.browser.min.js"></script>
 <script src="library_dokumen/pdf.min.js"></script>
 <script src="data_calon_kepala_desa.js"></script>
-<script>
 const officeGroups=[
  ['DASHBOARD',[['Dashboard Monitoring','▦']]],
  ['MASTER DATA',[
@@ -1051,7 +1050,7 @@ function heading(t,s,a=''){
   }
   return a ? `<div class="head" style="justify-content:flex-end"><div class="actions">${a}</div></div>` : '';
 }
-function officeDash(){return heading('Dashboard Monitoring','Ringkasan pelaksanaan Pilkades dan kondisi operasional seluruh TPS.','<button class="btn">15 November 2026 ▾</button><button class="btn primary" onclick="toast(\'Data diperbarui (simulasi)\')">↻ Perbarui</button>')+
+function officeDash(){return heading('Dashboard Monitoring','Ringkasan pelaksanaan Pilkades dan kondisi operasional seluruh TPS.','<button class="btn">15 November 2026 ▾</button><button class="btn primary" onclick="toast(&#39;Data diperbarui (simulasi)&#39;)">↻ Perbarui</button>')+
 `<div class="kpis">${stat('Total TPS','50','TPS terdaftar dalam sistem','▦')}${stat('TPS Online','48','96% dari total TPS','●')}${stat('TPS Offline','02','Perlu pemeriksaan koneksi','◌')}${stat('Kehadiran Pemilih','—','Menunggu data operasional','✓')}</div>
 <div class="cols">
 <div>${panel('Live Camera TPS',`<div class="pb"><div class="tools" style="margin-bottom:10px"><select id="dashCameraTps" onchange="document.getElementById('dashCameraName').textContent='Pratinjau Kamera '+this.value"><option>TPS 001</option><option>TPS 002</option><option>TPS 003</option><option>TPS 004</option><option>TPS 005</option></select><span class="state wait">Belum terhubung</span><button class="btn soft" onclick="go('Live Monitoring Kamera')">Buka Monitoring</button></div><div class="camera" style="height:155px;min-height:155px"><div class="camico">◉</div><b id="dashCameraName">Pratinjau Kamera TPS 001</b><small>Siaran tersedia setelah integrasi kamera dan server streaming.</small><em>PLACEHOLDER · BELUM LIVE</em></div></div>`,'Pilih satu TPS untuk pratinjau')}</div>
@@ -1063,7 +1062,7 @@ function kppsDash(){
     'Pusat kendali kegiatan pemungutan suara untuk wilayah kerja TPS 001.',
     '<button class="btn">TPS 001 · Pringgabaya</button>'+
     '<button class="btn primary" onclick="kameraMulaiPairing()">◉ Hubungkan Live Kamera</button>'+
-    '<button class="btn" onclick="toast(\'Sinkronisasi dimulai (simulasi)\')">↻ Sinkronisasi</button>'
+    '<button class="btn" onclick="toast(&#39;Sinkronisasi dimulai (simulasi)&#39;)">↻ Sinkronisasi</button>'
   )+
   `<div class="notice" style="margin-bottom:15px">
     <b>Selamat bertugas.</b> Anda masuk sebagai Ketua KPPS TPS 001.
@@ -1392,7 +1391,31 @@ function rekapKehadiranCetak(){
       buatTabel(data.headers,data.rows)+
       '<h3>Ringkasan Kategori</h3>'+
       buatTabel(data.ringkasanHeaders,data.ringkasanRows)+
-      '</body>'+
+      '<script id="pilkades-runtime-guard">
+(function () {
+  if (typeof window.nav !== "function") {
+    window.nav = function () {
+      const el = document.getElementById("nav");
+      if (el && !el.innerHTML.trim()) {
+        el.innerHTML = '<div style="padding:10px;color:#b91c1c;font-size:12px;">Navigasi darurat aktif — periksa error konsol.</div>';
+      }
+    };
+  }
+  if (typeof window.render !== "function") {
+    window.render = function () {
+      const el = document.getElementById("content");
+      if (el && !el.innerHTML.trim()) {
+        el.innerHTML = '<div style="padding:16px;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">Konten belum ter-render penuh karena ada error skrip saat memuat halaman. Tekan F12 -> Console untuk melihat detail error.</div>';
+      }
+    };
+  }
+  window.addEventListener("error", function (ev) {
+    console.error("[PILKADES WINDOW ERROR]", ev.message, "di", ev.filename, "baris:", ev.lineno);
+    try { window.nav(); window.render(); } catch (_) {}
+  });
+})();
+</script>
+</body>'+
     '</html>';
   jendela.onload=function(){
     jendela.focus();
@@ -5017,7 +5040,7 @@ else if(p==='Data Perangkat Kamera'){
 }
 else if(p==='Live Monitoring Kamera'){
  const cameraTps=selectedCameraTps || 'TPS 001';
- buttons='<button class="btn" onclick="go(\'Quick Count\')">&larr; KEMBALI KE QUICK COUNT</button> <button class="btn" onclick="toast(\'Penyegaran status kamera (simulasi)\')">Perbarui Status</button>';'<button class="btn" onclick="toast(\'Penyegaran status kamera (simulasi)\')">↻ Perbarui Status</button>';
+ buttons='<button class="btn" onclick="go(\'Quick Count\')">&larr; KEMBALI KE QUICK COUNT</button> <button class="btn" onclick="toast(&#39;Penyegaran status kamera (simulasi)&#39;)">Perbarui Status</button>';'<button class="btn" onclick="toast(&#39;Penyegaran status kamera (simulasi)&#39;)">↻ Perbarui Status</button>';
  body=info('Pemantauan satu kamera','Pilih satu TPS dari daftar. Tampilan ini merupakan tempat pratinjau; siaran belum tersambung ke perangkat kamera atau server video.')+
  `<div class="cols"><div>${panel('Tampilan Kamera',`<div class="pb"><div class="tools" style="margin-bottom:12px"><select><option>${cameraTps}</option></select><span class="state wait">Belum terhubung</span></div><div class="camera"><div class="camico">◉</div><b>Pratinjau Kamera ${cameraTps}</b><small>Video akan tampil setelah integrasi kamera dan server streaming selesai.</small><em>PLACEHOLDER · BELUM LIVE</em></div></div>`,'Satu kamera ditampilkan pada satu waktu')}</div><div>${panel('Informasi Perangkat',`<div class="pb"><div class="notice"><b>Protokol rencana:</b> RTSP / ONVIF<br><b>Resolusi sasaran:</b> minimal 1080p<br><b>Streaming:</b> WebRTC melalui server video<br><b>Perekaman:</b> Tidak dilakukan</div><div class="notice" style="margin-top:12px"><b>Privasi pemilih:</b> kamera hanya diarahkan ke area umum TPS. Kamera tidak boleh merekam bilik suara, surat suara yang sedang dipilih, atau pilihan pemilih.</div></div>`,'Spesifikasi dan perlindungan privasi')}</div></div>`;
 }
@@ -5254,7 +5277,7 @@ else if(p==='Quick Count'){
     </div>
   </div>`;
 }else if(p==='Rekap Kehadiran'){
- buttons='<button class="btn" onclick="toast(\'Ekspor rekap (simulasi)\')">⇩ Ekspor Rekap</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Ekspor rekap (simulasi)&#39;)">⇩ Ekspor Rekap</button>';
  body=info('Rekapitulasi kehadiran','Rekap memisahkan pemilih DPT yang hadir, DPT belum hadir, dan pemilih tambahan. Data dapat difilter per TPS.')+
  `<div class="tools" style="margin-bottom:13px">${tpsSelect}<select><option>Hari pemungutan</option><option>Semua tanggal</option></select></div><div class="kpis">${stat('DPT Terdaftar','22.500','Seluruh TPS (ilustrasi)','♙')}${stat('DPT Hadir','—','Menunggu data TPS','✓')}${stat('DPT Belum Hadir','—','DPT terdaftar dikurangi hadir','◷')}${stat('Pemilih Tambahan','—','Dicatat terpisah','＋')}</div>`+
  panel('Rincian Kehadiran per TPS',table(['TPS','DPT Terdaftar','DPT Hadir','DPT Belum Hadir','Pemilih Tambahan','Total Hadir'],[['TPS 001','450','—','—','0','—'],['TPS 002','432','—','—','0','—'],['TPS 003','418','—','—','0','—'],['TPS 004','461','—','—','0','—']]))+
@@ -5593,7 +5616,7 @@ else if(p==='Berita Acara & Laporan'){
  panel('Jenis Dokumen',`<div class="menuGrid">${[['Berita Acara Pemungutan','Dokumen pelaksanaan pemungutan'],['Berita Acara Penghitungan','Catatan hasil penghitungan'],['Laporan TPS','Ringkasan kegiatan masing-masing TPS'],['Rekapitulasi Panitia','Gabungan hasil dari seluruh TPS'],['Daftar Hadir KPPS','Administrasi petugas'],['Lampiran Pendukung','Dokumen pendukung lainnya']].map(x=>`<div class="menuCard"><span class="mi">▧</span><span><b>${x[0]}</b><small>${x[1]}</small></span></div>`).join('')}</div>`);
 }
 else if(p==='Notifikasi'){
- buttons='<button class="btn" onclick="toast(\'Semua notifikasi ditandai dibaca (simulasi)\')">Tandai Semua Dibaca</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Semua notifikasi ditandai dibaca (simulasi)&#39;)">Tandai Semua Dibaca</button>';
  loadDptData();
  body=info('Pusat notifikasi','Pemberitahuan mengenai TPS offline, sinkronisasi tertunda, kelengkapan dokumen, data yang perlu diperiksa, dan persetujuan yang menunggu tindakan.')+
  panel('Notifikasi Terbaru',table(['Waktu','Kategori','Sumber','Pesan','Prioritas','Status'],[['08:15','Koneksi','TPS 004','Perangkat TPS tidak terhubung',status('Tinggi','bad'),status('Baru')],['08:12','Sinkronisasi','TPS 003','Sinkronisasi masih berlangsung',status('Sedang'),status('Baru')],['08:02','Dokumen','TPS 002','Dokumen laporan menunggu pemeriksaan',status('Sedang'),status('Dibaca','ok')],['07:50','Sistem','Server','Pemeriksaan koneksi server berhasil',status('Info','ok'),status('Dibaca','ok')]]))+
@@ -5606,13 +5629,13 @@ else if(p==='Pengguna & Hak Akses'){
  panel('Matriks Hak Akses',table(['Fungsi','Admin Panitia','Ketua KPPS','Operator KPPS'],[['Pantau seluruh TPS','Ya','Tidak','Tidak'],['Kelola DPT pusat','Ya','Tidak','Tidak'],['Lihat DPT TPS tugas','Ya','Ya','Ya'],['Catat kehadiran','Sesuai izin','Ya','Ya'],['Sahkan hasil TPS','Sesuai kewenangan','Ya','Tidak'],['Kelola pengguna','Ya','Tidak','Tidak'],['Lihat log aktivitas','Ya','TPS sendiri','TPS sendiri']]));
 }
 else if(p==='Log Aktivitas'){
- buttons='<button class="btn" onclick="toast(\'Ekspor log (simulasi)\')">⇩ Ekspor Log</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Ekspor log (simulasi)&#39;)">⇩ Ekspor Log</button>';
  body=info('Audit trail','Riwayat login, perubahan data, impor, persetujuan, pembatalan/koreksi, dan sinkronisasi harus tercatat. Log tidak boleh dapat diubah oleh pengguna biasa.')+
  `<div class="tools" style="margin-bottom:13px">${search}${tpsSelect}<select><option>Semua aktivitas</option><option>Login</option><option>Perubahan data</option><option>Persetujuan</option><option>Sinkronisasi</option></select></div>`+
  panel('Riwayat Aktivitas',table(['Waktu','Pengguna','Peran','TPS','Aktivitas','Keterangan'],[['08:15:22','admin.pusat','Admin Panitia','Pusat','Login','Berhasil'],['08:12:10','kpps.001','Ketua KPPS','TPS 001','Buka dashboard','Berhasil'],['08:02:45','operator.002','Operator KPPS','TPS 002','Pembaruan kehadiran','Simulasi'],['07:55:01','admin.pusat','Admin Panitia','Pusat','Lihat rekap','Berhasil']]));
 }
 else if(p==='Pengaturan Sistem'){
- buttons='<button class="btn primary" onclick="toast(\'Pengaturan disimpan (simulasi)\')">Simpan Pengaturan</button>';
+ buttons='<button class="btn primary" onclick="toast(&#39;Pengaturan disimpan (simulasi)&#39;)">Simpan Pengaturan</button>';
  body=info('Konfigurasi pusat','Pengaturan umum identitas Pilkades, periode, server pusat, sinkronisasi, backup, dan keamanan aplikasi.')+
  form('Identitas Pemilihan',['Nama Desa','Kecamatan','Kabupaten','Periode Pilkades','Tanggal Pemungutan'])+
  form('Koneksi dan Sinkronisasi',['Alamat Server API','Interval Sinkronisasi','Status Koneksi','Mode Operasi Offline'])+
@@ -5654,14 +5677,14 @@ else if(p==='Pemeriksaan Pemilih'){
  `<div class="actions" style="margin-top:12px"><button class="btn soft" onclick="toast('Alur pemilih tambahan belum terhubung')">＋ Ajukan Pemilih Tambahan</button><button class="btn primary" onclick="toast('Hasil pemeriksaan belum disimpan')">Simpan Hasil Pemeriksaan</button></div>`;
 }
 else if(p==='Kehadiran Pemilih'){
- buttons='<button class="btn" onclick="toast(\'Ekspor daftar hadir (simulasi)\')">⇩ Daftar Hadir</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Ekspor daftar hadir (simulasi)&#39;)">⇩ Daftar Hadir</button>';
  body=info('Pencatatan kehadiran','Catat kehadiran pemilih setelah pemeriksaan. DPT dan pemilih tambahan harus dibedakan pada penyimpanan dan rekap. Hindari pencatatan ganda berdasarkan NIK.')+
  `<div class="kpis">${stat('DPT Terdaftar','450','TPS 001','♙')}${stat('DPT Hadir','—','Akan terhitung otomatis','✓')}${stat('Belum Hadir','—','Sisa DPT','◷')}${stat('Pemilih Tambahan','0','Terpisah dari DPT','＋')}</div>`+
  panel('Pencatatan Kehadiran',`<div class="pb"><div class="tools"><input placeholder="Cari NIK / nama pemilih"><button class="btn primary" onclick="toast('Pencarian kehadiran simulasi')">Cari</button><select><option>Semua kategori</option><option>DPT</option><option>Pemilih Tambahan</option></select></div><div class="notice" style="margin-top:12px">Pilih pemilih dari hasil pemeriksaan, lalu catat hadir. Satu NIK hanya boleh tercatat satu kali.</div></div>`)+
  panel('Rekap Kehadiran TPS 001',table(['Kategori','Jumlah','Status'],[['DPT hadir','—','Menunggu data'],['DPT belum hadir','—','Menunggu data'],['Pemilih tambahan','0','Belum ada'],['Total hadir','—','Menunggu data']]));
 }
 else if(p==='Pemungutan Suara'){
- buttons='<button class="btn primary" onclick="toast(\'Tahapan pemungutan belum disimpan\')">Simpan Status Tahapan</button>';
+ buttons='<button class="btn primary" onclick="toast(&#39;Tahapan pemungutan belum disimpan&#39;)">Simpan Status Tahapan</button>';
  body=info('Administrasi pemungutan','Halaman ini mencatat kesiapan dan tahapan pemungutan suara. Aplikasi tidak menentukan pilihan pemilih dan tidak menggantikan prosedur resmi pemungutan.')+
  panel('Checklist Persiapan TPS',table(['No','Pemeriksaan','Status','Catatan'],[['1','Kesiapan lokasi TPS',status('Menunggu'),''],['2','Kelengkapan perlengkapan',status('Menunggu'),''],['3','Kesiapan petugas KPPS',status('Menunggu'),''],['4','Kesiapan daftar pemilih',status('Menunggu'),''],['5','Pemeriksaan kotak dan perlengkapan',status('Menunggu'),'']]))+
  panel('Catatan Pelaksanaan',`<div class="pb"><textarea style="width:100%;min-height:95px;border:1px solid #e2eaf3;border-radius:8px;padding:10px" placeholder="Catatan kejadian atau administrasi pelaksanaan..."></textarea><div class="actions" style="margin-top:10px"><button class="btn primary" onclick="toast('Catatan belum disimpan ke database')">Simpan Catatan</button></div></div>`);
@@ -5678,13 +5701,13 @@ else if(p==='Penghitungan Suara'){
  panel('Pemeriksaan Dokumen',table(['Komponen','Status'],[['Identitas TPS',status('Menunggu')],['Data petugas',status('Menunggu')],['Ringkasan pemilih',status('Menunggu')],['Hasil penghitungan',status('Menunggu')],['Pengesahan dan tanda tangan',status('Menunggu')]]));
 }
 else if(p==='Laporan TPS'){
- buttons='<button class="btn" onclick="toast(\'Unduh laporan (simulasi)\')">⇩ Unduh Laporan</button>';
+ buttons='<button class="btn" onclick="toast(&#39;Unduh laporan (simulasi)&#39;)">⇩ Unduh Laporan</button>';
  body=info('Ringkasan laporan TPS 001','Laporan merangkum data pemilih, kehadiran, tahapan pemungutan, hasil penghitungan, dokumen, dan status sinkronisasi TPS.')+
  `<div class="kpis">${stat('DPT','450','Daftar pemilih TPS','♙')}${stat('Kehadiran','—','Menunggu pencatatan','✓')}${stat('Suara Sah','—','Menunggu penghitungan','▥')}${stat('Dokumen','0 / 4','Belum diselesaikan','▧')}</div>`+
  panel('Isi Laporan',table(['Bagian Laporan','Ringkasan','Status'],[['Identitas TPS','TPS 001 · Pringgabaya',status('Tersedia','ok')],['Data pemilih','450 DPT',status('Tersedia','ok')],['Kehadiran','Belum ada rekap',status('Menunggu')],['Pemungutan','Belum diselesaikan',status('Menunggu')],['Penghitungan','Belum diinput',status('Menunggu')],['Berita acara','Belum lengkap',status('Menunggu')],['Sinkronisasi','Server belum terhubung',status('Offline','bad')]]));
 }
 else if(p==='Pengaturan'){
- buttons='<button class="btn primary" onclick="toast(\'Pengaturan disimpan (simulasi)\')">Simpan Pengaturan</button>';
+ buttons='<button class="btn primary" onclick="toast(&#39;Pengaturan disimpan (simulasi)&#39;)">Simpan Pengaturan</button>';
  body=info('Pengaturan aplikasi KPPS','Pengaturan terbatas untuk profil petugas, informasi TPS penugasan, preferensi aplikasi, dan status sinkronisasi. Identitas TPS tidak dapat diubah oleh operator.')+
  form('Profil Petugas',['Nama Petugas','Username','Nomor Kontak','Peran / Jabatan'])+
  panel('Identitas Penugasan',`<div class="pb"><div class="notice"><b>TPS:</b> 001<br><b>Wilayah:</b> Pringgabaya<br><b>Perubahan TPS:</b> Hanya dapat dilakukan oleh Administrator Panitia.</div></div>`)+
@@ -10000,6 +10023,30 @@ async function handlePageSave(pageKey, shouldClose){
     if (window.page === "Kelola Akun Petugas") {
       renderHalamanKelolaAkunPetugas();
     }
+  });
+})();
+</script>
+<script id="pilkades-runtime-guard">
+(function () {
+  if (typeof window.nav !== "function") {
+    window.nav = function () {
+      const el = document.getElementById("nav");
+      if (el && !el.innerHTML.trim()) {
+        el.innerHTML = '<div style="padding:10px;color:#b91c1c;font-size:12px;">Navigasi darurat aktif — periksa error konsol.</div>';
+      }
+    };
+  }
+  if (typeof window.render !== "function") {
+    window.render = function () {
+      const el = document.getElementById("content");
+      if (el && !el.innerHTML.trim()) {
+        el.innerHTML = '<div style="padding:16px;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">Konten belum ter-render penuh karena ada error skrip saat memuat halaman. Tekan F12 -> Console untuk melihat detail error.</div>';
+      }
+    };
+  }
+  window.addEventListener("error", function (ev) {
+    console.error("[PILKADES WINDOW ERROR]", ev.message, "di", ev.filename, "baris:", ev.lineno);
+    try { window.nav(); window.render(); } catch (_) {}
   });
 })();
 </script>
