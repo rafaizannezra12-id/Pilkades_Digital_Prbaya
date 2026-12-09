@@ -7109,7 +7109,8 @@ function dptTambahAktifTanpaHapus(db,records){
       store.add(record);
     });
   });
-}function dptSimpanSemuaAktif(db,records){
+}let pilkadesTerapkanCloudKeLokal=false;
+function dptSimpanSemuaAktif(db,records){
   if(!Array.isArray(records)){
     return Promise.reject(new Error('Data DPT aktif bukan array.'));
   }
@@ -7117,7 +7118,72 @@ function dptTambahAktifTanpaHapus(db,records){
     const store=tx.objectStore('aktif');
     store.clear();
     records.forEach(record=>store.put(record));
+  }).then(async()=>{
+    if(!pilkadesTerapkanCloudKeLokal){
+      await pilkadesUnggahDPTKeCloud(records);
+    }
+    return true;
   });
+}
+async function pilkadesUnggahDPTKeCloud(records){
+  const client=window.__pilkadesSupabase;
+  if(!client || !Array.isArray(records))return false;
+  const auth=await client.auth.getUser();
+  const user=auth && auth.data && auth.data.user;
+  if(auth.error || !user)return false;
+  for(let i=0;i<records.length;i+=100){
+    const paket=records.slice(i,i+100).map(record=>({
+      pemilik_id:user.id,
+      nama_database:'PilkadesDataDptDB',
+      nama_tabel:'aktif',
+      record_id:String(record.id),
+      data:record,
+      diperbarui_pada:new Date().toISOString()
+    }));
+    const hasil=await client.from('pilkades_data_sync').upsert(
+      paket,
+      {onConflict:'pemilik_id,nama_database,nama_tabel,record_id'}
+    );
+    if(hasil.error)throw hasil.error;
+  }
+  return true;
+}
+async function pilkadesSinkronDPTSaatLogin(){
+  const client=window.__pilkadesSupabase;
+  if(!client)return false;
+  const auth=await client.auth.getUser();
+  const user=auth && auth.data && auth.data.user;
+  if(auth.error || !user)throw new Error('Sesi Supabase tidak ditemukan.');
+  const semua=[];
+  for(let awal=0;;awal+=1000){
+    const hasil=await client.from('pilkades_data_sync')
+      .select('record_id,data')
+      .eq('pemilik_id',user.id)
+      .eq('nama_database','PilkadesDataDptDB')
+      .eq('nama_tabel','aktif')
+      .order('record_id',{ascending:true})
+      .range(awal,awal+999);
+    if(hasil.error)throw hasil.error;
+    semua.push(...(hasil.data||[]));
+    if(!hasil.data || hasil.data.length<1000)break;
+  }
+  const db=await bukaDatabaseDPT();
+  try{
+    if(semua.length){
+      const dariCloud=semua.map(x=>x.data).filter(x=>x&&x.id);
+      pilkadesTerapkanCloudKeLokal=true;
+      await dptSimpanSemuaAktif(db,dariCloud);
+      daftarDptData=dariCloud;
+      dptDataSiap=true;
+    }else{
+      const lokal=await dptAmbilSemuaAktif(db);
+      if(lokal.length)await pilkadesUnggahDPTKeCloud(lokal);
+    }
+  }finally{
+    pilkadesTerapkanCloudKeLokal=false;
+    db.close();
+  }
+  return true;
 }
 function dptAmbilSemuaArsip(db){
   return new Promise((resolve,reject)=>{
@@ -9942,6 +10008,15 @@ async function handlePageSave(pageKey, shouldClose){
 
         if (hasil.error || !hasil.data || !hasil.data.user) {
             tampilkanError("Username atau password tidak sesuai.");
+            return;
+        }
+
+        try {
+            await pilkadesSinkronDPTSaatLogin();
+        } catch (sinkronError) {
+            console.error("Sinkronisasi DPT Supabase:", sinkronError);
+            tampilkanError("Sinkronisasi data pusat gagal. Data lokal tidak dihapus. Periksa koneksi lalu coba login kembali.");
+            await window.__pilkadesSupabase.auth.signOut();
             return;
         }
 
