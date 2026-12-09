@@ -1059,39 +1059,19 @@
   function bersihkanTeksMemuatCalon() {
     if (!document.body) return;
     Array.from(document.querySelectorAll("p, div, span, h1, h2, h3, h4, small, b, strong, label")).forEach((el) => {
-      if (el.closest("#pilkades-polling-top-section")) return;
-      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (/memuat\s+data\s+calon\s+kepala\s+desa/i.test(t) && t.length < 120) {
-        if (el.children.length === 0) {
-          el.remove();
-        } else {
-          Array.from(el.childNodes).forEach((node) => {
-            if (node.nodeType === Node.TEXT_NODE && /memuat\s+data\s+calon\s+kepala\s+desa/i.test(node.textContent || "")) {
-              node.textContent = "";
-            }
-          });
-        }
-      }
-    });
-  }
-
-  function bersihkanBlokJudulLama() {
-    Array.from(document.querySelectorAll("h1, h2, p, div, section")).forEach((el) => {
       if (el.closest("#pilkades-polling-top-section, header, nav")) return;
       const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (
-        /^pemilihan kepala desa periode\s+2027/i.test(t) ||
-        /^portal informasi resmi warga dan layanan administrasi/i.test(t) ||
-        /^transparan\s*•\s*terintegrasi master data/i.test(t)
-      ) {
-        el.remove();
+      if (/^memuat\s+data\s+calon\s+kepala\s+desa\.{0,3}$/i.test(t)) {
+        if (el.children.length === 0) {
+          el.remove();
+        }
       }
     });
   }
 
   function cariAreaShare() {
     return Array.from(document.querySelectorAll("div, section, p")).find((el) =>
-      !el.closest("#pilkades-polling-top-section") &&
+      !el.closest("#pilkades-polling-top-section, header, nav") &&
       /sebarkan polling/i.test(el.textContent || "") &&
       (el.textContent || "").length < 400
     ) || null;
@@ -1154,7 +1134,6 @@
 
   function pastikanDaftarCalonDirender() {
     if (!document.body) return;
-    bersihkanBlokJudulLama();
     bersihkanTeksMemuatCalon();
     pulihkanLabelSistem();
 
@@ -1177,7 +1156,7 @@
           <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${c.nama}</div>
           <div style="font-size:12px;opacity:0.85;margin-bottom:8px;">No. Urut ${c.no}</div>
           <div style="font-weight:700;color:#ffd54f;margin-bottom:12px;">Total Suara: 0 (0%)</div>
-          <button type="button" style="padding:8px 16px;border-radius:999px;border:none;background:#e6b800;color:#1b1b1b;font-weight:700;cursor:pointer;">Pilih Calon</button>
+          <button type="button" data-pilkades-vote="${c.id}" style="padding:8px 16px;border-radius:999px;border:none;background:#e6b800;color:#1b1b1b;font-weight:700;cursor:pointer;">Pilih Calon</button>
         `;
         grid.appendChild(card);
       });
@@ -1215,6 +1194,7 @@
   }
 
   function temukanCalonUntukElemen(el) {
+    if (!el || !el.closest("#pilkades-polling-top-section")) return null;
     let curr = el;
     for (let i = 0; i < 6 && curr && curr !== document.body; i++) {
       curr = curr.parentElement;
@@ -1262,7 +1242,7 @@
       const totalSuara = Object.values(counts).reduce((a, b) => a + b, 0);
       const pilihanUser = ambilPilihanLokal();
 
-      document.querySelectorAll("p, span, div, strong, small, b, label").forEach((el) => {
+      document.querySelectorAll("#pilkades-polling-top-section p, #pilkades-polling-top-section span, #pilkades-polling-top-section div, #pilkades-polling-top-section strong, #pilkades-polling-top-section small, #pilkades-polling-top-section b, #pilkades-polling-top-section label").forEach((el) => {
         if (el.children.length > 0) return;
         const teks = (el.textContent || "").replace(/\s+/g, " ").trim();
         if (/^total\s+semua\s+suara\s+masuk\s*:/i.test(teks)) {
@@ -1282,15 +1262,12 @@
       });
 
       if (pilihanUser) {
-        document.querySelectorAll("button").forEach((btn) => {
-          const teksBtn = (btn.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-          if (teksBtn === "terkunci" || teksBtn.startsWith("pilihan anda") || teksBtn === "pilih calon") {
-            const calon = temukanCalonUntukElemen(btn);
-            if (calon) {
-              const labelBaru = calon.id === pilihanUser ? "Pilihan Anda ✓" : "Terkunci";
-              if (btn.textContent !== labelBaru) btn.textContent = labelBaru;
-              btn.disabled = true;
-            }
+        document.querySelectorAll("#pilkades-polling-top-section button[data-pilkades-vote]").forEach((btn) => {
+          const calon = temukanCalonUntukElemen(btn);
+          if (calon) {
+            const labelBaru = calon.id === pilihanUser ? "Pilihan Anda ✓" : "Terkunci";
+            if (btn.textContent !== labelBaru) btn.textContent = labelBaru;
+            btn.disabled = true;
           }
         });
       }
@@ -1345,7 +1322,7 @@
 
   function pasangEventKlikCalon() {
     document.addEventListener("click", async (ev) => {
-      const btn = ev.target.closest("button");
+      const btn = ev.target.closest("#pilkades-polling-top-section button[data-pilkades-vote]");
       if (!btn || btn.disabled) return;
       const calon = temukanCalonUntukElemen(btn);
       if (!calon) return;
@@ -1353,7 +1330,7 @@
       simpanPilihanLokal(calon.id);
       terapkanRekap(dataRekapTerakhir || { ok: true, counts: {} });
       await kirimSuaraKeSheets(calon);
-    }, true);
+    }, false);
   }
 
   function pasangPenjagaTampilan() {
