@@ -1008,14 +1008,116 @@
   const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
   const TEMPLATE_APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html";
+  const KODE_PETUGAS_VALID = "PRB2026";
 
   window.TEMPLATE_APP_URL = TEMPLATE_APP_URL;
 
-  window.bukaLoginDaftarHadirPublik = function () {
+  function tutupModalLoginPetugas() {
+    const modal = document.getElementById("pilkades-modal-login-petugas");
+    if (modal) modal.remove();
+  }
+
+  function lanjutKeAplikasiPetugas(roleMode, namaPetugas) {
     try {
       sessionStorage.setItem("pilkades_target_page", "Daftar Hadir Pemilih (All)");
+      sessionStorage.setItem("pilkades_petugas_login_ok", "1");
+      sessionStorage.setItem("pilkades_petugas_role", roleMode || "office");
+      sessionStorage.setItem("pilkades_petugas_nama", namaPetugas || "Petugas Resmi");
     } catch (_) {}
+    tutupModalLoginPetugas();
     location.href = TEMPLATE_APP_URL;
+  }
+
+  function tampilkanModalLoginPetugas() {
+    tutupModalLoginPetugas();
+
+    const overlay = document.createElement("div");
+    overlay.id = "pilkades-modal-login-petugas";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;";
+
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:420px;background:#ffffff;color:#0f172a;border-radius:18px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,0.35);font-family:inherit;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#9d174d;">SI-PILKADES PRINGGABAYA 2026-2027</div>
+            <h2 style="margin:4px 0 0;font-size:1.2rem;font-weight:800;color:#0f172a;">Login Petugas</h2>
+            <p style="margin:4px 0 0;font-size:0.82rem;color:#64748b;">Masuk terlebih dahulu untuk mengakses panel Panitia / KPPS &amp; Daftar Hadir.</p>
+          </div>
+          <button type="button" id="btnBatalLoginPetugas" aria-label="Tutup" style="border:1px solid #e2e8f0;background:#f8fafc;color:#334155;border-radius:10px;width:34px;height:34px;font-weight:700;cursor:pointer;">✕</button>
+        </div>
+
+        <form id="formLoginPetugasResmi" style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Mode Petugas</label>
+            <select id="loginRolePetugas" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;background:#fff;color:#0f172a;">
+              <option value="office">Panitia Kantor / Admin</option>
+              <option value="kpps">Petugas KPPS / TPS</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Nama / ID Petugas</label>
+            <input type="text" id="loginNamaPetugas" placeholder="Contoh: Ketua KPPS TPS 001" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;color:#0f172a;" />
+          </div>
+
+          <div>
+            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Kode / Sandi Petugas</label>
+            <input type="password" id="loginSandiPetugas" placeholder="Masukkan kode akses petugas" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;color:#0f172a;" />
+          </div>
+
+          <div id="loginPetugasError" style="display:none;padding:9px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:0.78rem;font-weight:600;"></div>
+
+          <div style="display:flex;gap:10px;margin-top:6px;">
+            <button type="button" id="btnCancelLoginPetugas" style="flex:1;padding:10px 14px;border-radius:11px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-weight:700;font-size:0.85rem;cursor:pointer;">Batal</button>
+            <button type="submit" style="flex:1.4;padding:10px 14px;border-radius:11px;border:0;background:#059669;color:#ffffff;font-weight:700;font-size:0.85rem;cursor:pointer;">Masuk Aplikasi</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const closeFn = () => tutupModalLoginPetugas();
+    overlay.querySelector("#btnBatalLoginPetugas").addEventListener("click", closeFn);
+    overlay.querySelector("#btnCancelLoginPetugas").addEventListener("click", closeFn);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeFn();
+    });
+
+    const form = overlay.querySelector("#formLoginPetugasResmi");
+    const errBox = overlay.querySelector("#loginPetugasError");
+    const inputNama = overlay.querySelector("#loginNamaPetugas");
+    const inputSandi = overlay.querySelector("#loginSandiPetugas");
+    const selectRole = overlay.querySelector("#loginRolePetugas");
+
+    setTimeout(() => inputNama && inputNama.focus(), 30);
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const namaVal = (inputNama.value || "").trim();
+      const sandiVal = (inputSandi.value || "").trim();
+      if (!namaVal) {
+        errBox.textContent = "Nama atau ID petugas wajib diisi.";
+        errBox.style.display = "block";
+        return;
+      }
+      if (!sandiVal) {
+        errBox.textContent = "Kode atau sandi petugas wajib diisi.";
+        errBox.style.display = "block";
+        return;
+      }
+      if (sandiVal.toUpperCase() !== KODE_PETUGAS_VALID) {
+        errBox.textContent = "Kode akses petugas tidak sesuai. Gunakan kode: " + KODE_PETUGAS_VALID;
+        errBox.style.display = "block";
+        return;
+      }
+      errBox.style.display = "none";
+      lanjutKeAplikasiPetugas(selectRole.value, namaVal);
+    });
+  }
+
+  window.bukaLoginDaftarHadirPublik = function () {
+    tampilkanModalLoginPetugas();
   };
 
   const DAFTAR_CALON = [
@@ -1040,7 +1142,7 @@
     const semuaElemen = Array.from(document.querySelectorAll("section, div, form, dialog, aside, main, article, [id], [data-page], [data-tab], [data-section]"));
 
     const cocokTarget = semuaElemen.find((el) => {
-      if (el.id === "pilkades-sync-jsonp" || el.id === "pilkades-polling-top-section") return false;
+      if (el.id === "pilkades-sync-jsonp" || el.id === "pilkades-polling-top-section" || el.id === "pilkades-modal-login-petugas") return false;
       const idAttr = (el.id || "").toLowerCase();
       const clsAttr = typeof el.className === "string" ? el.className.toLowerCase() : "";
       const dataAttr = ((el.getAttribute("data-page") || "") + " " + (el.getAttribute("data-tab") || "") + " " + (el.getAttribute("data-section") || "")).toLowerCase();
@@ -1139,6 +1241,7 @@
   function pulihkanTombolLoginPetugas() {
     if (!document.body) return;
     Array.from(document.querySelectorAll("button, a, div[role='button'], span")).forEach((el) => {
+      if (el.closest("#pilkades-modal-login-petugas")) return;
       const t = (el.textContent || "").replace(/\s+/g, " ").trim();
       if (/^login\s*petugas$/i.test(t) && t.length < 30) {
         const target = el.closest("button, a, [role='button']") || el;
@@ -1156,6 +1259,7 @@
   function pulihkanLabelSistem() {
     if (!document.body) return;
     document.querySelectorAll("header, nav, div, span, p, a, h1, h2, h3").forEach((el) => {
+      if (el.closest("#pilkades-modal-login-petugas")) return;
       if (el.children.length > 0) return;
       const t = (el.textContent || "").replace(/\s+/g, " ").trim();
       if (/^pilkades\s+digital\s+2026$/i.test(t)) {
@@ -1170,7 +1274,7 @@
   function bersihkanBlokHeroLama() {
     if (!document.body) return;
     const penanda = Array.from(document.querySelectorAll("h1, h2, p, div, section, a, button")).filter((el) => {
-      if (el.closest("#pilkades-polling-top-section, header, nav")) return false;
+      if (el.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav")) return false;
       const t = (el.textContent || "").replace(/\s+/g, " ").trim();
       return (
         /^pemilihan kepala desa periode\s+2027/i.test(t) ||
@@ -1186,7 +1290,7 @@
         const parent = curr.parentElement;
         const tp = (parent.innerText || parent.textContent || "").replace(/\s+/g, " ").trim();
         const aman =
-          !parent.closest("#pilkades-polling-top-section, header, nav") &&
+          !parent.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav") &&
           !/profil calon/i.test(tp) &&
           !/cek dps\s*\/\s*dpt/i.test(tp) &&
           !/daftar hadir/i.test(tp) &&
@@ -1196,7 +1300,7 @@
         if (aman) curr = parent;
         else break;
       }
-      if (curr && curr.parentElement && !curr.closest("#pilkades-polling-top-section, header, nav")) {
+      if (curr && curr.parentElement && !curr.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav")) {
         curr.remove();
       }
     });
@@ -1205,7 +1309,7 @@
   function bersihkanTeksMemuatCalon() {
     if (!document.body) return;
     Array.from(document.querySelectorAll("p, div, span, h1, h2, h3, h4, small, b, strong, label")).forEach((el) => {
-      if (el.closest("#pilkades-polling-top-section, header, nav")) return;
+      if (el.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav")) return;
       const t = (el.textContent || "").replace(/\s+/g, " ").trim();
       if (/^memuat\s+data\s+calon\s+kepala\s+desa\.{0,3}$/i.test(t) && el.children.length === 0) {
         el.remove();
@@ -1215,7 +1319,7 @@
 
   function cariAreaShare() {
     return Array.from(document.querySelectorAll("div, section, p")).find((el) =>
-      !el.closest("#pilkades-polling-top-section, header, nav") &&
+      !el.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav") &&
       /sebarkan polling/i.test(el.textContent || "") &&
       (el.textContent || "").length < 400
     ) || null;
