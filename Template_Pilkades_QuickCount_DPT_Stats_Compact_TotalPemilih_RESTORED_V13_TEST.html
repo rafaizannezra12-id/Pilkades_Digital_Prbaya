@@ -1188,9 +1188,7 @@ function buatJumlahTPS(){
   const kosong=daftarTpsData.filter(tps=>!tpsTerisi(tps));
   if(jumlah<terisi.length){
     alert(
-      'Jumlah TPS yang diminta ('+jumlah+
-      ') lebih sedikit daripada TPS yang sudah terisi ('+
-      terisi.length+').\n\n'+
+      'Jumlah TPS yang diminta (${jumlah}) lebih sedikit daripada TPS yang sudah terisi (${terisi.length}).\n\n'+
       'Data TPS terisi tidak akan dihapus otomatis. '+
       'Hapus atau sesuaikan data TPS terlebih dahulu.'
     );
@@ -1199,10 +1197,7 @@ function buatJumlahTPS(){
   if(jumlah<daftarTpsData.length){
     const hapus=daftarTpsData.length-jumlah;
     if(!confirm(
-      'Jumlah TPS akan dikurangi dari '+
-      daftarTpsData.length+' menjadi '+jumlah+
-      '.\n\n'+hapus+
-      ' TPS kosong akan dihapus permanen. '+
+      'Jumlah TPS akan dikurangi dari ${daftarTpsData.length} menjadi ${jumlah}.\n\n${hapus} TPS kosong akan dihapus permanen. '+
       'TPS yang sudah terisi dipertahankan dan nomor akan disusun ulang.\n\nLanjutkan?'
     )){
       return;
@@ -1214,7 +1209,7 @@ function buatJumlahTPS(){
       hasil.push(kosong.shift());
     }else{
       hasil.push({
-        id:'tps-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),
+        id:'tps-${Date.now()}-'+Math.random().toString(36).slice(2,8),
         wilayah:'',
         ketua:'',
         dpt:'',
@@ -1226,7 +1221,7 @@ function buatJumlahTPS(){
   daftarTpsData=hasil;
   saveDaftarTps();
   render();
-  toast('Daftar '+jumlah+' TPS berhasil diperbarui.');
+  toast('Daftar ${jumlah} TPS berhasil diperbarui.');
 }
 function updateTpsField(id,field,value){
   const tps=daftarTpsData.find(x=>x.id===id);
@@ -1355,12 +1350,12 @@ function rekapKehadiranCetak(){
   const buatTabel=(headers,rows)=>{
     return '<table>'+
       '<thead><tr>'+
-        headers.map(x=>'<th>'+escapeHTML(x)+'</th>').join('')+
+        headers.map(x=>'<th>${escapeHTML(x)}</th>').join('')+
       '</tr></thead>'+
       '<tbody>'+
         rows.map(row=>
           '<tr>'+
-            row.map(nilai=>'<td>'+escapeHTML(nilai)+'</td>').join('')+
+            row.map(nilai=>'<td>${escapeHTML(nilai)}</td>').join('')+
           '</tr>'
         ).join('')+
       '</tbody>'+
@@ -1387,11 +1382,7 @@ function rekapKehadiranCetak(){
     '</head>'+
     '<body>'+
       '<h2>REKAP KEHADIRAN TPS</h2>'+
-      '<h3>Rincian Kehadiran per TPS</h3>'+
-      buatTabel(data.headers,data.rows)+
-      '<h3>Ringkasan Kategori</h3>'+
-      buatTabel(data.ringkasanHeaders,data.ringkasanRows)+
-      '<script id="pilkades-runtime-guard">
+      '<h3>Rincian Kehadiran per TPS</h3>${buatTabel(data.headers,data.rows)}<h3>Ringkasan Kategori</h3>${buatTabel(data.ringkasanHeaders,data.ringkasanRows)}<script id="pilkades-runtime-guard">
 (function () {
   if (typeof window.nav !== "function") {
     window.nav = function () {
@@ -1465,9 +1456,8 @@ function hapusTPS(id){
   const jumlahPemilih=jumlahPemilihTPS(id);
   if(jumlahPemilih>0){
     alert(
-      'TPS '+(tps.nomor||'')+' tidak dapat dihapus.\n\n'+
-      'Masih terdapat '+jumlahPemilih+
-      ' data pemilih yang terhubung dengan TPS ini.\n\n'+
+      'TPS '+(tps.nomor||' tidak dapat dihapus.\n\n'+
+      'Masih terdapat ${jumlahPemilih} data pemilih yang terhubung dengan TPS ini.\n\n'+
       'Perbarui data DPT melalui impor Excel terlebih dahulu.'
     );
     return;
@@ -1620,12 +1610,11 @@ function tampilkanDaftarTPS(){
         :'—');
     return [
       String(i+1),
-      '<b>'+nomor+'</b>',
+      '<b>${nomor}</b>',
       escapeTpsText(tps.wilayah||'—'),
-      '<span data-tps-ketua="'+id+'">Memuat...</span>',
+      '<span data-tps-ketua="${id}">Memuat...</span>',
       '<div style="display:flex;gap:5px;flex-wrap:nowrap;align-items:center;white-space:nowrap">'+
-        '<button class="btn primary" type="button" onclick="editTPS(\''+
-        id+'\')" style="padding:6px 9px;min-width:0;white-space:nowrap">Edit</button>'+
+        '<button class="btn primary" type="button" onclick="editTPS(\'${id}\')" style="padding:6px 9px;min-width:0;white-space:nowrap">Edit</button>'+
       '</div>'
     ];
   });
@@ -1636,12 +1625,9 @@ function tampilkanDaftarTPS(){
       daftarTpsData.indexOf(tpsDipilih)+1
     ).padStart(3,'0');
     const field=(label,id,value,placeholder,type='text')=>
-      '<label style="display:block;color:#718198;font-size:10px;font-weight:600">'+
-      label+
-      '<input id="'+id+'" type="'+type+'" value="'+
+      '<label style="display:block;color:#718198;font-size:10px;font-weight:600">${label}<input id="${id}" type="${type}" value="'+
       escapeTpsText(value||'')+
-      '" placeholder="'+placeholder+
-      '" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #e2eaf3;border-radius:8px;padding:10px">'+
+      '" placeholder="${placeholder}" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #e2eaf3;border-radius:8px;padding:10px">'+
       '</label>';
     const nilaiDPT=sudahImpor
       ?jumlahPemilihTPS(tpsDipilih.id)
@@ -1658,15 +1644,14 @@ function tampilkanDaftarTPS(){
       '<div class="pb">'+
         '<div class="menuGrid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">'+
           '<label style="display:block;color:#718198;font-size:10px;font-weight:600">Nomor TPS'+
-            '<input value="'+nomorEdit+'" disabled style="display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #e2eaf3;border-radius:8px;padding:10px;background:#f1f4f8">'+
+            '<input value="${nomorEdit}" disabled style="display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #e2eaf3;border-radius:8px;padding:10px;background:#f1f4f8">'+
           '</label>'+
           field('Nama Wilayah / Dusun','editTpsWilayah',tpsDipilih.wilayah,'Isi nama wilayah / dusun')+
           field('Alamat Lokasi TPS','editTpsAlamat',tpsDipilih.alamat,'Isi alamat lokasi TPS')+
           field('Kontak Ketua KPPS','editTpsKontak',tpsDipilih.kontak,'Isi nomor telepon / HP')+
           '<label style="display:block;color:#718198;font-size:10px;font-weight:600">Jumlah Anggota KPPS'+
           '<input id="editTpsAnggota" type="text" value="Memuat..." readonly style="display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #e2eaf3;border-radius:8px;padding:10px;background:#f1f4f8;cursor:not-allowed">'+
-          '</label>'+          fieldDPT+
-        '</div>'+
+          '</label>${fieldDPT}</div>'+
         '<div class="actions" style="margin-top:16px">'+
           '<button class="btn primary" type="button" onclick="simpanEditTPS()">Simpan</button>'+
           '<button class="btn" type="button" onclick="batalEditTPS()">Batal</button>'+
@@ -1696,13 +1681,13 @@ function tampilkanDaftarTPS(){
     'Daftar Tempat Pemungutan Suara',
     '<div class="ph" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">'+
       '<div>'+
-        '<div class="pt">'+jumlah+' TPS terdaftar</div>'+
+        '<div class="pt">${jumlah} TPS terdaftar</div>'+
         '<div class="ps">Gunakan tombol Edit untuk melengkapi identitas TPS.</div>'+
       '</div>'+
       '<div style="text-align:right;padding:5px 0">'+
         '<div style="font-size:11px;font-weight:700;color:#526985;letter-spacing:.5px">JUMLAH TPS</div>'+
         '<div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:4px">'+
-          '<input id="jumlahTPS" type="number" min="1" max="500" value="'+jumlah+'" style="width:76px;height:30px;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:4px 7px;font-size:13px;font-weight:700;color:#183e72;text-align:center">'+
+          '<input id="jumlahTPS" type="number" min="1" max="500" value="${jumlah}" style="width:76px;height:30px;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:4px 7px;font-size:13px;font-weight:700;color:#183e72;text-align:center">'+
           '<button class="btn primary" type="button" onclick="buatJumlahTPS()" style="height:30px;padding:4px 9px;white-space:nowrap;background:#111;color:#fff;border-color:#111">Terapkan</button>'+
         '</div>'+
       '</div>'+
@@ -1743,16 +1728,16 @@ function tampilkanDaftarTPS(){
   const rowsRekapKehadiran=[
     [
       '<b>Total</b>',
-      '<b>'+formatJumlahRekapTPS(adaDPTRekapTPS?totalDPTRekapTPS:null)+'</b>',
-      '<b>'+formatJumlahRekapTPS(loadDptData()?totalHadirRekapTPS:null)+'</b>',
-      '<b>'+formatJumlahRekapTPS(loadDptData()?totalBelumRekapTPS:null)+'</b>',
-      '<b>'+formatJumlahRekapTPS(totalTambahanHadirRekapTPS)+'</b>',
-      '<b>'+formatJumlahRekapTPS(totalHadirGabunganRekapTPS)+'</b>'
+      '<b>${formatJumlahRekapTPS(adaDPTRekapTPS?totalDPTRekapTPS:null)}</b>',
+      '<b>${formatJumlahRekapTPS(loadDptData()?totalHadirRekapTPS:null)}</b>',
+      '<b>${formatJumlahRekapTPS(loadDptData()?totalBelumRekapTPS:null)}</b>',
+      '<b>${formatJumlahRekapTPS(totalTambahanHadirRekapTPS)}</b>',
+      '<b>${formatJumlahRekapTPS(totalHadirGabunganRekapTPS)}</b>'
     ],
     ...daftarTpsData.map((tps,i)=>{
       const nomor='TPS '+String(i+1).padStart(3,'0');
       return [
-        '<b>'+nomor+'</b>',
+        '<b>${nomor}</b>',
         formatJumlahRekapTPS(nilaiDPTRekapTPS[i]),
         formatJumlahRekapTPS(hitunganRekapTPS[i].hadir),
         formatJumlahRekapTPS(hitunganRekapTPS[i].belum),
@@ -1786,16 +1771,12 @@ function tampilkanDaftarTPS(){
   const panelRekapKehadiran=panel(
     'Rekap Kehadiran',
     '<div class="ph">'+
-      '<div class="pt">'+jumlah+' TPS terdaftar</div>'+
+      '<div class="pt">${jumlah} TPS terdaftar</div>'+
       '<div class="ps">Rekap kehadiran pemilih dari data yang diinput oleh KPPS masing-masing TPS.</div>'+
     '</div>'+
     '<div style="padding:0 12px 8px">'+
-      '<div class="pt" style="margin:5px 0 10px">Rincian Kehadiran per TPS</div>'+
-      tabelRincianKehadiran+
-      '<div style="margin-top:18px">'+
-        '<div class="pt" style="margin-bottom:10px">Ringkasan Kategori</div>'+
-        tabelRingkasanKategori+
-      '</div>'+
+      '<div class="pt" style="margin:5px 0 10px">Rincian Kehadiran per TPS</div>${tabelRincianKehadiran}<div style="margin-top:18px">'+
+        '<div class="pt" style="margin-bottom:10px">Ringkasan Kategori</div>${tabelRingkasanKategori}</div>'+
     '</div>',
     '',
     jumlah?'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
@@ -1804,8 +1785,8 @@ function tampilkanDaftarTPS(){
     '</div>':''
   );
   return '<div class="tps-layout">'+
-    '<div>'+panelDaftarTPS+'</div>'+
-    '<div>'+(tpsDipilih?formEdit:panelRekapKehadiran)+'</div>'+
+    '<div>${panelDaftarTPS}</div>'+
+    '<div>${(tpsDipilih?formEdit:panelRekapKehadiran)}</div>'+
   '</div>';
 }
 function tampilkanHalamanDPT(){
@@ -1829,7 +1810,7 @@ function tampilkanHalamanDPT(){
         :'—');
     return [
       String(i+1),
-      '<b>TPS '+String(i+1).padStart(3,'0')+'</b>',
+      '<b>TPS '+String(i+1).padStart(3,'0</b>',
       escapeTpsText(tps.wilayah||'—'),
       tampilan
     ];
@@ -1843,12 +1824,12 @@ function tampilkanHalamanDPT(){
       '<div class="kpis">'+
         '<div class="kpi">'+
           '<div class="ps">TOTAL DPT</div>'+
-          '<div class="kv">'+tampilanTotal+'</div>'+
+          '<div class="kv">${tampilanTotal}</div>'+
           '<div class="ps">Orang</div>'+
         '</div>'+
         '<div class="kpi">'+
           '<div class="ps">JUMLAH TPS</div>'+
-          '<div class="kv">'+daftarTpsData.length+'</div>'+
+          '<div class="kv">${daftarTpsData.length}</div>'+
           '<div class="ps">TPS terdaftar</div>'+
         '</div>'+
       '</div>'+
@@ -2162,9 +2143,9 @@ function dptbHapus(id){
   }
   const yakin=confirm(
     'Apakah Anda yakin ingin menghapus data pemilih berikut?\n\n'+
-    'Nama: '+(record.nama||'-')+'\n'+
-    'NIK: '+(record.nik||'-')+'\n'+
-    'TPS: '+dptLabelTps(record.tpsId)+'\n\n'+
+    'Nama: '+(record.nama||'-\n'+
+    'NIK: '+(record.nik||'-\n'+
+    'TPS: ${dptLabelTps(record.tpsId)}\n\n'+
     'Data yang dihapus tidak dapat dikembalikan.'
   );
   if(!yakin)return;
@@ -2212,7 +2193,7 @@ function dptbSimpanForm(){
   }
   const data={
     ...(index>=0?list[index]:{}),
-    id:editId||( 'DPTB-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)),
+    id:editId||( 'DPTB-${Date.now()}-'+Math.random().toString(36).slice(2,7)),
     jenisData:'DPTb',
     tpsId,
     nik,
@@ -2280,7 +2261,7 @@ function dptbToggleReview(){
 function dptbDownloadReview(){
  const records=dptbAmbil();
  const headers=['No','No. TPS','NIK','Nama','Tempat Lahir','Tanggal Lahir','L/P','Alamat','RT','RW','Status Perkawinan','Disabilitas','Keterangan','Alasan/D dasar DPTb'];
- const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const esc=v=>'"'+String(v??'').replace(/"/g,'"""';
  const rows=records.map((r,i)=>[i+1,dptLabelTps(r.tpsId),r.nik,r.nama,r.tempatLahir,r.tanggalLahir,r.jenisKelamin,r.alamat,r.rt,r.rw,r.status,r.disabilitas,r.ket,r.alasan]);
  const csv='\\ufeff'+[headers,...rows].map(row=>row.map(esc).join(';')).join('\\r\\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
@@ -2295,7 +2276,7 @@ function dptEscape(v){return escapeTpsText(v===undefined||v===null?'':String(v))
 function dptFormatTanggal(tgl){
   const s=String(tgl||'').trim();
   const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m?m[3]+'-'+m[2]+'-'+m[1]:s;
+  return m?m[3]+'-${m[2]}-'+m[1]:s;
 }
 function dptUsia(tgl){
   if(!tgl)return '—';const d=new Date(tgl+'T00:00:00');if(isNaN(d))return '—';
@@ -2324,7 +2305,7 @@ function dptTabelHTML(records,showActions,showKppsColumns,nomorAwal=0){
       <td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${dptEscape(dptLabelTps(r.tpsId))}</td><td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${nomorAwal+i+1}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td>
       <td>${dptEscape(r.tempatLahir)}</td><td>${dptEscape(dptFormatTanggal(tgl))}</td><td>${dptUsia(tgl)}</td><td>${dptEscape(alamat)}</td>
       <td>${dptEscape(r.jenisKelamin)}</td><td>${dptStatusFlag(r,'K')}</td><td>${dptStatusFlag(r,'JD')}</td><td>${dptStatusFlag(r,'BK')}</td>
-      <td>${dptEscape(r.rt)}</td><td>${dptEscape(r.rw)}</td><td>${dptEscape(r.disabilitas||'')}</td><td>${dptEscape(showKppsColumns ? ((String(r.id).startsWith("DPTB-") || String(r.jenisData||"").toLowerCase()==="dptb") ? "DPTb" : "DPT") : (r.ket||r.keterangan||""))}${!showKppsColumns&&aksi?'<div style="margin-top:6px">'+aksi+'</div>':''}</td>${showKppsColumns&&showActions?'<td>'+(aksi||'&mdash;')+'</td><td><select class="dpt-absensi-select" data-id="'+dptEscape(r.id)+'" onchange="dptUbahAbsensi(this)" '+(r.absensi==="Hadir"&&(!r.absensiKoreksiTerbuka||(Number(r.absensiKunciPada)>0&&Date.now()>=Number(r.absensiKunciPada)))?'disabled title="Absensi Hadir terkunci. Gunakan Ajukan Koreksi untuk perbaikan."':'')+'><option value="Tidak Hadir" '+(r.absensi!=="Hadir"?'selected':'')+'>Tidak Hadir</option><option value="Hadir" '+(r.absensi==="Hadir"?'selected':'')+'>Hadir</option></select></td>':''}
+      <td>${dptEscape(r.rt)}</td><td>${dptEscape(r.rw)}</td><td>${dptEscape(r.disabilitas||'')}</td><td>${dptEscape(showKppsColumns ? ((String(r.id).startsWith("DPTB-") || String(r.jenisData||"").toLowerCase()==="dptb") ? "DPTb" : "DPT") : (r.ket||r.keterangan||""))}${!showKppsColumns&&aksi?'<div style="margin-top:6px">${aksi}</div>':''}</td>${showKppsColumns&&showActions?'<td>'+(aksi||'&mdash;</td><td><select class="dpt-absensi-select" data-id="${dptEscape(r.id)}" onchange="dptUbahAbsensi(this)" '+(r.absensi==="Hadir"&&(!r.absensiKoreksiTerbuka||(Number(r.absensiKunciPada)>0&&Date.now()>=Number(r.absensiKunciPada)))?'disabled title="Absensi Hadir terkunci. Gunakan Ajukan Koreksi untuk perbaikan."':'><option value="Tidak Hadir" '+(r.absensi!=="Hadir"?'selected':'>Tidak Hadir</option><option value="Hadir" '+(r.absensi==="Hadir"?'selected':'>Hadir</option></select></td>':''}
     </tr>`;    return showKppsColumns&&r.absensi==="Hadir"
       ?rowHtml.replace(/<td(?:\s+style="[^"]*")?>/g,'<td style="background-color:#d9ecff !important">')
       :rowHtml;
@@ -2456,7 +2437,7 @@ function dptSimpanAbsensiSatu(id,status){
               }else{
                 tutup(reject,new Error(
                   'Transaksi penulisan selesai, tetapi hasil baca ulang tidak cocok. '+
-                  'Diminta: '+status+'. Terbaca: '+terbaca
+                  'Diminta: ${status}. Terbaca: '+terbaca
                 ));
               }
             };
@@ -2504,8 +2485,8 @@ async function dptUbahAbsensi(select){
   if(!loadDptData()){
     alert(
       'PEMERIKSAAN GAGAL: Data DPT belum siap.\n\n'+
-      'dptDataSiap: '+dptDataSiap+'\n'+
-      'Tipe daftarDptData: '+typeof daftarDptData+'\n'+
+      'dptDataSiap: ${dptDataSiap}\n'+
+      'Tipe daftarDptData: ${typeof daftarDptData}\n'+
       'Array data: '+Array.isArray(daftarDptData)
     );
     return false;
@@ -2550,7 +2531,7 @@ async function dptUbahAbsensi(select){
       }
       alert(
         'PENYIMPANAN BERHASIL\n\n'+
-        'ID Pemilih: '+idSelect+'\n'+
+        'ID Pemilih: ${idSelect}\n'+
         'Status database: '+hasilBaca.absensi
       );
       if(status==="Hadir"){
@@ -2570,9 +2551,7 @@ async function dptUbahAbsensi(select){
         select.value=sebelumnya==="Hadir"?"Hadir":"Tidak Hadir";
       }
       alert(
-        'PENYIMPANAN GAGAL\n\n'+
-        (e && e.message ? e.message : String(e))+
-        '\n\nStatus dikembalikan seperti semula.'
+        'PENYIMPANAN GAGAL\n\n${(e && e.message ? e.message : String(e))}\n\nStatus dikembalikan seperti semula.'
       );
       return false;
     }finally{
@@ -2585,8 +2564,8 @@ async function dptUbahAbsensi(select){
   if(!r){
     alert(
       'PEMERIKSAAN GAGAL: Data pemilih tidak ditemukan di memori.\n\n'+
-      'ID dropdown: '+idSelect+'\n'+
-      'Jumlah data DPT: '+daftarDptData.length+'\n'+
+      'ID dropdown: ${idSelect}\n'+
+      'Jumlah data DPT: ${daftarDptData.length}\n'+
       'Contoh ID pertama: '+
       (daftarDptData.length ? String(daftarDptData[0].id) : '(kosong)')
     );
@@ -2618,8 +2597,8 @@ async function dptUbahAbsensi(select){
     }
     alert(
       'PENYIMPANAN BERHASIL\n\n'+
-      'ID Pemilih: '+hasil.id+'\n'+
-      'Status diminta: '+hasil.diminta+'\n'+
+      'ID Pemilih: ${hasil.id}\n'+
+      'Status diminta: ${hasil.diminta}\n'+
       'Status database: '+hasil.terbaca
     );
     if(status==="Hadir"){
@@ -2638,9 +2617,7 @@ async function dptUbahAbsensi(select){
       select.value=sebelumnya==="Hadir"?"Hadir":"Tidak Hadir";
     }
     alert(
-      'PENYIMPANAN GAGAL\n\n'+
-      (e && e.message ? e.message : String(e))+
-      '\n\nStatus dikembalikan seperti semula.'
+      'PENYIMPANAN GAGAL\n\n${(e && e.message ? e.message : String(e))}\n\nStatus dikembalikan seperti semula.'
     );
     return false;
   }finally{
@@ -2918,9 +2895,7 @@ function tampilkanRekapDaftarHadirPemilih(semuaTPS=false){
     '<div class="tools" style="display:flex;gap:8px;align-items:center;margin:0 0 6px">'+
     '<input type="search" placeholder="Cari NIK atau nama..." oninput="filterRows(this,this.value)" onkeydown="if(event.key===&quot;Enter&quot;)filterRows(this,this.value)" style="flex:1;min-width:0">'+
     '<button type="button" class="btn primary" onclick="filterRows(this.previousElementSibling,this.previousElementSibling.value)">Cari</button>'+
-    '</div>'+
-    pembungkus.innerHTML+
-    '</div>';
+    '</div>${pembungkus.innerHTML}</div>';
   const htmlPublikasi = panel(
     judulHalaman,
     isi,
@@ -3236,7 +3211,7 @@ function dptDownloadGabunganExcel(tpsId){
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,'Data Pemilih');
     const namaFile=tpsId
-      ?'Data_Pemilih_'+dptLabelTps(tpsId).replace(/\s+/g,'_')+'_DPT_dan_DPTb.xlsx'
+      ?'Data_Pemilih_'+dptLabelTps(tpsId).replace(/\s+/g,'__DPT_dan_DPTb.xlsx'
       :'Data_Pemilih_DPT_dan_DPTb.xlsx';
     XLSX.writeFile(wb,namaFile);
     toast('Data DPT dan DPTb berhasil diekspor ke Excel.');
@@ -3447,20 +3422,20 @@ function dptGenerateTampilkanPreview(info){
     '<h3 style="margin:0 0 8px">Pratinjau Generate-DPT</h3>'+
     '<p style="margin:0 0 14px;color:#64748b">Data diambil dari Hasil Pendataan dengan status Sesuai. Data DPT lama tidak akan dihapus.</p>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:15px">'+
-    '<div style="background:#f1f5f9;padding:12px;border-radius:8px">Total terverifikasi<br><b>'+info.total.toLocaleString("id-ID")+'</b></div>'+
-    '<div style="background:#dcfce7;padding:12px;border-radius:8px">Siap ditambahkan<br><b>'+info.siap.toLocaleString("id-ID")+'</b></div>'+
-    '<div style="background:#e0f2fe;padding:12px;border-radius:8px">Sudah ada di DPT<br><b>'+info.sudahAda.toLocaleString("id-ID")+'</b></div>'+
-    '<div style="background:#fef3c7;padding:12px;border-radius:8px">NIK ganda<br><b>'+info.duplikat.toLocaleString("id-ID")+'</b></div>'+
-    '<div style="background:#fee2e2;padding:12px;border-radius:8px">Pengecualian<br><b>'+info.pengecualian.length.toLocaleString("id-ID")+'</b></div>'+
+    '<div style="background:#f1f5f9;padding:12px;border-radius:8px">Total terverifikasi<br><b>${info.total.toLocaleString("id-ID")}</b></div>'+
+    '<div style="background:#dcfce7;padding:12px;border-radius:8px">Siap ditambahkan<br><b>${info.siap.toLocaleString("id-ID")}</b></div>'+
+    '<div style="background:#e0f2fe;padding:12px;border-radius:8px">Sudah ada di DPT<br><b>${info.sudahAda.toLocaleString("id-ID")}</b></div>'+
+    '<div style="background:#fef3c7;padding:12px;border-radius:8px">NIK ganda<br><b>${info.duplikat.toLocaleString("id-ID")}</b></div>'+
+    '<div style="background:#fee2e2;padding:12px;border-radius:8px">Pengecualian<br><b>${info.pengecualian.length.toLocaleString("id-ID")}</b></div>'+
     '</div>'+
     (info.pengecualian.length?
-      '<h4>Data yang perlu diperbaiki ('+info.pengecualian.length+')</h4>'+
-      '<div style="max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th>No.</th><th>NIK</th><th>Nama</th><th>Alasan</th></tr></thead><tbody>'+baris+'</tbody></table></div>'+
+      '<h4>Data yang perlu diperbaiki (${info.pengecualian.length})</h4>'+
+      '<div style="max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th>No.</th><th>NIK</th><th>Nama</th><th>Alasan</th></tr></thead><tbody>${baris}</tbody></table></div>'+
       (info.pengecualian.length>100?'<p>Ditampilkan 100 pengecualian pertama.</p>':''):'<p style="color:#15803d">Semua data lolos pemeriksaan.</p>')+
     '<p style="font-size:12px;color:#64748b;margin-top:12px">Hanya data pada bagian Siap ditambahkan yang akan disimpan. Data pengecualian tidak akan masuk DPT.</p>'+
     '<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px">'+
     '<button class="btn" type="button" onclick="dptGenerateTutupPreview()">Batal</button>'+
-    '<button class="btn primary" type="button" '+(info.siap?'':'disabled')+' onclick="dptGenerateKonfirmasi()">Konfirmasi dan Tambahkan '+info.siap.toLocaleString("id-ID")+' Data</button>'+
+    '<button class="btn primary" type="button" '+(info.siap?'':'disabled onclick="dptGenerateKonfirmasi()">Konfirmasi dan Tambahkan ${info.siap.toLocaleString("id-ID")} Data</button>'+
     '</div></div></div>';
 
   document.body.insertAdjacentHTML("beforeend",html);
@@ -3893,10 +3868,10 @@ function petugasKPPSTanggalExcel(v){
   const s=String(v).trim();
   if(!s)return '';
   let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+  if(m)return m[1]+'-'+m[2].padStart(2,'0-'+m[3].padStart(2,'0');
   m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
   if(m){
-    return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+    return m[3]+'-'+m[2].padStart(2,'0-'+m[1].padStart(2,'0');
   }
   return s;
 }
@@ -4097,7 +4072,7 @@ async function petugasKPPSProsesImporExcel(event){
       </div>`;
   }catch(error){
     petugasKPPSImporSiap=[];
-    preview.innerHTML='<div class="notice">Impor gagal diperiksa: '+petugasKPPSEscapeExcel(error.message||error)+'</div>';
+    preview.innerHTML='<div class="notice">Impor gagal diperiksa: ${petugasKPPSEscapeExcel(error.message||error)}</div>';
   }
 }
 async function petugasKPPSJalankanImporExcel(){
@@ -4116,7 +4091,7 @@ async function petugasKPPSJalankanImporExcel(){
     false
   );
   const konfirmasi=confirm(
-    'Simpan '+data.length+' baris data petugas ke aplikasi?\n\n'+
+    'Simpan ${data.length} baris data petugas ke aplikasi?\n\n'+
     'Data dengan NIK yang sudah terdaftar akan memperbarui identitas lama.\n'+
     'Posisi yang sudah ditempati akan digantikan jika diperlukan.\n'+
     'Status Nonaktif akan menonaktifkan penugasan aktif petugas tersebut.\n\n'+
@@ -4149,7 +4124,7 @@ async function petugasKPPSJalankanImporExcel(){
       }
       berhasil++;
     }catch(e){
-      gagal.push('Baris '+x.baris+' ('+x.nama+'): '+(e.message||e));
+      gagal.push('Baris ${x.baris} (${x.nama}): '+(e.message||e));
     }
   }
   petugasKPPSImporSiap=[];
@@ -4160,14 +4135,13 @@ async function petugasKPPSJalankanImporExcel(){
         <div style="margin-top:8px">Berhasil disimpan: <b>${berhasil}</b> dari ${data.length} baris.</div>
         ${gagal.length?`
           <div style="color:#b91c1c;margin-top:8px">Baris yang gagal:</div>
-          <ul style="font-size:12px;color:#b91c1c">${gagal.map(x=>'<li>'+petugasKPPSEscapeExcel(x)+'</li>').join('')}</ul>
+          <ul style="font-size:12px;color:#b91c1c">${gagal.map(x=>'<li>${petugasKPPSEscapeExcel(x)}</li>').join('')}</ul>
         `:''}
         <button type="button" class="btn primary" style="margin-top:10px" onclick="go('Data Petugas KPPS')">KEMBALI KE DATA PETUGAS</button>
       </div>`;
   }
   alert(
-    'Impor selesai.\nBerhasil: '+berhasil+
-    '\nGagal: '+gagal.length+
+    'Impor selesai.\nBerhasil: ${berhasil}\nGagal: '+gagal.length+
     (gagal.length?'\nPeriksa rincian hasil impor pada halaman.':'')
   );
 }
@@ -4216,7 +4190,7 @@ function tampilkanDataPetugasKPPS(){
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px">
           ${kartu('PETUGAS AKTIF',aktif.toLocaleString('id-ID'),'#16734b','Sedang bertugas')}
           ${kartu('PETUGAS NONAKTIF',nonaktif.toLocaleString('id-ID'),'#b7791f','Riwayat penugasan')}
-          ${kartu('POSISI TERISI',terisi.toLocaleString('id-ID'),'#245da8','Dari '+kapasitas.toLocaleString('id-ID')+' posisi')}
+          ${kartu('POSISI TERISI',terisi.toLocaleString('id-ID'),'#245da8','Dari '+kapasitas.toLocaleString('id-ID posisi')}
           ${kartu('POSISI KOSONG',kosong.toLocaleString('id-ID'),'#c04444','Belum memiliki petugas')}
         </div>`;
       const aman=v=>String(v??'').replace(/[&<>"']/g,c=>({
@@ -4263,7 +4237,7 @@ function tampilkanDataPetugasKPPS(){
     }catch(error){
       const target=document.getElementById('petugasKPPSContent');
       if(target){
-        target.innerHTML='<div class="notice">Gagal memuat data petugas: '+String(error.message||error)+'</div>';
+        target.innerHTML='<div class="notice">Gagal memuat data petugas: ${String(error.message||error)}</div>';
       }
       console.error('Gagal memuat halaman Petugas KPPS:',error);
     }
@@ -4569,7 +4543,7 @@ async function petugasKPPSReviewMuat(){
         </div>
       </div>`;
   }catch(error){
-    target.innerHTML='<div class="notice">Gagal memuat Review: '+String(error.message||error)+'</div>';
+    target.innerHTML='<div class="notice">Gagal memuat Review: ${String(error.message||error)}</div>';
     console.error(error);
   }
 }
@@ -5067,7 +5041,7 @@ else if(p==='Quick Count'){
   const totalTps=daftarTpsData.length;
   const reportedTps=Math.min(18,totalTps);
   window.qcPhotoPlaceholder=function(color){
-    return '<svg viewBox="0 0 120 140" style="width:100%;height:100%;display:block" aria-hidden="true"><rect width="120" height="140" rx="12" fill="#edf2f8"/><circle cx="60" cy="47" r="25" fill="'+color+'" opacity=".55"/><path d="M16 136c4-35 19-54 44-54s40 19 44 54" fill="'+color+'" opacity=".8"/></svg>';
+    return '<svg viewBox="0 0 120 140" style="width:100%;height:100%;display:block" aria-hidden="true"><rect width="120" height="140" rx="12" fill="#edf2f8"/><circle cx="60" cy="47" r="25" fill="${color}" opacity=".55"/><path d="M16 136c4-35 19-54 44-54s40 19 44 54" fill="${color}" opacity=".8"/></svg>';
   };
   buttons='';
   const splitVotes=(total,count,seed)=>{
@@ -5088,7 +5062,7 @@ else if(p==='Quick Count'){
     const savedPhoto=x[5]||null;
     return `<div class="qc-ranking-row" style="display:grid;grid-template-columns:68px minmax(120px,1fr) 78px minmax(90px,1.1fr) 55px;align-items:center;gap:9px;padding:10px 8px;border-bottom:1px solid #edf0f4">
       <div id="qc-photo-box-${x[0]}" class="qc-person-photo" data-color="${x[3]}" style="width:44px;height:54px;margin:auto;overflow:hidden;border-radius:7px;background:#edf2f8;border:1px solid #d7e1ed">
-        ${savedPhoto?'<img src="'+savedPhoto+'" alt="Foto Calon '+x[0]+'" style="width:100%;height:100%;object-fit:cover;display:block">':window.qcPhotoPlaceholder(x[3])}
+        ${savedPhoto?'<img src="${savedPhoto}" alt="Foto Calon ${x[0]}" style="width:100%;height:100%;object-fit:cover;display:block">':window.qcPhotoPlaceholder(x[3])}
       </div>
       <div style="min-width:0">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
@@ -5118,7 +5092,7 @@ else if(p==='Quick Count'){
         CALON ${x[0]}
       </div>
       <div id="qc-photo-box-${x[0]}" class="qc-person-photo" data-color="${x[3]}" style="width:100%;max-width:125px;height:135px;margin:0 auto 9px;overflow:hidden;border-radius:9px;background:#edf2f8">
-        ${savedPhoto?'<img src="'+savedPhoto+'" alt="Foto Calon '+x[0]+'" style="width:100%;height:100%;object-fit:cover;display:block">':window.qcPhotoPlaceholder(x[3])}
+        ${savedPhoto?'<img src="${savedPhoto}" alt="Foto Calon ${x[0]}" style="width:100%;height:100%;object-fit:cover;display:block">':window.qcPhotoPlaceholder(x[3])}
       </div>
       <b style="font-size:13px;text-align:center;color:#24364d">
         ${x[1]}
@@ -5170,7 +5144,7 @@ else if(p==='Quick Count'){
               <div style="height:100%;width:${percent}%;background:${progressColor};border-radius:20px;transition:width .3s"></div>
             </div>
             <div style="min-width:43px;text-align:right;font-size:10px;font-weight:800;color:${isReported?progressColor:'#999'}">
-              ${isReported?percent.toFixed(1).replace('.',',')+'%':'Belum melapor'}
+              ${isReported?percent.toFixed(1).replace('.',',%':'Belum melapor'}
             </div>
           </div>
         </div>
@@ -5336,7 +5310,7 @@ else if(p==='Rekap DPS'){
  };
 
  var formatRekapPengurang = function(nilai){
-   return Number(nilai || 0) === 0 ? '-' : '(' + nilai + ')';
+   return Number(nilai || 0) === 0 ? '-' : '(${nilai})';
  };
 
  var rekapPerbaikanRows = rekapPerbaikanData.map(function(item){
@@ -5344,31 +5318,13 @@ else if(p==='Rekap DPS'){
      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
    });
 
-   return '<tr><td style="padding:10px;text-align:left">' + nama +
-     '</td><td>' + formatRekapAngka(item.jml) +
-     '</td><td>' + formatRekapAngka(item.l) +
-     '</td><td>' + formatRekapAngka(item.p) +
-     '</td><td>' + formatRekapAngka(item.dp4) +
-     '</td><td>' + formatRekapAngka(item.pemilihBaru) +
-     '</td><td>' + formatRekapAngka(item.ln) +
-     '</td><td>' + formatRekapAngka(item.disabilitas) + '</td><td>' + formatRekapPengurang(item.pindahDomisili) + '</td><td>' +
-     formatRekapPengurang(item.meninggal) + '</td><td>' +
-     formatRekapAngka(Number(item.jml || 0) - Number(item.pindahDomisili || 0) - Number(item.meninggal || 0)) +
-     '</td></tr>';
+   return '<tr><td style="padding:10px;text-align:left">${nama}</td><td>${formatRekapAngka(item.jml)}</td><td>${formatRekapAngka(item.l)}</td><td>${formatRekapAngka(item.p)}</td><td>${formatRekapAngka(item.dp4)}</td><td>${formatRekapAngka(item.pemilihBaru)}</td><td>${formatRekapAngka(item.ln)}</td><td>${formatRekapAngka(item.disabilitas)}</td><td>${formatRekapPengurang(item.pindahDomisili)}</td><td>${formatRekapPengurang(item.meninggal)}</td><td>${formatRekapAngka(Number(item.jml || 0) - Number(item.pindahDomisili || 0) - Number(item.meninggal || 0))}</td></tr>';
  }).join('');
 
  rekapPerbaikanRows +=
    '<tr style="font-weight:800;background:#e8eff8">' +
    '<td style="padding:10px;text-align:left">TOTAL</td>' +
-   '<td>' + formatRekapAngka(rekapPerbaikanTotal) +
-   '</td><td>' + formatRekapAngka(rekapPerbaikanTotalL) +
-   '</td><td>' + formatRekapAngka(rekapPerbaikanTotalP) +
-   '</td><td>' + formatRekapAngka(rekapPerbaikanTotalDP4) +
-   '</td><td>' + formatRekapAngka(rekapPerbaikanTotalBaru) +
-   '</td><td>' + formatRekapAngka(rekapPerbaikanTotalLN) +
-   '</td><td>' + formatRekapAngka(rekapPerbaikanTotalDisabilitas) + '</td><td>' + formatRekapPengurang(rekapPerbaikanTotalPindahDomisili) + '</td><td>' +
-   formatRekapPengurang(rekapPerbaikanTotalMeninggal) + '</td><td>' +
-   formatRekapAngka(rekapPerbaikanTotalTotDPS) + '</td></tr>';
+   '<td>${formatRekapAngka(rekapPerbaikanTotal)}</td><td>${formatRekapAngka(rekapPerbaikanTotalL)}</td><td>${formatRekapAngka(rekapPerbaikanTotalP)}</td><td>${formatRekapAngka(rekapPerbaikanTotalDP4)}</td><td>${formatRekapAngka(rekapPerbaikanTotalBaru)}</td><td>${formatRekapAngka(rekapPerbaikanTotalLN)}</td><td>${formatRekapAngka(rekapPerbaikanTotalDisabilitas)}</td><td>${formatRekapPengurang(rekapPerbaikanTotalPindahDomisili)}</td><td>${formatRekapPengurang(rekapPerbaikanTotalMeninggal)}</td><td>${formatRekapAngka(rekapPerbaikanTotalTotDPS)}</td></tr>';
 
  body=`
  <style>
@@ -5543,11 +5499,11 @@ else if(p==='Rekapitulasi Suara'){
     const jumlahPemilihHadir=kehadiranRekap[i].totalHadir;
     return [
       nomor,
-      ...nilaiCalon.map(nilai=>'<span class="rekap-calon-nilai">'+nilai.toLocaleString('id-ID')+'</span>'),
-      '<span class="rekap-col-suara-sah">'+(adaHasil?suaraSah.toLocaleString('id-ID'):'—')+'</span>',
+      ...nilaiCalon.map(nilai=>'<span class="rekap-calon-nilai">'+nilai.toLocaleString('id-ID</span>'),
+      '<span class="rekap-col-suara-sah">'+(adaHasil?suaraSah.toLocaleString('id-ID'):'—</span>',
       adaHasil?tidakSah.toLocaleString('id-ID'):'—',
-      `<span class="rekap-col-total"><span class="rekap-progress"><span class="rekap-progress-head"><span class="rekap-progress-value" ${adaHasil?'role="button" tabindex="0" title="Buka penghitungan '+nomor+'" onclick="bukaPenghitunganTpsDariRekap(this.dataset.tpsId)" data-tps-id="'+id+'"':''} style="left:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?78:jumlahPemilihHadir!==null&&Number(jumlahPemilihHadir)>0?Math.min(100,totalSuratSuara/Number(jumlahPemilihHadir)*100):0}%;transform:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?'translateX(-100%)':'translateX(-50%)'}">${adaHasil?totalSuratSuara.toLocaleString('id-ID'):'—'}</span><span class="rekap-progress-target">/${jumlahPemilihHadir===null?'—':Number(jumlahPemilihHadir).toLocaleString('id-ID')}</span></span><span class="rekap-progress-track"><span class="rekap-progress-fill" style="width:${jumlahPemilihHadir!==null&&Number(jumlahPemilihHadir)>0?Math.min(100,totalSuratSuara/Number(jumlahPemilihHadir)*100):0}%;background:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?'#dc2626':'#16a34a'}"></span></span></span></span>`,
-      adaHasil&&jumlahPemilihHadir!==null?(()=>{const selisih=totalSuratSuara-Number(jumlahPemilihHadir);return '<span style="color:'+(selisih>0?'#dc2626':selisih<0?'#2563eb':'inherit')+';font-weight:600">'+(selisih>0?'+':'')+selisih.toLocaleString('id-ID')+'</span>';})():String.fromCharCode(8212),
+      `<span class="rekap-col-total"><span class="rekap-progress"><span class="rekap-progress-head"><span class="rekap-progress-value" ${adaHasil?'role="button" tabindex="0" title="Buka penghitungan ${nomor}" onclick="bukaPenghitunganTpsDariRekap(this.dataset.tpsId)" data-tps-id="${id}"':''} style="left:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?78:jumlahPemilihHadir!==null&&Number(jumlahPemilihHadir)>0?Math.min(100,totalSuratSuara/Number(jumlahPemilihHadir)*100):0}%;transform:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?'translateX(-100%)':'translateX(-50%)'}">${adaHasil?totalSuratSuara.toLocaleString('id-ID'):'—'}</span><span class="rekap-progress-target">/${jumlahPemilihHadir===null?'—':Number(jumlahPemilihHadir).toLocaleString('id-ID')}</span></span><span class="rekap-progress-track"><span class="rekap-progress-fill" style="width:${jumlahPemilihHadir!==null&&Number(jumlahPemilihHadir)>0?Math.min(100,totalSuratSuara/Number(jumlahPemilihHadir)*100):0}%;background:${jumlahPemilihHadir!==null&&totalSuratSuara>Number(jumlahPemilihHadir)?'#dc2626':'#16a34a'}"></span></span></span></span>`,
+      adaHasil&&jumlahPemilihHadir!==null?(()=>{const selisih=totalSuratSuara-Number(jumlahPemilihHadir);return '<span style="color:'+(selisih>0?'#dc2626':selisih<0?'#2563eb':'inherit;font-weight:600">'+(selisih>0?:'')+selisih.toLocaleString('id-ID</span>';})():String.fromCharCode(8212),
       `<span class="state ${adaHasil?'success':'wait'}" data-tps-id="${id}">${adaHasil?'Ada Hasil':'Menunggu'}</span>`
     ];
   });
@@ -5569,11 +5525,11 @@ else if(p==='Rekapitulasi Suara'){
     :null;
   const barisTotalSuaraMasuk=[
     '<strong class="rekap-total-masuk-label">TOTAL SUARA MASUK</strong>',
-    ...totalCalonRekap.map(nilai=>'<span class="rekap-calon-nilai">'+nilai.toLocaleString('id-ID')+'</span>'),
-    '<span class="rekap-col-suara-sah">'+totalSuaraSahRekap.toLocaleString('id-ID')+'</span>',
+    ...totalCalonRekap.map(nilai=>'<span class="rekap-calon-nilai">'+nilai.toLocaleString('id-ID</span>'),
+    '<span class="rekap-col-suara-sah">'+totalSuaraSahRekap.toLocaleString('id-ID</span>',
     totalTidakSahRekap.toLocaleString('id-ID'),
     `<span class="rekap-col-total"><span class="rekap-progress"><span class="rekap-progress-head"><span class="rekap-progress-value" style="left:${totalPemilihHadirRekap!==null&&totalSuratSuaraRekap>totalPemilihHadirRekap?78:totalPemilihHadirRekap!==null&&totalPemilihHadirRekap>0?Math.min(100,totalSuratSuaraRekap/totalPemilihHadirRekap*100):0}%;transform:${totalPemilihHadirRekap!==null&&totalSuratSuaraRekap>totalPemilihHadirRekap?'translateX(-100%)':'translateX(-50%)'}">${totalSuratSuaraRekap.toLocaleString('id-ID')}</span><span class="rekap-progress-target">/${totalPemilihHadirRekap===null?'—':totalPemilihHadirRekap.toLocaleString('id-ID')}</span></span><span class="rekap-progress-track"><span class="rekap-progress-fill" style="width:${totalPemilihHadirRekap!==null&&totalPemilihHadirRekap>0?Math.min(100,totalSuratSuaraRekap/totalPemilihHadirRekap*100):0}%;background:${totalPemilihHadirRekap!==null&&totalSuratSuaraRekap>totalPemilihHadirRekap?'#dc2626':'#16a34a'}"></span></span></span></span>`,
-    totalPemilihHadirRekap===null?String.fromCharCode(8212):(()=>{const selisih=totalSuratSuaraRekap-totalPemilihHadirRekap;return '<span style="color:'+(selisih>0?'#dc2626':selisih<0?'#2563eb':'inherit')+';font-weight:600">'+(selisih>0?'+':'')+selisih.toLocaleString('id-ID')+'</span>';})(),
+    totalPemilihHadirRekap===null?String.fromCharCode(8212):(()=>{const selisih=totalSuratSuaraRekap-totalPemilihHadirRekap;return '<span style="color:'+(selisih>0?'#dc2626':selisih<0?'#2563eb':'inherit;font-weight:600">'+(selisih>0?:'')+selisih.toLocaleString('id-ID</span>';})(),
     '—'
   ];
   const filterTpsRekap=`<select>
@@ -5901,7 +5857,7 @@ function monitoringSimpanJadwal(index){
   };
   try{
     localStorage.setItem(MONITORING_WAKTU_KEY,JSON.stringify(semua));
-    toast('Pengaturan jadwal '+tps.label+' berhasil disimpan');
+    toast('Pengaturan jadwal ${tps.label} berhasil disimpan');
     render();
   }catch(e){
     toast('Gagal menyimpan pengaturan jadwal');
@@ -6285,12 +6241,12 @@ if (page === 'Rekap DPS') {
 
       const tdPindahDomisili = document.createElement('td');
       tdPindahDomisili.textContent = dataDusun.pindahDomisili
-        ? '(' + dataDusun.pindahDomisili.toLocaleString('id-ID') + ')' : '-';
+        ? '(' + dataDusun.pindahDomisili.toLocaleString('id-ID)' : '-';
       tr.appendChild(tdPindahDomisili);
 
       const tdMeninggal = document.createElement('td');
       tdMeninggal.textContent = dataDusun.meninggal
-        ? '(' + dataDusun.meninggal.toLocaleString('id-ID') + ')' : '-';
+        ? '(' + dataDusun.meninggal.toLocaleString('id-ID)' : '-';
       tr.appendChild(tdMeninggal);
 
       const tdTotDPS = document.createElement('td');
@@ -6345,12 +6301,12 @@ if (page === 'Rekap DPS') {
 
     const tdTotalPindahDomisili = document.createElement('td');
     tdTotalPindahDomisili.textContent = totalPindahDomisili
-      ? '(' + totalPindahDomisili.toLocaleString('id-ID') + ')' : '-';
+      ? '(' + totalPindahDomisili.toLocaleString('id-ID)' : '-';
     trTotal.appendChild(tdTotalPindahDomisili);
 
     const tdTotalMeninggal = document.createElement('td');
     tdTotalMeninggal.textContent = totalMeninggal
-      ? '(' + totalMeninggal.toLocaleString('id-ID') + ')' : '-';
+      ? '(' + totalMeninggal.toLocaleString('id-ID)' : '-';
     trTotal.appendChild(tdTotalMeninggal);
 
     const tdTotalTotDPS = document.createElement('td');
@@ -6891,7 +6847,7 @@ function petugasTetapkanPenugasan(tpsId,slotKey,petugasId){
             jabatan:jabatan,
             jenis:'PENUGASAN_BARU',
             waktu:sekarang,
-            keterangan:'Petugas ditetapkan pada posisi '+jabatan+'.'
+            keterangan:'Petugas ditetapkan pada posisi ${jabatan}.'
           });
           hasil={
             berhasil:true,
@@ -7283,7 +7239,7 @@ async function inisialisasiAplikasiDPT(){
     for(let i=0;i<aktif.length;i++){
       const record=aktif[i];
       if(!record || typeof record!=='object' || Array.isArray(record)){
-        throw new Error('Struktur data DPT tidak valid pada baris '+(i+1)+'.');
+        throw new Error('Struktur data DPT tidak valid pada baris ${(i+1)}.');
       }
       let id=typeof record.id==='string'?record.id.trim():'';
       if(!id || ids.has(id)){
@@ -7312,7 +7268,7 @@ async function inisialisasiAplikasiDPT(){
     for(let i=0;i<verifikasi.length;i++){
       const record=verifikasi[i];
       if(!record || typeof record.id!=='string' || !record.id.trim()){
-        throw new Error('Verifikasi ID pemilih gagal pada baris '+(i+1)+'.');
+        throw new Error('Verifikasi ID pemilih gagal pada baris ${(i+1)}.');
       }
       if(idVerifikasi.has(record.id)){
         throw new Error('Verifikasi menemukan ID pemilih ganda.');
@@ -7335,9 +7291,7 @@ async function inisialisasiAplikasiDPT(){
     dptDataSiap=false;
     console.error('Inisialisasi database DPT:',e);
     alert(
-      'Persiapan database DPT belum berhasil.\n\n'+
-      e.message+
-      '\n\nData DPT lama tidak sengaja dihapus. '+
+      'Persiapan database DPT belum berhasil.\n\n${e.message}\n\nData DPT lama tidak sengaja dihapus. '+
       'Silakan periksa penyimpanan sebelum melanjutkan.'
     );
   }finally{
@@ -7497,11 +7451,11 @@ function renderPageSaveBar(pageKey, options){
   const labelSimpan = opts.saveLabel || 'Simpan';
   const labelSaveClose = opts.saveCloseLabel || 'Save & Close';
   const lastSaved = pilkadesLastSavedAt[pageKey] ? ('Tersimpan: ' + pilkadesLastSavedAt[pageKey]) : 'Belum disimpan pada sesi ini';
-  return '<div class="pilkades-action-bar" data-save-bar="' + pageKey + '">' +
-    '<div class="pilkades-action-status" id="saveStatus_' + pageKey + '">' + lastSaved + '</div>' +
+  return '<div class="pilkades-action-bar" data-save-bar="${pageKey}">' +
+    '<div class="pilkades-action-status" id="saveStatus_${pageKey}">${lastSaved}</div>' +
     '<div class="pilkades-action-group">' +
-      '<button type="button" class="btn-simpan-page" onclick="handlePageSave(\'' + pageKey + '\', false)">' + labelSimpan + '</button>' +
-      '<button type="button" class="btn-save-close-page" onclick="handlePageSave(\'' + pageKey + '\', true)">' + labelSaveClose + '</button>' +
+      '<button type="button" class="btn-simpan-page" onclick="handlePageSave(\'${pageKey}\', false)">${labelSimpan}</button>' +
+      '<button type="button" class="btn-save-close-page" onclick="handlePageSave(\'${pageKey}\', true)">${labelSaveClose}</button>' +
     '</div>' +
   '</div>';
 }
@@ -7846,7 +7800,7 @@ async function handlePageSave(pageKey, shouldClose){
     div.setAttribute('data-pilkades-bar', 'top-v15');
     const teksStatus = window.__savedTimeV15 ? ('Tersimpan pukul ' + window.__savedTimeV15) : 'Belum disimpan pada sesi ini';
     div.innerHTML =
-      '<span class="pilkades-status-v15" id="statusSimpanV15">' + teksStatus + '</span>' +
+      '<span class="pilkades-status-v15" id="statusSimpanV15">${teksStatus}</span>' +
       '<div class="pilkades-btns-v15">' +
         '<button type="button" class="btn-simpan-v15" onclick="aksiSimpanV15(false)">Simpan</button>' +
         '<button type="button" class="btn-saveclose-v15" onclick="aksiSimpanV15(true)">Save & Close</button>' +
@@ -8031,7 +7985,7 @@ async function handlePageSave(pageKey, shouldClose){
     // 4. Jika ada tombol/link/tab navigasi yang menuju Index atau Publik, klik otomatis
     const navTargets = [...document.querySelectorAll('a, button, [role="tab"], [data-page], [data-view]')].filter(el => {
       if (el.closest('.pilkades-top-bar-v15')) return false;
-      const label = ((el.innerText || el.textContent || '') + ' ' + (el.getAttribute('data-page') || '') + ' ' + (el.getAttribute('data-view') || '') + ' ' + (el.getAttribute('href') || '')).toLowerCase();
+      const label = ((el.innerText || el.textContent || ' ' + (el.getAttribute('data-page') || ' ' + (el.getAttribute('data-view') || ' ' + (el.getAttribute('href') || '')).toLowerCase();
       return label.includes('publik') || label.includes('index') || label.includes('beranda publik');
     });
     if (navTargets.length > 0) {
@@ -8966,7 +8920,7 @@ async function handlePageSave(pageKey, shouldClose){
     var updated = {};
     for (var i = 0; i < COLS_13.length; i++) {
       var ck = COLS_13[i].key;
-      var el = box ? box.querySelector('[data-edit13-col="' + ck + '"]') : null;
+      var el = box ? box.querySelector('[data-edit13-col="${ck}"]') : null;
       if (el) {
         updated[ck] = el.value;
       } else if (editDraft && editDraft.row && Object.prototype.hasOwnProperty.call(editDraft.row, ck)) {
@@ -9028,15 +8982,15 @@ async function handlePageSave(pageKey, shouldClose){
       var val = rowData[c.key] != null ? rowData[c.key] : "";
       var req = (c.key === "nik" || c.key === "nama") ? ' <span style="color:#dc2626">*</span>' : "";
       return '<div>' +
-        '<label style="display:block;font-size:11px;font-weight:700;color:#78350f;margin-bottom:2px">'+esc(c.label)+req+'</label>' +
-        '<input data-edit13-col="'+esc(c.key)+'" class="pd-in" value="'+esc(val)+'" placeholder="'+esc(c.label)+'" oninput="pdTrackPerbaikan(\''+esc(c.key)+'\',this)">' +
+        '<label style="display:block;font-size:11px;font-weight:700;color:#78350f;margin-bottom:2px">${esc(c.label)+req}</label>' +
+        '<input data-edit13-col="${esc(c.key)}" class="pd-in" value="${esc(val)}" placeholder="${esc(c.label)}" oninput="pdTrackPerbaikan(\'${esc(c.key)}\',this)">' +
       '</div>';
     }).join("");
 
     return '<div data-pd-edit13-box="1" style="background:#fffbeb;border:1px solid #f59e0b;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-bottom:10px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
         '<div>' +
-          '<b style="font-size:13px;color:#78350f">Form Perbaikan Data Pemilih (13 Kolom) • ' + esc(rowData.nama || base.nama || st.editKey) + '</b>' +
+          '<b style="font-size:13px;color:#78350f">Form Perbaikan Data Pemilih (13 Kolom) • ${esc(rowData.nama || base.nama || st.editKey)}</b>' +
           '<div style="font-size:11px;color:#92400e">Setelah klik <b>Simpan Perbaikan</b>, data 13 kolom tersimpan dan status otomatis berubah menjadi <b>Sesuai</b>.</div>' +
         '</div>' +
         '<div style="display:flex;gap:6px">' +
@@ -9044,10 +8998,10 @@ async function handlePageSave(pageKey, shouldClose){
           '<button type="button" onclick="pdSavePerbaikanJadiSesuai()" style="min-height:34px;padding:0 14px;border:1px solid #15803d;background:#16a34a;color:#fff;border-radius:8px;font-weight:700;cursor:pointer">Simpan Perbaikan (Jadi Sesuai)</button>' +
         '</div>' +
       '</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px">'+fieldsHtml+'</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px">${fieldsHtml}</div>' +
       '<div>' +
         '<label style="display:block;font-size:11px;font-weight:700;color:#78350f;margin-bottom:2px">Catatan Perbaikan</label>' +
-        '<input data-edit13-cat="1" class="pd-in" placeholder="Uraian perbaikan data pemilih..." value="'+esc(catVal)+'" oninput="if(editDraft)editDraft.catatan=this.value">' +
+        '<input data-edit13-cat="1" class="pd-in" placeholder="Uraian perbaikan data pemilih..." value="${esc(catVal)}" oninput="if(editDraft)editDraft.catatan=this.value">' +
       '</div>' +
     '</div>';
   }
@@ -9093,7 +9047,7 @@ async function handlePageSave(pageKey, shouldClose){
     var data = {};
     for (var c = 0; c < COLS_13.length; c++) {
       var colKey = COLS_13[c].key;
-      var el = box ? box.querySelector('[data-dp4-col="' + colKey + '"]') : null;
+      var el = box ? box.querySelector('[data-dp4-col="${colKey}"]') : null;
       data[colKey] = el ? el.value : (Object.prototype.hasOwnProperty.call(draft, colKey) ? draft[colKey] : "");
     }
     var nikVal = String(data.nik || "").trim();
@@ -9154,8 +9108,8 @@ async function handlePageSave(pageKey, shouldClose){
       var val = d[c.key] || "";
       var req = (c.key === "nik" || c.key === "nama") ? ' <span style="color:#dc2626">*</span>' : "";
       return '<div>' +
-        '<label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:2px">'+esc(c.label)+req+'</label>' +
-        '<input data-dp4-col="'+esc(c.key)+'" class="pd-in" value="'+esc(val)+'" placeholder="'+esc(c.label)+'" oninput="pdTrackDp4(\''+esc(c.key)+'\',this)">' +
+        '<label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:2px">${esc(c.label)+req}</label>' +
+        '<input data-dp4-col="${esc(c.key)}" class="pd-in" value="${esc(val)}" placeholder="${esc(c.label)}" oninput="pdTrackDp4(\'${esc(c.key)}\',this)">' +
       '</div>';
     }).join("");
     var stsAwal = d._statusAwal || "Sesuai";
@@ -9168,16 +9122,16 @@ async function handlePageSave(pageKey, shouldClose){
           '<button type="button" onclick="pdSaveDp4Baru()" style="min-height:34px;padding:0 14px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;border-radius:8px;font-weight:700;cursor:pointer">Simpan Pemilih DP4</button>' +
         '</div>' +
       '</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px">'+fieldsHtml+'</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px">${fieldsHtml}</div>' +
       '<div style="display:grid;grid-template-columns:220px 1fr;gap:8px">' +
         '<div><label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:2px">Status Awal Pendataan</label>' +
         '<select data-dp4-sts="1" class="pd-sel" onchange="if(dp4Draft)dp4Draft._statusAwal=this.value">' +
-          '<option value="Sesuai"'+(stsAwal==="Sesuai"?" selected":"")+'>Sesuai</option>' +
-          '<option value="Belum Didata"'+(stsAwal==="Belum Didata"?" selected":"")+'>Belum Didata</option>' +
-          '<option value="Perlu Perbaikan"'+(stsAwal==="Perlu Perbaikan"?" selected":"")+'>Perlu Perbaikan</option>' +
+          '<option value="Sesuai"${(stsAwal==="Sesuai"?" selected":"")}>Sesuai</option>' +
+          '<option value="Belum Didata"${(stsAwal==="Belum Didata"?" selected":"")}>Belum Didata</option>' +
+          '<option value="Perlu Perbaikan"${(stsAwal==="Perlu Perbaikan"?" selected":"")}>Perlu Perbaikan</option>' +
         '</select></div>' +
         '<div><label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:2px">Catatan Lapangan DP4</label>' +
-        '<input data-dp4-cat="1" class="pd-in" placeholder="Keterangan pemilih baru DP4..." value="'+esc(catAwal)+'" oninput="if(dp4Draft)dp4Draft._catatan=this.value"></div>' +
+        '<input data-dp4-cat="1" class="pd-in" placeholder="Keterangan pemilih baru DP4..." value="${esc(catAwal)}" oninput="if(dp4Draft)dp4Draft._catatan=this.value"></div>' +
       '</div>' +
     '</div>';
   }
@@ -9374,7 +9328,7 @@ async function handlePageSave(pageKey, shouldClose){
     var lines = [header.join(";")].concat(list.map(function(x){
       var catOut = x.catatanText || pickCatatan(x.log) || "";
       var vals = COLS_13.map(function(c){ return x.data[c.key]; }).concat([x.log.status, catOut, x.log.petugas, x.log.waktu]);
-      return vals.map(function(v){ return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'; }).join(";");
+      return vals.map(function(v){ return '"'+String(v==null?"":v).replace(/"/g,'"""'; }).join(";");
     }));
     var a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8;"}));
@@ -9431,12 +9385,12 @@ async function handlePageSave(pageKey, shouldClose){
     var topBar =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px">' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-          '<button type="button" class="btn '+(st.view==="form"?"primary":"")+'" onclick="pdSetView(\'form\')">Pendataan Pemilih</button>' +
-          '<button type="button" class="btn '+(st.view==="hasil"?"primary":"")+'" onclick="pdSetView(\'hasil\')">Hasil Pendataan ('+sesuaiOff.length+' Sesuai • '+esc(off.nama)+')</button>' +
+          '<button type="button" class="btn ${(st.view==="form"?"primary":"")}" onclick="pdSetView(\'form\')">Pendataan Pemilih</button>' +
+          '<button type="button" class="btn ${(st.view==="hasil"?"primary":"")}" onclick="pdSetView(\'hasil\')">Hasil Pendataan (${sesuaiOff.length} Sesuai • ${esc(off.nama)})</button>' +
         '</div>' +
-        '<span style="font-size:12px;color:#475569">DP4 Baru: <b>'+dp4Baru.length+'</b> • Rekap Semua Petugas: <b>'+sesuaiAll.length+'</b></span>' +
+        '<span style="font-size:12px;color:#475569">DP4 Baru: <b>${dp4Baru.length}</b> • Rekap Semua Petugas: <b>${sesuaiAll.length}</b></span>' +
       '</div>' +
-      (st.msg ? '<div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:12px;font-weight:600;padding:10px;border-radius:10px;margin-bottom:10px">'+esc(st.msg)+'</div>' : '');
+      (st.msg ? '<div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:12px;font-weight:600;padding:10px;border-radius:10px;margin-bottom:10px">${esc(st.msg)}</div>' : '');
 
     if (st.view === "hasil" || st.view === "rekap_admin") {
       var isAdminRekap = (st.view === "rekap_admin");
@@ -9454,12 +9408,12 @@ async function handlePageSave(pageKey, shouldClose){
       host.innerHTML = topBar +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px">' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-            '<b style="font-size:12px">'+(isAdminRekap ? "Rekap Hasil Pendataan Semua Petugas" : "Hasil Pendataan: "+esc(off.nama))+'</b>' +
-            '<input class="pd-in" style="max-width:210px" placeholder="Cari NIK / Nama / Wilayah..." value="'+esc(st.q)+'" onchange="pdSetFilter(\'q\',this.value)">' +
-            (isAdminRekap ? '<select class="pd-sel" style="width:auto" onchange="pdSetFilter(\'petugasF\',this.value)"><option value="ALL">Semua Petugas</option>'+po.map(function(p){return '<option value="'+esc(p)+'"'+(st.petugasF===p?" selected":"")+'>'+esc(p)+'</option>';}).join("")+'</select>' : '') +
+            '<b style="font-size:12px">${(isAdminRekap ? "Rekap Hasil Pendataan Semua Petugas" : "Hasil Pendataan: "+esc(off.nama))}</b>' +
+            '<input class="pd-in" style="max-width:210px" placeholder="Cari NIK / Nama / Wilayah..." value="${esc(st.q)}" onchange="pdSetFilter(\'q\',this.value)">' +
+            (isAdminRekap ? '<select class="pd-sel" style="width:auto" onchange="pdSetFilter(\'petugasF\',this.value)"><option value="ALL">Semua Petugas</option>'+po.map(function(p){return '<option value="${esc(p)}"${(st.petugasF===p?" selected":"")}>${esc(p)}</option>';}).join("")+'</select>' : '') +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button type="button" class="btn" onclick="pdExportCsv('+(isAdminRekap?"false":"true")+')">Ekspor CSV</button>' +
+            '<button type="button" class="btn" onclick="pdExportCsv(${(isAdminRekap?"false":"true")})">Ekspor CSV</button>' +
           '</div>' +
         '</div>' +
         '<div style="width:100%;overflow-x:auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:900px"><thead><tr><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">NIK</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Nama</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Wilayah</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Status</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Catatan</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Petugas</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Waktu</th></tr></thead><tbody>' +
@@ -9471,7 +9425,7 @@ async function handlePageSave(pageKey, shouldClose){
           if (String(x.data.klpDusun || "").trim()) wilayahParts.push(String(x.data.klpDusun).trim());
           if (String(x.data.rtRw || "").trim()) wilayahParts.push(String(x.data.rtRw).trim());
           var wilayahVal = wilayahParts.length ? wilayahParts.join(" / ") : "-";
-          return '<tr><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>'+esc(x.data.nik)+'</b></td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>'+esc(namaVal)+'</b></td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(wilayahVal)+'</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>Sesuai</b></td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(catVal)+'</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(x.log.petugas||"-")+'</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(x.log.waktu||"-")+'</td></tr>';
+          return '<tr><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>${esc(x.data.nik)}</b></td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>${esc(namaVal)}</b></td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(wilayahVal)}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>Sesuai</b></td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(catVal)}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(x.log.petugas||"-")}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(x.log.waktu||"-")}</td></tr>';
         }).join("") : '<tr><td colspan="7" style="text-align:center;padding:14px">Belum ada data berstatus Sesuai.</td></tr>') +
         '</tbody></table></div>';
       return;
@@ -9509,9 +9463,9 @@ async function handlePageSave(pageKey, shouldClose){
       var k = item.k, e = item.entry, d = effectiveRow(item.base, e);
       var catVal = pickCatatan(e);
       var badge = d.isDp4Baru ? ' <span style="padding:1px 6px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:10px;font-weight:700">DP4 Baru</span>' : "";
-      return '<tr><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>'+esc(d.nik)+'</b></td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>'+esc(d.nama)+'</b>'+badge+'</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(d.ttl)+'</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(d.alamat)+'</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(d.tps)+'</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(d.klpDusun)+'</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(d.rtRw)+'</td>' +
-        '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><select class="pd-sel" onchange="pdChgStatus(\''+esc(k)+'\',this.value)">'+sts.map(function(s){return '<option value="'+esc(s)+'"'+(e.status===s?" selected":"")+'>'+esc(s)+'</option>';}).join("")+'</select></td>' +
-        '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><input class="pd-in" placeholder="Catatan lapangan..." value="'+esc(catVal)+'" onchange="pdChgCatatan(\''+esc(k)+'\',this.value)"></td></tr>';
+      return '<tr><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>${esc(d.nik)}</b></td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>${esc(d.nama)}</b>${badge}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(d.ttl)}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(d.alamat)}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(d.tps)}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(d.klpDusun)}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(d.rtRw)}</td>' +
+        '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><select class="pd-sel" onchange="pdChgStatus(\'${esc(k)}\',this.value)">'+sts.map(function(s){return '<option value="${esc(s)}"${(e.status===s?" selected":"")}>${esc(s)}</option>';}).join("")+'</select></td>' +
+        '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><input class="pd-in" placeholder="Catatan lapangan..." value="${esc(catVal)}" onchange="pdChgCatatan(\'${esc(k)}\',this.value)"></td></tr>';
     }).join("") : '<tr><td colspan="9" style="text-align:center;padding:14px">Tidak ada data sesuai filter/penugasan.</td></tr>';
 
     var gandaRows = getGandaAssignedRows(off);
@@ -9520,7 +9474,7 @@ async function handlePageSave(pageKey, shouldClose){
     var gandaHtml =
       '<div id="pilkades-ganda-card" style="background:#fff;border:1px solid #fed7aa;border-radius:10px;padding:10px;margin-top:12px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
-          '<div><b style="font-size:13px;color:#9a3412">Data Ganda Sesuai Penugasan ('+gandaRows.length+')</b><div style="font-size:11px;color:#64748b">Menampilkan '+gandaShown.length+' dari '+gandaRows.length+' data ganda di wilayah tugas '+esc(off.nama)+' (scroll ke bawah di kotak ini untuk memuat lebihnya).</div></div>' +
+          '<div><b style="font-size:13px;color:#9a3412">Data Ganda Sesuai Penugasan (${gandaRows.length})</b><div style="font-size:11px;color:#64748b">Menampilkan ${gandaShown.length} dari ${gandaRows.length} data ganda di wilayah tugas ${esc(off.nama)} (scroll ke bawah di kotak ini untuk memuat lebihnya).</div></div>' +
         '</div>' +
         '<div id="pilkades-ganda-scrollbox" style="width:100%;max-height:460px;overflow:auto;border:1px solid #ffedd5;border-radius:8px"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:960px"><thead><tr>' +
           '<th style="position:sticky;top:0;z-index:2;background:#7c2d12;color:#fff;padding:6px 8px;text-align:left">NIK</th>' +
@@ -9534,12 +9488,12 @@ async function handlePageSave(pageKey, shouldClose){
           var e = g.entry || {};
           var catVal = pickCatatan(e);
           return '<tr>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>'+esc(g.data.nik)+'</b></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>'+esc(g.data.nama)+'</b></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><span style="padding:2px 6px;border-radius:999px;background:#ffedd5;color:#9a3412;font-size:11px;font-weight:700">'+esc(g.tpsSummary)+'</span></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(g.locSummary)+' <span style="color:#64748b">('+esc(g.info)+')</span></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><select class="pd-sel" onchange="pdChgStatus(\''+esc(g.k)+'\',this.value)">'+sts.map(function(s){return '<option value="'+esc(s)+'"'+(e.status===s?" selected":"")+'>'+esc(s)+'</option>';}).join("")+'</select></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><input class="pd-in" placeholder="Catatan ganda..." value="'+esc(catVal)+'" onchange="pdChgCatatan(\''+esc(g.k)+'\',this.value)"></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>${esc(g.data.nik)}</b></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>${esc(g.data.nama)}</b></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><span style="padding:2px 6px;border-radius:999px;background:#ffedd5;color:#9a3412;font-size:11px;font-weight:700">${esc(g.tpsSummary)}</span></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(g.locSummary)} <span style="color:#64748b">(${esc(g.info)})</span></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><select class="pd-sel" onchange="pdChgStatus(\'${esc(g.k)}\',this.value)">'+sts.map(function(s){return '<option value="${esc(s)}"${(e.status===s?" selected":"")}>${esc(s)}</option>';}).join("")+'</select></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><input class="pd-in" placeholder="Catatan ganda..." value="${esc(catVal)}" onchange="pdChgCatatan(\'${esc(g.k)}\',this.value)"></td>' +
           '</tr>';
         }).join("") : '<tr><td colspan="6" style="text-align:center;padding:12px;color:#64748b">Tidak ada data ganda sesuai penugasan wilayah ini.</td></tr>') +
         '</tbody></table></div>' +
@@ -9549,7 +9503,7 @@ async function handlePageSave(pageKey, shouldClose){
     var koreksiHtml =
       '<div style="background:#fff;border:1px solid #fde68a;border-radius:10px;padding:10px;margin-top:12px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
-          '<div><b style="font-size:13px;color:#92400e">Tabel Koreksi Sesuai Penugasan ('+koreksiRows.length+')</b><div style="font-size:11px;color:#64748b">Menampilkan data yang dikoreksi atau berstatus Perlu Perbaikan sesuai wilayah tugas '+esc(off.nama)+'.</div></div>' +
+          '<div><b style="font-size:13px;color:#92400e">Tabel Koreksi Sesuai Penugasan (${koreksiRows.length})</b><div style="font-size:11px;color:#64748b">Menampilkan data yang dikoreksi atau berstatus Perlu Perbaikan sesuai wilayah tugas ${esc(off.nama)}.</div></div>' +
         '</div>' +
         '<div style="width:100%;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:920px"><thead><tr>' +
           '<th style="background:#78350f;color:#fff;padding:6px 8px;text-align:left">NIK</th>' +
@@ -9563,12 +9517,12 @@ async function handlePageSave(pageKey, shouldClose){
           var e = kr.entry || {};
           var catVal = pickCatatan(e);
           return '<tr>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>'+esc(kr.data.nik)+'</b></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>'+esc(kr.data.nama)+'</b></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">TPS '+esc(kr.data.tps)+' / '+esc(kr.data.klpDusun)+' / '+esc(kr.data.rtRw)+'</td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><select class="pd-sel" onchange="pdChgStatus(\''+esc(kr.k)+'\',this.value)">'+sts.map(function(s){return '<option value="'+esc(s)+'"'+(e.status===s?" selected":"")+'>'+esc(s)+'</option>';}).join("")+'</select></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><input class="pd-in" placeholder="Catatan koreksi..." value="'+esc(catVal)+'" onchange="pdChgCatatan(\''+esc(kr.k)+'\',this.value)"></td>' +
-            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">'+esc(e.petugas||"-")+' • '+esc(e.waktu||"-")+'</td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>${esc(kr.data.nik)}</b></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><b>${esc(kr.data.nama)}</b></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">TPS ${esc(kr.data.tps)} / ${esc(kr.data.klpDusun)} / ${esc(kr.data.rtRw)}</td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><select class="pd-sel" onchange="pdChgStatus(\'${esc(kr.k)}\',this.value)">'+sts.map(function(s){return '<option value="${esc(s)}"${(e.status===s?" selected":"")}>${esc(s)}</option>';}).join("")+'</select></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0"><input class="pd-in" placeholder="Catatan koreksi..." value="${esc(catVal)}" onchange="pdChgCatatan(\'${esc(kr.k)}\',this.value)"></td>' +
+            '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(e.petugas||"-")} • ${esc(e.waktu||"-")}</td>' +
           '</tr>';
         }).join("") : '<tr><td colspan="6" style="text-align:center;padding:12px;color:#64748b">Belum ada data koreksi sesuai penugasan wilayah ini.</td></tr>') +
         '</tbody></table></div>' +
@@ -9576,38 +9530,38 @@ async function handlePageSave(pageKey, shouldClose){
 
     host.innerHTML = topBar +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px">' +
-        '<div><b>Petugas:</b> '+esc(off.nama)+' | <b>Tugas:</b> TPS ['+esc(off.tps||"Semua")+'] • Dusun ['+esc(off.dusun||"Semua")+'] • RT/RW ['+esc(off.rtRw||"Semua")+']</div>' +
+        '<div><b>Petugas:</b> ${esc(off.nama)} | <b>Tugas:</b> TPS [${esc(off.tps||"Semua")}] • Dusun [${esc(off.dusun||"Semua")}] • RT/RW [${esc(off.rtRw||"Semua")}]</div>' +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-    '<select class="pd-sel" style="width:auto;min-height:32px;font-size:12px" onchange="pdSetOff(this.value)">'+asg.officers.map(function(o){return '<option value="'+esc(o.id)+'"'+(o.id===off.id?" selected":"")+'>'+esc(o.nama)+'</option>';}).join("")+'</select>' +
+    '<select class="pd-sel" style="width:auto;min-height:32px;font-size:12px" onchange="pdSetOff(this.value)">'+asg.officers.map(function(o){return '<option value="${esc(o.id)}"${(o.id===off.id?" selected":"")}>${esc(o.nama)}</option>';}).join("")+'</select>' +
     ((off.role === "ADMIN" && off.id === "ALL") ?
       '<select class="pd-sel" style="width:auto;min-height:32px;font-size:12px;font-weight:600" onchange="pdSetBulkStatus(this.value)">' +
       '<option value="">Ubah Semua Status...</option>' +
-      ["Belum Didata","Sesuai","Perlu Perbaikan","TMS"].map(function(s){return '<option value="'+esc(s)+'"'+(pdBulkStatus===s?" selected":"")+'>'+esc(s)+'</option>';}).join("") +
+      ["Belum Didata","Sesuai","Perlu Perbaikan","TMS"].map(function(s){return '<option value="${esc(s)}"${(pdBulkStatus===s?" selected":"")}>${esc(s)}</option>';}).join("") +
       '</select>' : '') +
     '</div>' +
       '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px">' +
-        '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center"><b style="display:block;font-size:17px">'+rows.length+'</b><span style="font-size:11px;color:#64748b">Tugas Wilayah</span></div>' +
-        '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center"><b style="display:block;font-size:17px">'+belum+'</b><span style="font-size:11px;color:#64748b">Belum Didata</span></div>' +
-        '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center"><b style="display:block;font-size:17px;color:#16a34a">'+sesuai+'</b><span style="font-size:11px;color:#64748b">Sesuai</span></div>' +
-        '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center"><b style="display:block;font-size:17px;color:#d97706">'+ubah+'</b><span style="font-size:11px;color:#64748b">Perbaikan / TMS</span></div>' +
+        '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center"><b style="display:block;font-size:17px">${rows.length}</b><span style="font-size:11px;color:#64748b">Tugas Wilayah</span></div>' +
+        '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center"><b style="display:block;font-size:17px">${belum}</b><span style="font-size:11px;color:#64748b">Belum Didata</span></div>' +
+        '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center"><b style="display:block;font-size:17px;color:#16a34a">${sesuai}</b><span style="font-size:11px;color:#64748b">Sesuai</span></div>' +
+        '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;text-align:center"><b style="display:block;font-size:17px;color:#d97706">${ubah}</b><span style="font-size:11px;color:#64748b">Perbaikan / TMS</span></div>' +
       '</div>' +
       '<div style="display:grid;grid-template-columns:2fr repeat(4,1fr) auto;gap:8px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px">' +
-        '<input class="pd-in" placeholder="Cari NIK / Nama / Alamat (tekan Enter/keluar kotak)..." value="'+esc(st.q)+'" onchange="pdSetFilter(\'q\',this.value)">' +
-        '<select class="pd-sel" onchange="pdSetFilter(\'statusF\',this.value)"><option value="ALL">Semua Status</option>'+sts.map(function(s){return '<option value="'+esc(s)+'"'+(st.statusF===s?" selected":"")+'>'+esc(s)+'</option>';}).join("")+'</select>' +
-        '<select class="pd-sel" onchange="pdSetFilter(\'tps\',this.value)"><option value="ALL">Semua TPS</option>'+Object.keys(tS).sort(cmpNat).map(function(t){return '<option value="'+esc(t)+'"'+(st.tps===t?" selected":"")+'>TPS '+esc(t)+'</option>';}).join("")+'</select>' +
-        '<select class="pd-sel" onchange="pdSetFilter(\'dusun\',this.value)"><option value="ALL">Semua Dusun</option>'+Object.keys(dS).sort(cmpNat).map(function(d){return '<option value="'+esc(d)+'"'+(st.dusun===d?" selected":"")+'>'+esc(d)+'</option>';}).join("")+'</select>' +
-        '<select class="pd-sel" onchange="pdSetFilter(\'rtRw\',this.value)"><option value="ALL">Semua RT/RW</option>'+Object.keys(rS).sort(cmpNat).map(function(x){return '<option value="'+esc(x)+'"'+(st.rtRw===x?" selected":"")+'>RT/RW '+esc(x)+'</option>';}).join("")+'</select>' +
+        '<input class="pd-in" placeholder="Cari NIK / Nama / Alamat (tekan Enter/keluar kotak)..." value="${esc(st.q)}" onchange="pdSetFilter(\'q\',this.value)">' +
+        '<select class="pd-sel" onchange="pdSetFilter(\'statusF\',this.value)"><option value="ALL">Semua Status</option>'+sts.map(function(s){return '<option value="${esc(s)}"${(st.statusF===s?" selected":"")}>${esc(s)}</option>';}).join("")+'</select>' +
+        '<select class="pd-sel" onchange="pdSetFilter(\'tps\',this.value)"><option value="ALL">Semua TPS</option>'+Object.keys(tS).sort(cmpNat).map(function(t){return '<option value="${esc(t)}"${(st.tps===t?" selected":"")}>TPS ${esc(t)}</option>';}).join("")+'</select>' +
+        '<select class="pd-sel" onchange="pdSetFilter(\'dusun\',this.value)"><option value="ALL">Semua Dusun</option>'+Object.keys(dS).sort(cmpNat).map(function(d){return '<option value="${esc(d)}"${(st.dusun===d?" selected":"")}>${esc(d)}</option>';}).join("")+'</select>' +
+        '<select class="pd-sel" onchange="pdSetFilter(\'rtRw\',this.value)"><option value="ALL">Semua RT/RW</option>'+Object.keys(rS).sort(cmpNat).map(function(x){return '<option value="${esc(x)}"${(st.rtRw===x?" selected":"")}>RT/RW ${esc(x)}</option>';}).join("")+'</select>' +
         '<button type="button" class="btn" onclick="pdResetFilter()">Reset</button>' +
       '</div>' +
       (st.openAddDp4 ? buildAddDp4Html() : '') +
       buildPerbaikan13Html() +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;margin-bottom:8px">' +
-        '<span style="font-size:12px;color:#334155">Menampilkan <b>'+shown.length+'</b> dari <b>'+filtered.length+'</b> data pemilih</span>' +
-        '<button type="button" onclick="pdToggleAddDp4()" style="min-height:32px;padding:0 12px;border:1px solid #2563eb;background:'+(st.openAddDp4?"#1d4ed8":"#eff6ff")+';color:'+(st.openAddDp4?"#fff":"#1d4ed8")+';border-radius:8px;font-weight:700;cursor:pointer">+ Tambah Pemilih DP4</button>' +
+        '<span style="font-size:12px;color:#334155">Menampilkan <b>${shown.length}</b> dari <b>${filtered.length}</b> data pemilih</span>' +
+        '<button type="button" onclick="pdToggleAddDp4()" style="min-height:32px;padding:0 12px;border:1px solid #2563eb;background:${(st.openAddDp4?"#1d4ed8":"#eff6ff")};color:${(st.openAddDp4?"#fff":"#1d4ed8")};border-radius:8px;font-weight:700;cursor:pointer">+ Tambah Pemilih DP4</button>' +
       '</div>' +
-      '<div style="width:100%;overflow-x:auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:1000px"><thead><tr><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">NIK</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Nama</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">TTL</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Alamat</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">TPS</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Klp Dusun</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">RT/RW</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Status</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Catatan</th></tr></thead><tbody>'+tbody+'</tbody></table>' +
-      (filtered.length > shown.length ? '<div style="text-align:center;padding:8px"><button type="button" class="btn" onclick="pdMoreRows()">Tampilkan 25 Data Berikutnya ('+shown.length+' / '+filtered.length+')</button></div>' : '') +
+      '<div style="width:100%;overflow-x:auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:1000px"><thead><tr><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">NIK</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Nama</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">TTL</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Alamat</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">TPS</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Klp Dusun</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">RT/RW</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Status</th><th style="background:#0f172a;color:#fff;padding:7px 8px;text-align:left">Catatan</th></tr></thead><tbody>${tbody}</tbody></table>' +
+      (filtered.length > shown.length ? '<div style="text-align:center;padding:8px"><button type="button" class="btn" onclick="pdMoreRows()">Tampilkan 25 Data Berikutnya (${shown.length} / ${filtered.length})</button></div>' : '') +
       '</div>' +
       gandaHtml +
       koreksiHtml;
