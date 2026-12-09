@@ -972,6 +972,7 @@ const officeGroups=[
  ['ADMINISTRASI SISTEM',[
    ['Notifikasi','♧'],
    ['Pengguna & Hak Akses','♙'],
+    ['Kelola Akun Petugas','⚙'],
    ['Log Aktivitas','◴'],
    ['Pengaturan Sistem','⚙'],
    ['Pengaturan Hosting','☁']
@@ -1391,7 +1392,7 @@ function rekapKehadiranCetak(){
       buatTabel(data.headers,data.rows)+
       '<h3>Ringkasan Kategori</h3>'+
       buatTabel(data.ringkasanHeaders,data.ringkasanRows)+
-      '</body>'+
+      </body>'+
     '</html>';
   jendela.onload=function(){
     jendela.focus();
@@ -9726,6 +9727,280 @@ async function handlePageSave(pageKey, shouldClose){
       return res;
     };
   }
+})();
+</script>
+<script id="pilkades-akun-petugas-manager">
+(function () {
+  const STORAGE_KEY_AKUN = "PILKADES_AKUN_PETUGAS_V1";
+  const AKUN_DEFAULT = [
+    { username: "admin", password: "123", nama: "Administrator Panitia", mode: "office" },
+    { username: "safwannezra", password: "123", nama: "Safwan (Panitia / Admin)", mode: "office" },
+    { username: "kpps001", password: "123", nama: "Petugas KPPS TPS 001", mode: "kpps" }
+  ];
+
+  function muatDaftarAkun() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_AKUN);
+      if (!raw) {
+        localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(AKUN_DEFAULT));
+        return AKUN_DEFAULT.slice();
+      }
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(AKUN_DEFAULT));
+        return AKUN_DEFAULT.slice();
+      }
+      return parsed;
+    } catch (_) {
+      return AKUN_DEFAULT.slice();
+    }
+  }
+
+  function simpanDaftarAkun(list) {
+    const bersih = (Array.isArray(list) ? list : [])
+      .map(item => ({
+        username: String((item && item.username) || "").trim(),
+        password: String((item && item.password) || ""),
+        nama: String((item && item.nama) || "").trim() || String((item && item.username) || "").trim(),
+        mode: (item && item.mode) === "kpps" ? "kpps" : "office"
+      }))
+      .filter(item => item.username.length > 0 && item.password.length > 0);
+    try {
+      localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(bersih.length ? bersih : AKUN_DEFAULT));
+    } catch (_) {}
+    return bersih.length ? bersih : AKUN_DEFAULT.slice();
+  }
+
+  function escHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  window.pilkadesAmbilDaftarAkun = muatDaftarAkun;
+  window.pilkadesSimpanDaftarAkun = simpanDaftarAkun;
+
+  window.pilkadesIsiFormEditAkun = function (idx) {
+    const daftar = muatDaftarAkun();
+    const item = daftar[idx];
+    if (!item) return;
+    const fUser = document.getElementById("akunPetugasUsername");
+    const fPass = document.getElementById("akunPetugasPassword");
+    const fNama = document.getElementById("akunPetugasNama");
+    const fMode = document.getElementById("akunPetugasMode");
+    const fEditIdx = document.getElementById("akunPetugasEditIndex");
+    if (fUser) fUser.value = item.username;
+    if (fPass) fPass.value = item.password;
+    if (fNama) fNama.value = item.nama;
+    if (fMode) fMode.value = item.mode;
+    if (fEditIdx) fEditIdx.value = String(idx);
+    if (fUser) fUser.focus();
+  };
+
+  window.pilkadesResetFormAkun = function () {
+    const fUser = document.getElementById("akunPetugasUsername");
+    const fPass = document.getElementById("akunPetugasPassword");
+    const fNama = document.getElementById("akunPetugasNama");
+    const fMode = document.getElementById("akunPetugasMode");
+    const fEditIdx = document.getElementById("akunPetugasEditIndex");
+    if (fUser) fUser.value = "";
+    if (fPass) fPass.value = "";
+    if (fNama) fNama.value = "";
+    if (fMode) fMode.value = "office";
+    if (fEditIdx) fEditIdx.value = "-1";
+  };
+
+  window.pilkadesSimpanAkunDariForm = function (ev) {
+    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+    const fUser = document.getElementById("akunPetugasUsername");
+    const fPass = document.getElementById("akunPetugasPassword");
+    const fNama = document.getElementById("akunPetugasNama");
+    const fMode = document.getElementById("akunPetugasMode");
+    const fEditIdx = document.getElementById("akunPetugasEditIndex");
+
+    const username = ((fUser && fUser.value) || "").trim();
+    const password = ((fPass && fPass.value) || "").trim();
+    const nama = ((fNama && fNama.value) || "").trim() || username;
+    const modeVal = ((fMode && fMode.value) || "office") === "kpps" ? "kpps" : "office";
+    const editIdx = fEditIdx ? Number(fEditIdx.value) : -1;
+
+    if (!username || !password) {
+      if (typeof window.toast === "function") window.toast("Username dan password wajib diisi.");
+      return;
+    }
+
+    const daftar = muatDaftarAkun();
+    const duplikat = daftar.findIndex((x, i) => x.username.toLowerCase() === username.toLowerCase() && i !== editIdx);
+    if (duplikat >= 0) {
+      if (typeof window.toast === "function") window.toast("Username '" + username + "' sudah digunakan.");
+      return;
+    }
+
+    const dataBaru = { username, password, nama, mode: modeVal };
+    if (editIdx >= 0 && editIdx < daftar.length) {
+      daftar[editIdx] = dataBaru;
+    } else {
+      daftar.push(dataBaru);
+    }
+
+    simpanDaftarAkun(daftar);
+    if (typeof window.toast === "function") {
+      window.toast(editIdx >= 0 ? "Akun petugas berhasil diperbarui." : "Akun petugas baru berhasil ditambahkan.");
+    }
+    if (typeof window.render === "function") window.render();
+  };
+
+  window.pilkadesHapusAkun = function (idx) {
+    const daftar = muatDaftarAkun();
+    if (daftar.length <= 1) {
+      if (typeof window.toast === "function") window.toast("Minimal harus tersisa 1 akun petugas aktif.");
+      return;
+    }
+    daftar.splice(idx, 1);
+    simpanDaftarAkun(daftar);
+    if (typeof window.toast === "function") window.toast("Akun petugas dihapus.");
+    if (typeof window.render === "function") window.render();
+  };
+
+  window.pilkadesResetAkunDefault = function () {
+    simpanDaftarAkun(AKUN_DEFAULT);
+    if (typeof window.toast === "function") window.toast("Daftar akun dikembalikan ke bawaan awal.");
+    if (typeof window.render === "function") window.render();
+  };
+
+  function renderHalamanKelolaAkunPetugas() {
+    const c = document.getElementById("content");
+    if (!c) return;
+    const daftar = muatDaftarAkun();
+
+    const rowsHtml = daftar.map((item, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><b>${escHtml(item.username)}</b></td>
+        <td><code>${escHtml(item.password)}</code></td>
+        <td>${escHtml(item.nama)}</td>
+        <td><span class="state ${item.mode === "office" ? "ok" : "wait"}">${item.mode === "office" ? "PANITIA KANTOR" : "PETUGAS KPPS / TPS"}</span></td>
+        <td style="white-space:nowrap;display:flex;gap:6px;">
+          <button type="button" class="btn" onclick="pilkadesIsiFormEditAkun(${idx})">Ubah</button>
+          <button type="button" class="btn" onclick="pilkadesHapusAkun(${idx})">Hapus</button>
+        </td>
+      </tr>
+    `).join("");
+
+    c.innerHTML = `
+      <div class="head">
+        <div>
+          <div class="over">ADMINISTRASI SISTEM • AUTENTIKASI LOGIN</div>
+          <h1>Kelola Akun Petugas</h1>
+          <div class="sub">Atur username, password, nama tampilan, dan mode akses petugas untuk login dari halaman utama.</div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn" onclick="pilkadesResetAkunDefault()">Reset Akun Bawaan</button>
+        </div>
+      </div>
+
+      <div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start;">
+        <div class="panel" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;">
+          <h3 style="margin:0 0 12px;font-size:1rem;">Tambah / Ubah Akun Petugas</h3>
+          <form onsubmit="pilkadesSimpanAkunDariForm(event)" style="display:flex;flex-direction:column;gap:12px;">
+            <input type="hidden" id="akunPetugasEditIndex" value="-1" />
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Username Login</label>
+              <input type="text" id="akunPetugasUsername" required placeholder="Contoh: safwannezra" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Password Login</label>
+              <input type="text" id="akunPetugasPassword" required placeholder="Masukkan password akun" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Nama Tampilan Petugas</label>
+              <input type="text" id="akunPetugasNama" placeholder="Contoh: Safwan / Ketua KPPS" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Mode Kerja Saat Login</label>
+              <select id="akunPetugasMode" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+                <option value="office">Panitia Kantor (office)</option>
+                <option value="kpps">Petugas KPPS / TPS (kpps)</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+              <button type="submit" class="btn primary">Simpan Akun</button>
+              <button type="button" class="btn" onclick="pilkadesResetFormAkun()">Bersihkan Form</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;">
+          <h3 style="margin:0 0 12px;font-size:1rem;">Daftar Akun Terdaftar (${daftar.length})</h3>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Username</th>
+                  <th>Password</th>
+                  <th>Nama Petugas</th>
+                  <th>Mode</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <p class="sub" style="margin-top:10px;font-size:12px;color:#64748b;">
+            Akun disimpan di <code>localStorage</code> browser (<code>PILKADES_AKUN_PETUGAS_V1</code>).
+          </p>
+        </div>
+      </div>
+      <div class="foot">Pilkades Digital · Manajemen Akun Petugas</div>
+    `;
+  }
+
+  function terapkanSesiLoginPetugas() {
+    try {
+      const loginOk = sessionStorage.getItem("pilkades_petugas_login_ok");
+      const sesiRole = sessionStorage.getItem("pilkades_petugas_role");
+      const sesiNama = sessionStorage.getItem("pilkades_petugas_nama");
+      const sesiUser = sessionStorage.getItem("pilkades_petugas_user");
+      if (loginOk === "1" && (sesiRole === "office" || sesiRole === "kpps")) {
+        if (typeof window.mode !== "undefined" && window.mode !== sesiRole && typeof window.setMode === "function") {
+          window.setMode(sesiRole);
+        }
+        const elUser = document.getElementById("username");
+        const elRole = document.getElementById("role");
+        const elAvatar = document.getElementById("avatar");
+        const labelNama = sesiNama || sesiUser || (sesiRole === "office" ? "Administrator Panitia" : "Petugas KPPS TPS 001");
+        if (elUser) elUser.textContent = labelNama;
+        if (elRole) elRole.textContent = sesiUser ? ("User: " + sesiUser) : (sesiRole === "office" ? "Admin Kantor" : "Ketua KPPS");
+        if (elAvatar && labelNama) {
+          const initials = labelNama.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+          if (initials) elAvatar.textContent = initials;
+        }
+      }
+    } catch (_) {}
+  }
+
+  muatDaftarAkun();
+
+  const origRender = typeof window.render === "function" ? window.render : null;
+  if (origRender) {
+    window.render = function () {
+      origRender.apply(this, arguments);
+      terapkanSesiLoginPetugas();
+      if (window.page === "Kelola Akun Petugas") {
+        renderHalamanKelolaAkunPetugas();
+      }
+    };
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    terapkanSesiLoginPetugas();
+    if (window.page === "Kelola Akun Petugas") {
+      renderHalamanKelolaAkunPetugas();
+    }
+  });
 })();
 </script>
 </body></html>
