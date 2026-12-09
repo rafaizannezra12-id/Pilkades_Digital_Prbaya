@@ -1043,6 +1043,25 @@
     try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
   }
 
+  function bersihkanTeksMemuatCalon() {
+    if (!document.body) return;
+    Array.from(document.querySelectorAll("p, div, span, h1, h2, h3, h4, small, b, strong, label")).forEach((el) => {
+      if (el.closest("#pilkades-polling-top-section")) return;
+      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (/memuat\s+data\s+calon\s+kepala\s+desa/i.test(t) && t.length < 120) {
+        if (el.children.length === 0) {
+          el.remove();
+        } else {
+          Array.from(el.childNodes).forEach((node) => {
+            if (node.nodeType === Node.TEXT_NODE && /memuat\s+data\s+calon\s+kepala\s+desa/i.test(node.textContent || "")) {
+              node.textContent = "";
+            }
+          });
+        }
+      }
+    });
+  }
+
   function bersihkanBlokJudulLama() {
     Array.from(document.querySelectorAll("h1, h2, p, div, section")).forEach((el) => {
       if (el.closest("#pilkades-polling-top-section, header, nav")) return;
@@ -1124,6 +1143,7 @@
   function pastikanDaftarCalonDirender() {
     if (!document.body) return;
     bersihkanBlokJudulLama();
+    bersihkanTeksMemuatCalon();
 
     const section = cariWadahPollingPalingAtas();
     const headerTema = buatHeaderTemaPolling();
@@ -1167,13 +1187,7 @@
       section.appendChild(areaShare);
     }
 
-    Array.from(document.querySelectorAll("p, div, span, h2, h3")).forEach((el) => {
-      if (el.closest("#pilkades-polling-top-section")) return;
-      const t = (el.textContent || "").trim();
-      if (/memuat data calon kepala desa/i.test(t) && t.length < 80) {
-        el.remove();
-      }
-    });
+    bersihkanTeksMemuatCalon();
   }
 
   function cocokkanCalonDariTeks(teks) {
@@ -1330,7 +1344,9 @@
 
   function pasangPenjagaTampilan() {
     const observer = new MutationObserver(() => {
-      if (dataRekapTerakhir && !sedangUpdate) terapkanRekap(dataRekapTerakhir);
+      if (sedangUpdate) return;
+      bersihkanTeksMemuatCalon();
+      if (dataRekapTerakhir) terapkanRekap(dataRekapTerakhir);
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
