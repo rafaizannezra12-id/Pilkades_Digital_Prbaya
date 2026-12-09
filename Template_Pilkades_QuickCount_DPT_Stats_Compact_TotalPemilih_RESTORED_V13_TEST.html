@@ -7148,9 +7148,194 @@ async function pilkadesUnggahDPTKeCloud(records){
   }
   return true;
 }
+let pilkadesSinkronKVTerapan=false;
+let pilkadesSinkronKVTerpasang=false;
+let pilkadesSinkronIDBTerapan=false;
+function pilkadesKVDiabaikan(key){
+  return /^(pilkades_active_user|pilkades_session_user|pilkades_logged_in)$/i.test(String(key)) ||
+    /token|password|secret|auth-session/i.test(String(key));
+}
+async function pilkadesSinkronLocalStorage(){
+  const client=window.__pilkadesSupabase;
+  const auth=await client.auth.getUser();
+  const user=auth && auth.data && auth.data.user;
+  if(auth.error || !user)throw new Error('Sesi pengguna tidak tersedia untuk sinkronisasi.');
+  const lokal=[];
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(!key || pilkadesKVDiabaikan(key))continue;
+    const value=localStorage.getItem(key);
+    if(value!==null)lokal.push({key,value});
+  }
+  const hasil=await client.from('pilkades_data_sync')
+    .select('record_id,data')
+    .eq('pemilik_id',user.id)
+    .eq('nama_database','localStorage')
+    .eq('nama_tabel','kv')
+    .range(0,9999);
+  if(hasil.error)throw hasil.error;
+  const cloud=new Map((hasil.data||[]).map(x=>[x.record_id,x.data]));
+  const kirim=[];
+  pilkadesSinkronKVTerapan=true;
+  try{
+    for(const item of lokal){
+      if(cloud.has(item.key))continue;
+      kirim.push({
+        pemilik_id:user.id,nama_database:'localStorage',
+        nama_tabel:'kv',record_id:item.key,
+        data:{value:item.value,deleted:false},
+        diperbarui_pada:new Date().toISOString()
+      });
+    }
+    for(const [key,data] of cloud){
+      if(!data || data.deleted) localStorage.removeItem(key);
+      else if(typeof data.value==='string') localStorage.setItem(key,data.value);
+    }
+  }finally{pilkadesSinkronKVTerapan=false;}
+  for(let i=0;i<kirim.length;i+=100){
+    const up=await client.from('pilkades_data_sync').upsert(
+      kirim.slice(i,i+100),
+      {onConflict:'pemilik_id,nama_database,nama_tabel,record_id'}
+    );
+    if(up.error)throw up.error;
+  }
+  if(!pilkadesSinkronKVTerpasang){
+    const asliSet=Storage.prototype.setItem;
+    const asliRemove=Storage.prototype.removeItem;
+    Storage.prototype.setItem=function(key,value){
+      const hasilSet=asliSet.call(this,key,value);
+      if(this===window.localStorage && !pilkadesSinkronKVTerapan && !pilkadesKVDiabaikan(key)){
+        pilkadesSimpanSatuKV(String(key),String(value)).catch(e=>console.error('Sinkronisasi pengaturan:',e));
+      }
+      return hasilSet;
+    };
+    Storage.prototype.removeItem=function(key){
+      const hasilRemove=asliRemove.call(this,key);
+      if(this===window.localStorage && !pilkadesSinkronKVTerapan && !pilkadesKVDiabaikan(key)){
+        pilkadesHapusSatuKV(String(key)).catch(e=>console.error('Sinkronisasi penghapusan:',e));
+      }
+      return hasilRemove;
+    };
+    pilkadesSinkronKVTerpasang=true;
+  }
+}
+async function pilkadesSimpanSatuKV(key,value){
+  if(pilkadesSinkronKVTerapan)return;
+  const client=window.__pilkadesSupabase;
+  const auth=await client.auth.getUser();
+  if(auth.error || !auth.data.user)return;
+  const hasil=await client.from('pilkades_data_sync').upsert({
+    pemilik_id:auth.data.user.id,nama_database:'localStorage',
+    nama_tabel:'kv',record_id:key,data:{value,deleted:false},
+    diperbarui_pada:new Date().toISOString()
+  },{onConflict:'pemilik_id,nama_database,nama_tabel,record_id'});
+  if(hasil.error)throw hasil.error;
+}
+async function pilkadesHapusSatuKV(key){
+  const client=window.__pilkadesSupabase;
+  const auth=await client.auth.getUser();
+  if(auth.error || !auth.data.user)return;
+  const hasil=await client.from('pilkades_data_sync').upsert({
+    pemilik_id:auth.data.user.id,nama_database:'localStorage',
+    nama_tabel:'kv',record_id:key,data:{deleted:true},
+    diperbarui_pada:new Date().toISOString()
+  },{onConflict:'pemilik_id,nama_database,nama_tabel,record_id'});
+  if(hasil.error)throw hasil.error;
+}
+async function pilkadesAmbilStorePetugas(db,nama){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction([nama],'readonly');
+    const req=tx.objectStore(nama).getAll();
+    req.onsuccess=()=>resolve(req.result||[]);
+    req.onerror=()=>reject(req.error||new Error('Gagal membaca '+nama));
+    tx.onerror=()=>reject(tx.error||new Error('Gagal membaca database petugas.'));
+  });
+}
+async function pilkadesSimpanStorePetugas(db,nama,data){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction([nama],'readwrite');
+    const store=tx.objectStore(nama);
+    store.clear();
+    (data||[]).forEach(x=>store.put(x));
+    tx.oncomplete=()=>resolve(true);
+    tx.onerror=()=>reject(tx.error||new Error('Gagal menyimpan '+nama));
+    tx.onabort=()=>reject(tx.error||new Error('Penyimpanan '+nama+' dibatalkan.'));
+  });
+}
+async function pilkadesUnggahSnapshotPetugas(){
+  const client=window.__pilkadesSupabase;
+  const auth=await client.auth.getUser();
+  const user=auth && auth.data && auth.data.user;
+  if(auth.error || !user)return;
+  const db=await bukaDatabasePetugasKPPS();
+  try{
+    for(const nama of ['petugas','penugasan','riwayat','akun']){
+      const data=await pilkadesAmbilStorePetugas(db,nama);
+      const up=await client.from('pilkades_data_sync').upsert({
+        pemilik_id:user.id,nama_database:'PilkadesPetugasKPPSDB',
+        nama_tabel:nama,record_id:'__snapshot__',data,
+        diperbarui_pada:new Date().toISOString()
+      },{onConflict:'pemilik_id,nama_database,nama_tabel,record_id'});
+      if(up.error)throw up.error;
+    }
+  }finally{db.close();}
+}
+async function pilkadesSinkronPetugasKPPS(){
+  const client=window.__pilkadesSupabase;
+  const auth=await client.auth.getUser();
+  const user=auth && auth.data && auth.data.user;
+  if(auth.error || !user)throw new Error('Sesi Supabase tidak ditemukan.');
+  const db=await bukaDatabasePetugasKPPS();
+  try{
+    for(const nama of ['petugas','penugasan','riwayat','akun']){
+      const hasil=await client.from('pilkades_data_sync')
+        .select('data')
+        .eq('pemilik_id',user.id)
+        .eq('nama_database','PilkadesPetugasKPPSDB')
+        .eq('nama_tabel',nama)
+        .eq('record_id','__snapshot__')
+        .maybeSingle();
+      if(hasil.error)throw hasil.error;
+      if(hasil.data && Array.isArray(hasil.data.data)){
+        pilkadesSinkronIDBTerapan=true;
+        await pilkadesSimpanStorePetugas(db,nama,hasil.data.data);
+        pilkadesSinkronIDBTerapan=false;
+      }else{
+        const lokal=await pilkadesAmbilStorePetugas(db,nama);
+        if(lokal.length){
+          const up=await client.from('pilkades_data_sync').upsert({
+            pemilik_id:user.id,nama_database:'PilkadesPetugasKPPSDB',
+            nama_tabel:nama,record_id:'__snapshot__',data:lokal,
+            diperbarui_pada:new Date().toISOString()
+          },{onConflict:'pemilik_id,nama_database,nama_tabel,record_id'});
+          if(up.error)throw up.error;
+        }
+      }
+    }
+  }finally{pilkadesSinkronIDBTerapan=false;db.close();}
+}
+function pilkadesPasangPantauPetugasKPPS(){
+  if(window.__pilkadesPantauIDB)return;
+  window.__pilkadesPantauIDB=true;
+  const transaksiAsli=IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction=function(){
+    const tx=transaksiAsli.apply(this,arguments);
+    if(this.name==='PilkadesPetugasKPPSDB' && arguments[1]==='readwrite'){
+      tx.addEventListener('complete',()=>{
+        if(!pilkadesSinkronIDBTerapan && window.__pilkadesSupabase){
+          pilkadesUnggahSnapshotPetugas().catch(e=>console.error('Sinkronisasi petugas KPPS:',e));
+        }
+      });
+    }
+    return tx;
+  };
+}
 async function pilkadesSinkronDPTSaatLogin(){
   const client=window.__pilkadesSupabase;
   if(!client)return false;
+  await pilkadesSinkronLocalStorage();
+  await pilkadesSinkronPetugasKPPS();
+  pilkadesPasangPantauPetugasKPPS();
   const auth=await client.auth.getUser();
   const user=auth && auth.data && auth.data.user;
   if(auth.error || !user)throw new Error('Sesi Supabase tidak ditemukan.');
