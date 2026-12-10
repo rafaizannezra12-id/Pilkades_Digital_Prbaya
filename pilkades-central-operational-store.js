@@ -5,6 +5,7 @@
   var versions = { daftar_tps: new Map(), dptb: new Map(), dpt_aktif: new Map() };
   var dptActiveMap = new Map();
   var ready = false;
+  var initializing = null;
   var initializedToken = "";
   var dptbRows = [];
   var dptbMap = new Map();
@@ -129,6 +130,14 @@
     var tokenNow = "";
     try { tokenNow = sessionStorage.getItem("pilkades_session_token") || ""; } catch (_) {}
     if (ready && initializedToken === tokenNow && tokenNow) return true;
+    if (initializing) return initializing;
+    initializing = initializeOnce(user).finally(function () { initializing = null; });
+    return initializing;
+  }
+  async function initializeOnce(user) {
+    var tokenNow = "";
+    try { tokenNow = sessionStorage.getItem("pilkades_session_token") || ""; } catch (_) {}
+    if (ready && initializedToken === tokenNow && tokenNow) return true;
     if (ready && initializedToken !== tokenNow) reset();
     if (!api) throw new Error("Modul Supabase belum dimuat.");
     var mode = String(user && user.mode || "").toLowerCase();
@@ -216,6 +225,7 @@
   }
   function reset() {
     ready = false;
+    initializing = null;
     initializedToken = "";
     dptbRows = [];
     dptbMap = new Map();
