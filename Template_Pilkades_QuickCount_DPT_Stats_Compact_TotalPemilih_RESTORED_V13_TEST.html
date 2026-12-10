@@ -6507,7 +6507,7 @@ async function petugasSimpanIdentitas(data){
   if(jenisKelamin&&!["L","P"].includes(jenisKelamin))throw new Error("Jenis kelamin harus L atau P.");
   const api=window.PilkadesSupabaseData;
   const rows=await api.listAll("penugasan_petugas",{pageSize:300});
-  const existing=rows.find(x=>x&&x.data&&x.data.record_type==="petugas"&&String(x.data.nik)===nik);
+  const existing=rows.find(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="petugas"&&String(x.data.nik)===nik);
   const old=existing&&existing.data||{},now=new Date().toISOString();
   const record={id:old.id||petugasBuatId(),nama:nama,nik:nik,jenisKelamin:jenisKelamin,dibuatPada:old.dibuatPada||now,diperbaruiPada:now};
   ["tempatLahir","tanggalLahir","alamat","nomorHP"].forEach(k=>{record[k]=Object.prototype.hasOwnProperty.call(data,k)?String(data[k]??"").trim():(old[k]||"");});
@@ -6546,7 +6546,7 @@ async function petugasTetapkanPenugasan(tpsId,slotKey,petugasId){
   const api=window.PilkadesSupabaseData;
   const rows=await api.listAll("penugasan_petugas",{pageSize:300});
   const all=rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="penugasan").map(x=>({key:String(x.record_key),version:Number(x.version)||0,data:x.data}));
-  const identities=rows.filter(x=>x&&x.data&&x.data.record_type==="petugas").map(x=>x.data);
+  const identities=rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="petugas").map(x=>x.data);
   if(!identities.some(x=>String(x.id)===String(petugasId)))throw new Error("Identitas petugas tidak ditemukan.");
   const active=all.filter(x=>x.data.status==="Aktif");
   const other=active.find(x=>String(x.data.petugasId)===String(petugasId)&&!(String(x.data.tpsId)===String(tpsId)&&x.data.slotKey===slotKey));
@@ -6593,7 +6593,7 @@ async function petugasNonaktifkanPenugasan(petugasId){
 async function petugasAmbilPenugasanTPS(tpsId){
   if(!tpsId)throw new Error("ID TPS wajib diisi.");
   const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
-  return rows.filter(x=>x&&x.data&&x.data.record_type==="penugasan"&&String(x.data.tpsId)===String(tpsId))
+  return rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="penugasan"&&String(x.data.tpsId)===String(tpsId))
     .map(x=>x.data).sort((a,b)=>String(a.mulaiPada||"").localeCompare(String(b.mulaiPada||"")));
 }
 function pemeriksaanCariPemilih(nilai){
