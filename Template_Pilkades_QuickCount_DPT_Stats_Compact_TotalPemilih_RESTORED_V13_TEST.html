@@ -10044,7 +10044,7 @@ async function handlePageSave(pageKey, shouldClose){
     const uInp = fields.find(el => el.tagName === "INPUT" && el.type !== "password") || fields[0];
     const pInp = fields.find(el => el.tagName === "INPUT" && el.type === "password") || fields[1];
     const uVal = ((uInp && uInp.value) || "").trim();
-    const pVal = ((pInp && pInp.value) || "").trim();
+    const pVal = (pInp && pInp.value) || "";
     if (!uVal || !pVal) return;
     e.preventDefault();
     e.stopImmediatePropagation();
