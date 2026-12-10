@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
     // tidak pernah dipakai sebagai sumber otorisasi.
     let assignedTpsId: string | null = null;
     if (isKpps) {
-      if (!new Set(["dpt_aktif", "dptb", "quick_count", "dpt_koreksi"]).has(dataset)) {
+      if (!new Set(["daftar_tps", "dpt_aktif", "dptb", "quick_count", "dpt_koreksi"]).has(dataset)) {
         return reply({ error: "KPPS hanya dapat mengakses DPT, DPTb, koreksi, dan hasil TPS penugasannya." }, 403);
       }
       const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
       let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at", { count: "exact" })
         .eq("dataset_key", dataset).eq("is_deleted", false);
-      if (isKpps && assignedTpsId) query = query.contains("data", { tpsId: assignedTpsId });
+      if (isKpps && assignedTpsId) query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
       const { data, error, count } = await query.order("record_key", { ascending: true })
         .range(offset, offset + limit - 1);
       if (error) return reply({ error: "Gagal membaca dataset." }, 500);
@@ -141,13 +141,14 @@ Deno.serve(async (req: Request) => {
       let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at")
         .eq("dataset_key", dataset).eq("record_key", key).eq("is_deleted", false);
-      if (isKpps && assignedTpsId) query = query.contains("data", { tpsId: assignedTpsId });
+      if (isKpps && assignedTpsId) query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
       const { data, error } = await query.maybeSingle();
       if (error) return reply({ error: "Gagal membaca data." }, 500);
       return reply({ record: data || null });
     }
 
     if (action === "upsert" || action === "delete") {
+      if (isKpps && dataset === "daftar_tps") return reply({ error: "KPPS hanya dapat membaca identitas TPS penugasannya." }, 403);
       const records = body.records;
       if (!Array.isArray(records) || records.length < 1 || records.length > MAX_BATCH) {
         return reply({ error: "Batch harus berisi 1–200 record." }, 400);
