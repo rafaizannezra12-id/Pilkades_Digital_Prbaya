@@ -10106,29 +10106,12 @@ async function handlePageSave(pageKey, shouldClose){
     };
   }
   function loadAcc() {
-    try {
-      const r1 = localStorage.getItem(KEY_V1);
-      let arr = null;
-      if (r1) { const p1 = JSON.parse(r1); if (Array.isArray(p1) && p1.length) arr = p1; }
-      if (!arr || !arr.length) {
-        const normSeed = SEED.map(normalizeAcc);
-        saveAcc(normSeed);
-        return normSeed;
-      }
-      return arr.map(normalizeAcc);
-    } catch (_) { return SEED.map(normalizeAcc); }
+    return Array.isArray(window.__pilkadesAkunPetugas)
+      ? window.__pilkadesAkunPetugas.slice()
+      : SEED.map(normalizeAcc);
   }
   function saveAcc(list) {
     const norm = (Array.isArray(list) ? list : []).map(normalizeAcc);
-    const aktifOnly = norm.filter(function (a) {
-      return a.status === "Aktif";
-    });
-    try {
-      localStorage.setItem(KEY_V1, JSON.stringify(norm));
-      localStorage.setItem(KEY_UPPER, JSON.stringify(aktifOnly));
-      localStorage.setItem("pilkades_petugas_accounts", JSON.stringify(norm));
-      localStorage.setItem("pilkades_users", JSON.stringify(norm));
-    } catch (_) {}
     window.__pilkadesAkunPetugas = norm;
   }
   async function akunCloud(action, payload) {
