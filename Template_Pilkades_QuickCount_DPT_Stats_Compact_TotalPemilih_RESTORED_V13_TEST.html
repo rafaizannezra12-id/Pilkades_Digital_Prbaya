@@ -6529,43 +6529,6 @@ function qcToggleTps(){
 function petugasBuatId(){
   return 'petugas-'+crypto.randomUUID();
 }
-function petugasTransaksiHasil(namaStore,mode,aksi){
-  return bukaDatabasePetugasKPPS().then(db=>{
-    return new Promise((resolve,reject)=>{
-      let tx;
-      let hasil;
-      let selesai=false;
-      function akhiri(error){
-        if(selesai)return;
-        selesai=true;
-        try{db.close();}catch(e){}
-        if(error)reject(error);
-        else resolve(hasil);
-      }
-      try{
-        tx=db.transaction([namaStore],mode);
-      }catch(e){
-        akhiri(e);
-        return;
-      }
-      tx.oncomplete=()=>akhiri(null);
-      tx.onerror=()=>akhiri(
-        tx.error || new Error('Transaksi data petugas gagal.')
-      );
-      tx.onabort=()=>akhiri(
-        tx.error || new Error('Transaksi data petugas dibatalkan.')
-      );
-      try{
-        aksi(tx.objectStore(namaStore),nilai=>{
-          hasil=nilai;
-        },tx);
-      }catch(e){
-        try{tx.abort();}catch(abortError){}
-        akhiri(e);
-      }
-    });
-  });
-}
 async function petugasAmbilSemuaIdentitas(){
   const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
   return rows.filter(x=>x&&x.data&&x.data.record_type==="petugas").map(x=>x.data)
