@@ -8,6 +8,8 @@
   var BASELINE_KEY = "PILKADES_CENTRAL_SYNC_BASELINE_V1";
   var BUSY = false;
   var timer = null;
+  var authWatch = null;
+  var authWatchAttempts = 0;
 
   function token() { try { return sessionStorage.getItem("pilkades_session_token") || ""; } catch (_) { return ""; } }
   function user() {
@@ -321,7 +323,8 @@
   }
 
   function installUi() {
-    if (!isOfficeAdmin() || document.getElementById("pilkadesCentralSyncButton")) return;
+    if (!document.body || !isOfficeAdmin() || document.getElementById("pilkadesCentralSyncButton")) return;
+    if (authWatch) { clearInterval(authWatch); authWatch = null; }
     var wrap = document.createElement("div");
     wrap.id = "pilkadesCentralSyncUi";
     wrap.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:99999;background:#fff;border:1px solid #d7e2ef;border-radius:10px;box-shadow:0 5px 22px #17345422;padding:9px 11px;display:flex;align-items:center;gap:9px;max-width:min(94vw,560px);font:12px Segoe UI,Arial";
@@ -340,8 +343,28 @@
       window.__pilkadesSyncObserver = new MutationObserver(function () { installUi(); });
       window.__pilkadesSyncObserver.observe(document.body, { childList: true, subtree: true });
     }
+    // Login dan pemulihan sesi aplikasi berlangsung asynchronous setelah script ini dimuat.
+    // Periksa sesi berkala agar sinkronisasi tidak terlewat hanya karena script berjalan lebih dahulu.
+    if (!document.getElementById("pilkadesCentralSyncButton") && !authWatch) {
+      authWatchAttempts = 0;
+      authWatch = setInterval(function () {
+        authWatchAttempts++;
+        installUi();
+        if (document.getElementById("pilkadesCentralSyncButton") || authWatchAttempts >= 240) {
+          clearInterval(authWatch);
+          authWatch = null;
+        }
+      }, 500);
+    }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
-  window.addEventListener("storage", function () { if (!BUSY) setTimeout(runSync, 1200); });
+  window.addEventListener("pilkades:session-ready", installUi);
+  window.addEventListener("pageshow", installUi);
+  window.addEventListener("focus", installUi);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) installUi(); });
+  window.addEventListener("storage", function () {
+    installUi();
+    if (!BUSY && isOfficeAdmin()) setTimeout(runSync, 1200);
+  });
 })();
