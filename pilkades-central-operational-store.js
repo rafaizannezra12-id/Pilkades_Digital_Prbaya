@@ -14,6 +14,8 @@
   var dptJurnalRows = [];
   var dptCorrectionsRows = [];
   var quickCountMap = {};
+  var pendataanState = { logs: {}, dp4Baru: [] };
+  var assignmentState = null;
 
   function stableValue(value) {
     if (Array.isArray(value)) return value.map(stableValue);
@@ -151,7 +153,9 @@
       isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 400 }),
       isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 400 }),
       api.listAll("quick_count", { pageSize: 400 }),
-      api.listAll("dpt_koreksi", { pageSize: 400 })
+      api.listAll("dpt_koreksi", { pageSize: 400 }),
+      isKpps ? Promise.resolve(null) : api.get("hasil_pendataan", "current"),
+      isKpps ? Promise.resolve(null) : api.get("penugasan_petugas", "current")
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
     dptbRows = unpack(results[1], "dptb");
@@ -162,6 +166,10 @@
     dptRiwayatRows = unpack(results[4], "dpt_riwayat");
     dptJurnalRows = unpack(results[5], "dpt_jurnal");
     dptCorrectionsRows = unpack(results[7], "dpt_koreksi");
+    pendataanState = results[8] && results[8].data && typeof results[8].data === "object"
+      ? { logs: results[8].data.logs && typeof results[8].data.logs === "object" ? results[8].data.logs : {}, dp4Baru: Array.isArray(results[8].data.dp4Baru) ? results[8].data.dp4Baru : [] }
+      : { logs: {}, dp4Baru: [] };
+    assignmentState = results[9] && results[9].data && typeof results[9].data === "object" ? results[9].data : null;
     quickCountMap = {};
     unpack(results[6], "quick_count").forEach(function (row) {
       if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = {
@@ -173,6 +181,7 @@
     ready = true;
     initializedToken = tokenNow;
     if (typeof w.render === "function") w.render();
+    w.dispatchEvent(new Event("pilkadesCentralStoreReady"));
     return true;
   }
   function getCorrections() {
@@ -235,6 +244,8 @@
     dptCorrectionsRows = [];
     dptActiveMap = new Map();
     quickCountMap = {};
+    pendataanState = { logs: {}, dp4Baru: [] };
+    assignmentState = null;
     if (typeof daftarTpsData !== "undefined") daftarTpsData = [];
     if (typeof daftarDptData !== "undefined") daftarDptData = [];
     if (typeof dptDataSiap !== "undefined") dptDataSiap = false;
@@ -355,7 +366,21 @@
       getCorrections: getCorrections,
       saveCorrections: saveCorrections,
       getDptb: function () { return dptbRows.slice(); },
-      saveDptb: async function (rows) { await replace("dptb", rows); dptbRows = rows.slice(); return true; }
+      saveDptb: async function (rows) { await replace("dptb", rows); dptbRows = rows.slice(); return true; },
+      getPendataanState: function () { return { logs: pendataanState.logs, dp4Baru: pendataanState.dp4Baru.slice() }; },
+      savePendataanState: async function (state) {
+        var next = { logs: state && state.logs && typeof state.logs === "object" ? state.logs : {}, dp4Baru: Array.isArray(state && state.dp4Baru) ? state.dp4Baru : [] };
+        await api.write("hasil_pendataan", "current", next);
+        pendataanState = next;
+        return true;
+      },
+      getAssignmentState: function () { return assignmentState; },
+      saveAssignmentState: async function (state) {
+        if (!state || typeof state !== "object") throw new Error("Data penugasan tidak valid.");
+        await api.write("penugasan_petugas", "current", state);
+        assignmentState = state;
+        return true;
+      }
     });
   }
   install();
