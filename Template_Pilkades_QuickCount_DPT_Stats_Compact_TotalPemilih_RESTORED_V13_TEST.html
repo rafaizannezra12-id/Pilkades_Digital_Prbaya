@@ -7559,6 +7559,7 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   function loadJson(key, fallback){
+    if (key === LOG_KEY || key === ASG_KEY || key === DP4_KEY || key === DB_KEY) return fallback;
     try {
       var raw = localStorage.getItem(key);
       if (!raw) return fallback;
@@ -9006,12 +9007,15 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   function readJson(k, fb){
+    if (k === ASSIGN_KEY) return fb;
     try { var x = localStorage.getItem(k); return x ? JSON.parse(x) : fb; } catch(e){ return fb; }
   }
 
   function writeJson(k, v){
-    if (k === ASSIGN_KEY && window.PilkadesCentralOperationalStore && window.PilkadesCentralOperationalStore.isReady()) {
-      window.PilkadesCentralOperationalStore.saveAssignmentState(v).catch(function(err){ console.error("Penyimpanan penugasan pusat gagal:", err); });
+    if (k === ASSIGN_KEY) {
+      if (window.PilkadesCentralOperationalStore && window.PilkadesCentralOperationalStore.isReady()) {
+        window.PilkadesCentralOperationalStore.saveAssignmentState(v).catch(function(err){ console.error("Penyimpanan penugasan pusat gagal:", err); });
+      }
       return;
     }
     try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){}
