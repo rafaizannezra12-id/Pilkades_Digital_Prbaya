@@ -9949,6 +9949,83 @@ async function handlePageSave(pageKey, shouldClose){
 
 
 
+
+<style id="PILKADES_MOBILE_DESKTOP_LAYOUT_FINAL">
+/* Perbaikan final: aturan mobile mengalahkan aturan sidebar lama yang lebih spesifik. */
+@media (max-width:700px){
+  html,body{
+    width:100%!important;
+    min-width:1100px!important;
+    height:auto!important;
+    min-height:100%!important;
+    overflow-x:auto!important;
+    overflow-y:auto!important;
+  }
+  .shell{
+    display:grid!important;
+    grid-template-columns:252px 848px!important;
+    width:1100px!important;
+    min-width:1100px!important;
+    max-width:none!important;
+    height:auto!important;
+    min-height:100vh!important;
+    overflow:visible!important;
+  }
+  .shell:not(.menu-open) .sidebar,
+  .shell.menu-open .sidebar,
+  .shell.review-mode .sidebar{
+    display:flex!important;
+    position:relative!important;
+    inset:auto!important;
+    grid-column:1!important;
+    grid-row:1!important;
+    width:252px!important;
+    min-width:252px!important;
+    max-width:252px!important;
+    height:auto!important;
+    min-height:100vh!important;
+    max-height:none!important;
+    align-self:stretch!important;
+    overflow:visible!important;
+    transform:none!important;
+    visibility:visible!important;
+    z-index:1!important;
+  }
+  .sidebar .nav-caption,.sidebar .sidefoot{display:block!important}
+  .sidebar .nav{
+    display:flex!important;
+    flex-direction:column!important;
+    height:auto!important;
+    max-height:none!important;
+    overflow:visible!important;
+  }
+  .sidebar .nav .group-items,
+  .sidebar .nav .group-items[hidden]{
+    display:block!important;
+    max-height:none!important;
+    height:auto!important;
+    overflow:visible!important;
+    visibility:visible!important;
+  }
+  .main{
+    grid-column:2!important;
+    grid-row:1!important;
+    width:848px!important;
+    min-width:848px!important;
+    max-width:none!important;
+    height:auto!important;
+    min-height:100vh!important;
+    overflow:visible!important;
+  }
+  .top{height:69px!important;padding:0 30px!important}
+  .chip,.user>div:last-child{display:block!important}
+  .content{max-width:1600px!important;margin:0 auto!important;padding:27px 30px 38px!important}
+  .head{align-items:flex-end!important;flex-direction:row!important}
+  .kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .menuGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .quick{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+</style>
 </body></html>
 
 
@@ -10391,7 +10468,7 @@ async function handlePageSave(pageKey, shouldClose){
       window.activeUser = acc;
       window.__pilkadesActiveUser = acc;
       if (typeof window.setMode === "function") window.setMode(activeMode);
-      const halamanAwal = activeMode === "kpps" ? "Daftar Hadir Pemilih" : "Daftar Hadir Pemilih (All)";
+      const halamanAwal = activeMode === "kpps" ? "Dashboard KPPS" : "Dashboard Monitoring";
       if (typeof window.go === "function") window.go(halamanAwal);
     } catch (err) {
       console.error("Validasi sesi petugas:", err);
