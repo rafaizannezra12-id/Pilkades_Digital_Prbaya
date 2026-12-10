@@ -95,8 +95,8 @@ Deno.serve(async (req: Request) => {
     // tidak pernah dipakai sebagai sumber otorisasi.
     let assignedTpsId: string | null = null;
     if (isKpps) {
-      if (!new Set(["dpt_aktif", "dptb"]).has(dataset)) {
-        return reply({ error: "KPPS hanya dapat mengakses data pemilih pada TPS penugasannya." }, 403);
+      if (!new Set(["dpt_aktif", "dptb", "quick_count"]).has(dataset)) {
+        return reply({ error: "KPPS hanya dapat mengakses DPT, DPTb, dan hasil TPS penugasannya." }, 403);
       }
       const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
       const assignedNumber = match ? Number(match[1]) : 0;
