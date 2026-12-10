@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
       }
       let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at", { count: "exact" })
-        .eq("dataset_key", dataset).eq("is_deleted", false);
+        .eq("dataset_key", dataset);
       if (isKpps && assignedTpsId) query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
       const { data, error, count } = await query.order("record_key", { ascending: true })
         .range(offset, offset + limit - 1);
@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
       if (!key || key.length > 300) return reply({ error: "record_key tidak valid." }, 400);
       let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at")
-        .eq("dataset_key", dataset).eq("record_key", key).eq("is_deleted", false);
+        .eq("dataset_key", dataset).eq("record_key", key);
       if (isKpps && assignedTpsId) query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
       const { data, error } = await query.maybeSingle();
       if (error) return reply({ error: "Gagal membaca data." }, 500);
