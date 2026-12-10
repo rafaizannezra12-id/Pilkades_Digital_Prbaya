@@ -3429,13 +3429,7 @@ function dptGenerateCariTps(value){
     var nb=parseInt(String(b.nomor||b.id||"").replace(/\D+/g,""),10)||0;
     return na-nb;
   });
-  try{
-    if(typeof TPS_STORAGE_KEY==="string"){
-      localStorage.setItem(TPS_STORAGE_KEY,JSON.stringify(daftarTpsData));
-    }else{
-      localStorage.setItem("pilkades_daftar_tps_v1",JSON.stringify(daftarTpsData));
-    }
-  }catch(_){}
+  saveDaftarTps().catch(function(err){ console.error('Penyimpanan TPS pusat gagal:',err); });
   return tpsBaru;
 }
 
