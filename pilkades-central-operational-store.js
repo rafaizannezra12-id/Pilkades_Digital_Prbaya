@@ -72,9 +72,9 @@
       isKpps ? Promise.resolve([]) : api.listAll("daftar_tps", { pageSize: 400 }),
       api.listAll("dptb", { pageSize: 400 }),
       api.listAll("dpt_aktif", { pageSize: 400 }),
-      api.listAll("dpt_arsip", { pageSize: 400 }),
-      api.listAll("dpt_riwayat", { pageSize: 400 }),
-      api.listAll("dpt_jurnal", { pageSize: 400 }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 400 }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 400 }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 400 }),
       api.listAll("quick_count", { pageSize: 400 })
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
