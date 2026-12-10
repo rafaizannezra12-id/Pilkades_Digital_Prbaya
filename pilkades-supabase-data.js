@@ -6,7 +6,7 @@
   var KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
   var DATASETS = new Set([
     "dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat",
-    "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count", "app_config"
+    "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count", "app_config", "dpt_koreksi"
   ]);
 
   function token() {
