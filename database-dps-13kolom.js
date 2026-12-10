@@ -474,7 +474,7 @@
     };
 
     try {
-      if (!persistenceReady || !dpsDatabase) {
+      if (!persistenceReady) {
         throw new Error("Penyimpanan Database DPS belum siap.");
       }
 
