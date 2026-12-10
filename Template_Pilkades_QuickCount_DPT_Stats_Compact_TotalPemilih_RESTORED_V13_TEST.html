@@ -9943,7 +9943,7 @@ async function handlePageSave(pageKey, shouldClose){
   function applySessionAndEnter(acc, roleVal, form) {
     const rLower = String(roleVal || "").toLowerCase();
     const pLower = String(acc.peran || "").toLowerCase();
-    const isTps = rLower === "kpps" || rLower.indexOf("tps") !== -1 || acc.mode === "kpps" || (/kpps|tps/i.test(pLower) && rLower !== "office");
+    const isTps = rLower === "kpps" || rLower.indexOf("tps") !== -1 || String(acc.mode || "").toLowerCase() === "kpps" || /kpps|tps/i.test(pLower);
     const targetMode = isTps ? "kpps" : "office";
     try {
       localStorage.setItem("pilkades_active_user", JSON.stringify(acc));
