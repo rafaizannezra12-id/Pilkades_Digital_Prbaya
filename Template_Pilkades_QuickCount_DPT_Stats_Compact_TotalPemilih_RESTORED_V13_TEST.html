@@ -8452,7 +8452,7 @@ async function handlePageSave(pageKey, shouldClose){
 
   window.pdSetOff = function(id){
     asg.activeId = id;
-    try { localStorage.setItem(ASG_KEY, JSON.stringify(asg)); } catch(e){}
+    persistAssignmentCentral();
     st.tps = st.dusun = st.rtRw = "ALL";
     st.editKey = "";
     editDraft = null;
