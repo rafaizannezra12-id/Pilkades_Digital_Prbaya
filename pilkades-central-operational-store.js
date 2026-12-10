@@ -240,7 +240,9 @@
       saveQuickCount: saveQuickCount,
       saveSchedules: saveSchedules,
       getCorrections: getCorrections,
-      saveCorrections: saveCorrections
+      saveCorrections: saveCorrections,
+      getDptb: function () { return dptbRows.slice(); },
+      saveDptb: async function (rows) { await replace("dptb", rows); dptbRows = rows.slice(); return true; }
     });
   }
   install();
