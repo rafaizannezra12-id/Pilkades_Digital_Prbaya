@@ -9907,6 +9907,8 @@ async function handlePageSave(pageKey, shouldClose){
   let isRendering = false;
   let pendingTimer = null;
   let infoMsg = "";
+  let cloudLoaded = false;
+  let cloudLoading = false;
   function normalizeAcc(a, idx) {
     const peran = a.peran || ((a.mode === "kpps") ? "Ketua KPPS" : "Administrator Panitia");
     const isTps = (a.mode === "kpps") || /kpps|tps/i.test(peran);
@@ -9965,6 +9967,7 @@ async function handlePageSave(pageKey, shouldClose){
     const rows = Array.isArray(data.petugas) ? data.petugas : [];
     const normalized = rows.map(function(a){ return normalizeAcc(Object.assign({}, a, { password: "" })); });
     saveAcc(normalized);
+    cloudLoaded = true;
     return normalized;
   }
   function closeLoginOverlay(form) {
@@ -10133,6 +10136,11 @@ async function handlePageSave(pageKey, shouldClose){
     if (isRendering) return;
     const c = document.getElementById("content");
     if (!c || !isKelolaAkunSelected()) return;
+    if (!cloudLoaded && !cloudLoading) {
+      cloudLoading = true;
+      akunMuatDariServer().then(function(){ infoMsg = "Daftar akun berhasil dimuat dari database pusat."; }).catch(function(err){ infoMsg = "Database akun belum termuat: " + err.message; }).finally(function(){ cloudLoading = false; drawKelolaAkun(); });
+      return;
+    }
     if (!forceFocusId && c.querySelector("[data-akun-v17]") && document.activeElement && c.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
     isRendering = true;
     try {
@@ -10299,11 +10307,8 @@ async function handlePageSave(pageKey, shouldClose){
     c.__pilkadesObservedV17 = true;
     new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
   }
-  async function bootAkun() {
+  function bootAkun() {
     attachContentObserver();
-    drawKelolaAkun();
-    try { await akunMuatDariServer(); infoMsg = "Daftar akun berhasil dimuat dari database pusat."; }
-    catch(err) { infoMsg = "Database akun belum termuat: " + err.message; }
     drawKelolaAkun();
   }
   if (document.readyState === "loading") {
