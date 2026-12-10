@@ -164,21 +164,23 @@ Deno.serve(async (req: Request) => {
 
       if (isKpps && assignedTpsId) {
         for (const item of records as Record<string, unknown>[]) {
+          const key = String(item.record_key || "").trim();
+          const { data: existing, error: existingError } = await db.from("pilkades_operational_data")
+            .select("data").eq("dataset_key", dataset).eq("record_key", key)
+            .eq("is_deleted", false).maybeSingle();
+          if (existingError) return reply({ error: "Gagal memverifikasi kepemilikan data." }, 500);
           if (action === "upsert") {
-            const data = item.data;
-            if (!isObject(data) || String(data.tpsId ?? "").trim() !== assignedTpsId) {
+            const nextData = item.data;
+            if (!isObject(nextData) || String(nextData.tpsId ?? "").trim() !== assignedTpsId) {
               return reply({ error: "KPPS hanya boleh menyimpan data untuk TPS penugasannya." }, 403);
             }
-          } else {
-            const key = String(item.record_key || "").trim();
-            const { data: existing, error: existingError } = await db.from("pilkades_operational_data")
-              .select("data").eq("dataset_key", dataset).eq("record_key", key)
-              .eq("is_deleted", false).maybeSingle();
-            if (existingError) return reply({ error: "Gagal memverifikasi kepemilikan data." }, 500);
-            if (!existing || !isObject(existing.data) ||
-                String(existing.data.tpsId ?? "").trim() !== assignedTpsId) {
-              return reply({ error: "KPPS tidak berwenang menghapus data di luar TPS penugasannya." }, 403);
+            if (existing && (!isObject(existing.data) ||
+                String(existing.data.tpsId ?? "").trim() !== assignedTpsId)) {
+              return reply({ error: "KPPS tidak berwenang mengubah data di luar TPS penugasannya." }, 403);
             }
+          } else if (!existing || !isObject(existing.data) ||
+              String(existing.data.tpsId ?? "").trim() !== assignedTpsId) {
+            return reply({ error: "KPPS tidak berwenang menghapus data di luar TPS penugasannya." }, 403);
           }
         }
       }
