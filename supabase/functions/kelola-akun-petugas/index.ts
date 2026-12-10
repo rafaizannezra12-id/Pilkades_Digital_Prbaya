@@ -133,12 +133,25 @@ Deno.serve(async (req: Request) => {
         return response({ petugas: data });
       }
 
+      // Lepaskan FK auth_user_id terlebih dahulu karena skema petugas memakai ON DELETE RESTRICT.
       if (target.auth_user_id) {
+        const { error: unlinkError } = await admin.from("petugas")
+          .update({ auth_user_id: null, diperbarui_pada: new Date().toISOString() })
+          .eq("id", id);
+        if (unlinkError) return response({ error: "Gagal melepas tautan autentikasi akun: " + unlinkError.message }, 500);
+
         const { error: deleteAuthError } = await admin.auth.admin.deleteUser(target.auth_user_id);
-        if (deleteAuthError) return response({ error: "Gagal menghapus autentikasi akun." }, 500);
+        if (deleteAuthError) {
+          // Pulihkan tautan jika penghapusan Auth gagal agar profil tidak kehilangan aksesnya.
+          await admin.from("petugas").update({ auth_user_id: target.auth_user_id }).eq("id", id);
+          return response({ error: "Gagal menghapus autentikasi akun: " + deleteAuthError.message }, 500);
+        }
       }
+
       const { error: deleteProfileError } = await admin.from("petugas").delete().eq("id", id);
-      if (deleteProfileError) return response({ error: "Autentikasi dihapus tetapi profil gagal dihapus: " + deleteProfileError.message }, 500);
+      if (deleteProfileError) {
+        return response({ error: "Akun autentikasi telah dihapus, tetapi profil gagal dihapus: " + deleteProfileError.message }, 500);
+      }
       return response({ success: true });
     }
 
