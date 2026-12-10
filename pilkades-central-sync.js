@@ -42,6 +42,7 @@
       req.onupgradeneeded = function () {
         var db = req.result;
         if (name === "PILKADES_DATABASE_DPS_V1" && !db.objectStoreNames.contains("data")) db.createObjectStore("data");
+        if (name === "PilkadesDataCalonDB" && !db.objectStoreNames.contains("calon")) db.createObjectStore("calon", { keyPath: "id" });
         if (name === "PilkadesDataDptDB") {
           ["aktif", "arsip", "riwayat", "jurnal"].forEach(function (store) {
             if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, { keyPath: "id" });
