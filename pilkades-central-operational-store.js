@@ -2,7 +2,7 @@
   "use strict";
   if (w.PilkadesCentralOperationalStore) return;
   var api = w.PilkadesSupabaseData;
-  var versions = { daftar_tps: new Map(), dptb: new Map() };
+  var versions = { daftar_tps: new Map(), dptb: new Map(), dpt_aktif: new Map() };
   var ready = false;
   var dptbRows = [];
 
@@ -62,15 +62,14 @@
     if (!api) throw new Error("Modul Supabase belum dimuat.");
     var results = await Promise.all([
       api.listAll("daftar_tps", { pageSize: 400 }),
-      api.listAll("dptb", { pageSize: 400 })
+      api.listAll("dptb", { pageSize: 400 }),
+      api.listAll("dpt_aktif", { pageSize: 400 })
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
     dptbRows = unpack(results[1], "dptb");
+    if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
+    if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
     ready = true;
-    if (typeof dptDataSiap !== "undefined" && typeof daftarDptData !== "undefined" && Array.isArray(daftarDptData)) {
-      // DPT aktif dimuat melalui modul khusus; jangan menandai siap sebelum data DPT pusat dibaca.
-      dptDataSiap = false;
-    }
     return true;
   }
   function install() {
@@ -85,6 +84,12 @@
       };
     }
     w.dptbAmbil = function () { return dptbRows.slice(); };
+    w.saveDptData = async function () {
+      try { return await replace("dpt_aktif", daftarDptData); }
+      catch (err) { console.error("Penyimpanan DPT pusat gagal:", err); if (typeof toast === "function") toast("Gagal menyimpan DPT ke server: " + err.message); return false; }
+    };
+    w.dptSimpanSemuaAktif = function (_db, records) { return replace("dpt_aktif", records); };
+    w.dptAmbilSemuaAktif = function () { return Promise.resolve(daftarDptData.slice()); };
     w.dptbSimpan = async function (rows) {
       try {
         await replace("dptb", rows);
