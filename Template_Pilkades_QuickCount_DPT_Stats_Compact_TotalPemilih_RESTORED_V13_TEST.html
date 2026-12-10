@@ -9985,7 +9985,6 @@ async function handlePageSave(pageKey, shouldClose){
     const fields = Array.prototype.slice.call(form.querySelectorAll("input, select"));
     const uInp = fields.find(el => el.tagName === "INPUT" && el.type !== "password") || fields[0];
     const pInp = fields.find(el => el.tagName === "INPUT" && el.type === "password") || fields[1];
-
     const uVal = ((uInp && uInp.value) || "").trim();
     const pVal = ((pInp && pInp.value) || "").trim();
 
@@ -9995,63 +9994,78 @@ async function handlePageSave(pageKey, shouldClose){
     e.stopImmediatePropagation();
 
     const errBox = form.querySelector("[id*=err i], [class*=err i], [id*=pesan i], [class*=alert i]");
-
     function tampilkanError(pesan) {
-        if (errBox) {
-            errBox.textContent = pesan;
-            errBox.style.display = "block";
-        } else {
-            alert(pesan);
-        }
-    }
-
-    if (uVal.toLowerCase() !== "rafaizan") {
-        tampilkanError("Username atau password tidak sesuai.");
-        return;
+      if (errBox) {
+        errBox.textContent = pesan;
+        errBox.style.display = "block";
+      } else {
+        alert(pesan);
+      }
     }
 
     try {
-        if (!window.supabase || !window.supabase.createClient) {
-            tampilkanError("Layanan autentikasi belum berhasil dimuat. Periksa koneksi internet.");
-            return;
+      if (!window.supabase || !window.supabase.createClient) {
+        tampilkanError("Layanan autentikasi belum berhasil dimuat. Periksa koneksi internet.");
+        return;
+      }
+
+      if (!window.__pilkadesSupabase) {
+        window.__pilkadesSupabase = window.supabase.createClient(
+          "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
+          "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE",
+          { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }
+        );
+      }
+
+      const respons = await fetch(
+        "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+          },
+          body: JSON.stringify({ username: uVal, password: pVal })
         }
+      );
 
-        if (!window.__pilkadesSupabase) {
-            window.__pilkadesSupabase = window.supabase.createClient(
-                "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
-                "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
-            );
-        }
+      const hasil = await respons.json().catch(() => ({}));
+      if (!respons.ok || !hasil.session || !hasil.petugas) {
+        tampilkanError(hasil.error || "Username atau password tidak sesuai, atau akun belum terhubung.");
+        return;
+      }
 
-        const hasil = await window.__pilkadesSupabase.auth.signInWithPassword({
-            email: "rafaizannezra12@gmail.com",
-            password: pVal
-        });
+      const { error: sessionError } = await window.__pilkadesSupabase.auth.setSession({
+        access_token: hasil.session.access_token,
+        refresh_token: hasil.session.refresh_token
+      });
 
-        if (hasil.error || !hasil.data || !hasil.data.user) {
-            tampilkanError("Username atau password tidak sesuai.");
-            return;
-        }
+      if (sessionError) {
+        console.error("Set sesi Supabase:", sessionError);
+        tampilkanError("Login berhasil diverifikasi, tetapi sesi aplikasi gagal dibuat. Silakan coba kembali.");
+        return;
+      }
 
-        const akun = {
-            id: "PTG-001",
-            nama: "Rafaizannezra",
-            username: "rafaizan",
-            peran: "Administrator Panitia",
-            mode: "office",
-            wilayah: "Kantor Panitia Desa",
-            kontak: "",
-            status: "Aktif"
-        };
+      const petugas = hasil.petugas;
+      const akun = {
+        id: petugas.id,
+        nama: petugas.nama,
+        username: petugas.username,
+        peran: petugas.peran,
+        mode: petugas.mode,
+        wilayah: petugas.wilayah || "",
+        kontak: petugas.kontak || "",
+        status: petugas.status
+      };
 
-        if (errBox) errBox.style.display = "none";
-        applySessionAndEnter(akun, "office", form);
+      if (errBox) errBox.style.display = "none";
+      applySessionAndEnter(akun, petugas.mode || "office", form);
 
     } catch (err) {
-        console.error("Login Supabase:", err);
-        tampilkanError("Login gagal. Periksa koneksi internet dan coba kembali.");
+      console.error("Login username Supabase:", err);
+      tampilkanError("Login gagal menghubungi server. Periksa koneksi internet dan coba kembali.");
     }
-}, true);
+  }, true);
   function esc(v) {
     return String(v ?? "")
       .replace(/&/g,"&amp;")
