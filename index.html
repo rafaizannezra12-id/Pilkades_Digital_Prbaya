@@ -873,6 +873,7 @@
       opacity: 1 !important;
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -1044,12 +1045,17 @@
     const roleFinal = (akunCocok && akunCocok.mode) || modeDipilih || "office";
     const namaFinal = (akunCocok && akunCocok.nama) || (akunCocok && akunCocok.username) || "Petugas Resmi";
     const userFinal = (akunCocok && akunCocok.username) || "";
+    const tpsFinal = (akunCocok && (akunCocok.wilayah || akunCocok.tps)) || "TPS 001";
     try {
       sessionStorage.setItem("pilkades_target_page", "Daftar Hadir Pemilih (All)");
       sessionStorage.setItem("pilkades_petugas_login_ok", "1");
       sessionStorage.setItem("pilkades_petugas_role", roleFinal);
+      sessionStorage.setItem("pilkades_petugas_tps", tpsFinal);
       sessionStorage.setItem("pilkades_petugas_nama", namaFinal);
       sessionStorage.setItem("pilkades_petugas_user", userFinal);
+      localStorage.setItem("pilkades_active_user", JSON.stringify({ ...akunCocok, mode: roleFinal, wilayah: tpsFinal }));
+      localStorage.setItem("pilkades_session_user", JSON.stringify({ ...akunCocok, mode: roleFinal, wilayah: tpsFinal }));
+      localStorage.setItem("pilkades_logged_in", "1");
     } catch (_) {}
     tutupModalLoginPetugas();
     location.href = TEMPLATE_APP_URL;
@@ -1908,66 +1914,71 @@
     [60, 220, 500].forEach(d => setTimeout(() => applyTpsFilter(tpsLabel), d));
   }
 
-  document.addEventListener("submit", function (e) {
+  document.addEventListener("submit", async function (e) {
     const form = e.target && e.target.id === "formLoginPetugasResmi"
       ? e.target
       : (e.target && e.target.closest ? e.target.closest("#formLoginPetugasResmi") : null);
     if (!form) return;
 
-    const list = syncAccounts();
-    const fields = [...form.querySelectorAll("input, select")];
-    const uInp = fields.find(el => el.tagName === "INPUT" && el.type !== "password") || fields[0];
-    const pInp = fields.find(el => el.tagName === "INPUT" && el.type === "password") || fields[1];
-    const rSel = fields.find(el => el.tagName === "SELECT");
-
-    const uVal = ((uInp && uInp.value) || "").trim();
-    const pVal = ((pInp && pInp.value) || "").trim();
-    const rVal = ((rSel && rSel.value) || "office").trim();
-    if (!uVal || !pVal) return;
-
-    const matched = list.find(item =>
-      String(item.username || "").trim().toLowerCase() === uVal.toLowerCase() &&
-      String(item.password || "") === pVal
-    );
-    if (!matched) return;
-
     e.preventDefault();
     e.stopImmediatePropagation();
 
-    const errBox = form.querySelector("[id*=err i], [class*=err i], [id*=pesan i], [class*=alert i]");
-    if (errBox) errBox.style.display = "none";
-
-    if (matched.status && matched.status !== "Aktif") {
-      if (errBox) {
-        errBox.textContent = "Akun petugas berstatus Nonaktif.";
-        errBox.style.display = "block";
-      }
-      return;
-    }
-
-    const isKpps = matched.mode === "kpps" || isKppsRoleText(matched.peran) || isKppsRoleText(rVal);
-    const roleFinal = isKpps ? "kpps" : (matched.mode || rVal || "office");
-    const tpsFinal = formatTps(matched.wilayah || matched.tps || "TPS 001") || "TPS 001";
-    const namaFinal = matched.nama || matched.username;
+    const userInput = form.querySelector("#loginNamaPetugas");
+    const passInput = form.querySelector("#loginSandiPetugas");
+    const errBox = form.querySelector("#loginPetugasError");
+    const username = String(userInput && userInput.value || "").trim().toLowerCase();
+    const password = String(passInput && passInput.value || "");
+    const showError = function(message) {
+      if (errBox) { errBox.textContent = message; errBox.style.display = "block"; }
+      else alert(message);
+    };
+    if (!username || !password) { showError("Username dan password wajib diisi."); return; }
 
     try {
-      sessionStorage.setItem("pilkades_target_page", "Daftar Hadir Pemilih (All)");
-      sessionStorage.setItem("pilkades_petugas_login_ok", "1");
-      sessionStorage.setItem("pilkades_petugas_role", roleFinal);
-      sessionStorage.setItem("pilkades_petugas_tps", tpsFinal);
-      sessionStorage.setItem("pilkades_petugas_nama", namaFinal);
-      sessionStorage.setItem("pilkades_petugas_user", matched.username);
-      localStorage.setItem("pilkades_active_user", JSON.stringify({ ...matched, mode: roleFinal, wilayah: tpsFinal }));
-      localStorage.setItem("pilkades_logged_in", "1");
-    } catch (_) {}
+      if (!window.supabase || !window.supabase.createClient) throw new Error("Layanan Supabase belum termuat. Muat ulang halaman.");
+      if (!window.__pilkadesSupabase) {
+        window.__pilkadesSupabase = window.supabase.createClient(
+          "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
+          "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+        );
+      }
+      const email = username === "rafaizan" ? "rafaizannezra12@gmail.com" : username + "@akun.pilkades.invalid";
+      const login = await window.__pilkadesSupabase.auth.signInWithPassword({ email: email, password: password });
+      if (login.error || !login.data || !login.data.user) throw new Error("Username atau password tidak sesuai.");
 
-    if (typeof window.lanjutKeAplikasiPetugas === "function") {
-      try { window.lanjutKeAplikasiPetugas(matched, roleFinal); return; } catch (_) {}
+      const profileResult = await window.__pilkadesSupabase.from("petugas")
+        .select("id,auth_user_id,nama,username,peran,mode,wilayah,kontak,status")
+        .eq("auth_user_id", login.data.user.id)
+        .maybeSingle();
+      if (profileResult.error || !profileResult.data) {
+        await window.__pilkadesSupabase.auth.signOut();
+        throw new Error("Profil akun petugas tidak ditemukan. Hubungi Admin Panitia.");
+      }
+      const profile = profileResult.data;
+      if (String(profile.status || "").toLowerCase() !== "aktif") {
+        await window.__pilkadesSupabase.auth.signOut();
+        throw new Error("Akun ini nonaktif. Hubungi Admin Panitia.");
+      }
+      const peranText = String(profile.peran || "");
+      const mode = String(profile.mode || "").toLowerCase() === "kpps" || /kpps|quick count|petugas tps/i.test(peranText)
+        ? "kpps" : "office";
+      const account = {
+        id: profile.id,
+        auth_user_id: profile.auth_user_id,
+        nama: profile.nama,
+        username: profile.username,
+        peran: profile.peran,
+        mode: mode,
+        wilayah: profile.wilayah || "",
+        kontak: profile.kontak || "",
+        status: profile.status
+      };
+      if (errBox) errBox.style.display = "none";
+      lanjutKeAplikasiPetugas(account, mode);
+    } catch (error) {
+      console.error("Login petugas Supabase:", error);
+      showError(error.message || "Login gagal. Periksa koneksi dan coba kembali.");
     }
-
-    const modal = document.getElementById("pilkades-modal-login-petugas");
-    if (modal) modal.remove();
-    location.href = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html";
   }, true);
 
   document.addEventListener("change", function (e) {
