@@ -238,13 +238,30 @@
     } while (offset < Number(page.total || 0));
     return all;
   }
+  // Batasi ukuran payload per permintaan agar tetap jauh di bawah batas Edge Function 1 MB.
   async function writeBatches(dataset, items) {
-    for (var i = 0; i < items.length; i += 200) {
-      var result = await call({ action: "upsert", dataset: dataset, records: items.slice(i, i + 200) });
+    var maxBytes = 700 * 1024, batch = [], batchBytes = 180;
+    async function send() {
+      if (!batch.length) return;
+      var result = await call({ action: "upsert", dataset: dataset, records: batch });
       if (Number(result.conflict_count || 0)) {
-        throw new Error(dataset + ": " + result.conflict_count + " konflik versi. Data yang bertabrakan tidak ditimpa.");
+        var conflicts = Array.isArray(result.conflicts) ? result.conflicts.slice(0, 5).map(function (x) { return x.record_key; }).join(", ") : "";
+        throw new Error(dataset + ": " + result.conflict_count + " konflik versi" + (conflicts ? " pada " + conflicts : "") + ". Data yang bertabrakan tidak ditimpa.");
       }
+      batch = [];
+      batchBytes = 180;
     }
+    for (var i = 0; i < items.length; i++) {
+      var itemText = JSON.stringify(items[i]);
+      var itemBytes = new TextEncoder().encode(itemText).byteLength + 1;
+      if (itemBytes + 180 > maxBytes) {
+        throw new Error(dataset + ": satu record (" + items[i].record_key + ") terlalu besar untuk dikirim aman. Record perlu dipecah menjadi bagian kecil.");
+      }
+      if (batch.length >= 200 || batchBytes + itemBytes > maxBytes) await send();
+      batch.push(items[i]);
+      batchBytes += itemBytes;
+    }
+    await send();
   }
 
   async function syncDataset(dataset) {
@@ -264,9 +281,11 @@
         }
       }
     });
-    if (writes.length) await writeBatches(dataset, writes);
-    remote = await listRemote(dataset);
-    rm = new Map(remote.map(function (x) { return [x.record_key, x]; }));
+    if (writes.length) {
+      await writeBatches(dataset, writes);
+      remote = await listRemote(dataset);
+      rm = new Map(remote.map(function (x) { return [x.record_key, x]; }));
+    }
     for (var j = 0; j < remote.length; j++) {
       var rec = remote[j], localValue = lm.get(rec.record_key), prior2 = baseline[prefix + rec.record_key];
       if (localValue === undefined) pulls.push(rec);
@@ -370,8 +389,12 @@
     button.addEventListener("click", runSync);
     var status = document.createElement("span"); status.id = "pilkadesCentralSyncStatus"; status.textContent = "Sinkronisasi pusat siap";
     wrap.appendChild(button); wrap.appendChild(status); document.body.appendChild(wrap);
+    // Sinkronisasi penuh hanya saat sesi Admin siap dan berkala tiap 5 menit.
+    // Tab tersembunyi tidak melakukan pembacaan seluruh dataset.
     runSync();
-    if (!timer) timer = setInterval(runSync, 30000);
+    if (!timer) timer = setInterval(function () {
+      if (!document.hidden && isOfficeAdmin()) runSync();
+    }, 300000);
   }
   function boot() {
     installUi();
@@ -400,7 +423,8 @@
   window.addEventListener("focus", installUi);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) installUi(); });
   window.addEventListener("storage", function () {
+    // Perubahan storage lintas-tab tidak memicu sinkronisasi seluruh dataset.
+    // Sinkronisasi tetap tersedia melalui tombol dan jadwal berkala.
     installUi();
-    if (!BUSY && isOfficeAdmin()) setTimeout(runSync, 1200);
   });
 })();
