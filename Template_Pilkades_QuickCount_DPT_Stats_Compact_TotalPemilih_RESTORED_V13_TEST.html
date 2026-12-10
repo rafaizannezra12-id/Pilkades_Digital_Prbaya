@@ -6206,13 +6206,13 @@ function monitoringPenghitunganHtml(){
   window.qcSuaraCalon=semuaHasil[tpsId] && typeof semuaHasil[tpsId]==='object'
     ? {...semuaHasil[tpsId]}
     : {};
-  window.monitoringTambahSuaraCalon=function(nomor){
+  window.monitoringTambahSuaraCalon=async function(nomor){
     window.qcSuaraCalon[nomor]=
       (Number(window.qcSuaraCalon[nomor])||0)+1;
-    monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
+    await monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
     render();
   };
-  window.monitoringKurangiSuaraCalon=function(nomor){
+  window.monitoringKurangiSuaraCalon=async function(nomor){
     window.qcSuaraCalon[nomor]=Math.max(
       0,
       (Number(window.qcSuaraCalon[nomor])||0)-1
@@ -6220,7 +6220,7 @@ function monitoringPenghitunganHtml(){
     monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
     render();
   };
-  window.monitoringClearSemuaSuara=function(){
+  window.monitoringClearSemuaSuara=async function(){
     Object.keys(window.qcSuaraCalon).forEach(nomor=>{
       window.qcSuaraCalon[nomor]=0;
     });
