@@ -99,6 +99,14 @@
         var raw = localStorage.getItem(k);
         if (raw !== null) { try { out.push({ record_key: k, data: { storage_key: k, value: JSON.parse(raw) } }); } catch (_) {} }
       });
+    } else if (dataset === "data_calon") {
+      var dbCalon = await idbOpen("PilkadesDataCalonDB", 1);
+      try {
+        var calonRows = await idbAll(dbCalon, "calon");
+        calonRows.forEach(function (row) {
+          if (row && row.id) out.push({ record_key: String(row.id), data: row });
+        });
+      } finally { dbCalon.close(); }
     } else if (dataset === "daftar_tps") {
       var tps = JSON.parse(localStorage.getItem("pilkades_daftar_tps_v1") || "[]");
       if (Array.isArray(tps)) tps.forEach(function (v, i) {
@@ -148,6 +156,10 @@
       if (!/^PILKADES_(DB_DPS_3TAB_V1|HASIL_PENDATAAN_V1|DP4_BARU_V1)$/.test(storageKey)) throw new Error("Kunci hasil pendataan tidak diizinkan.");
       localStorage.setItem(storageKey, JSON.stringify(data.value));
       window.dispatchEvent(new Event("storage"));
+    } else if (dataset === "data_calon") {
+      if (!data || !data.id || String(data.id) !== key) throw new Error("Kunci data calon tidak cocok.");
+      var calonDb = await idbOpen("PilkadesDataCalonDB", 1);
+      try { await idbPut(calonDb, "calon", data); } finally { calonDb.close(); }
     } else if (dataset === "daftar_tps") {
       var tps = JSON.parse(localStorage.getItem("pilkades_daftar_tps_v1") || "[]");
       if (!Array.isArray(tps)) tps = [];
@@ -246,7 +258,7 @@
     if (!isOfficeAdmin()) { setStatus("Login Admin/Panitia diperlukan", true); return; }
     BUSY = true; setStatus("Menyinkronkan data…", false);
     try {
-      var names = ["dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat", "dpt_jurnal", "daftar_tps", "penugasan_petugas"];
+      var names = ["dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat", "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon"];
       var summary = [];
       for (var i = 0; i < names.length; i++) {
         var result = await syncDataset(names[i]);
