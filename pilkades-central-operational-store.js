@@ -74,6 +74,7 @@
     return true;
   }
   function install() {
+    w.loadDaftarTps = function () { return typeof daftarTpsData !== "undefined" ? daftarTpsData : []; };
     if (typeof saveDaftarTps === "function") {
       w.saveDaftarTps = function () {
         return replace("daftar_tps", daftarTpsData).catch(function (err) {
