@@ -9959,7 +9959,7 @@ async function handlePageSave(pageKey, shouldClose){
       );
     }
     const client = window.__pilkadesSupabase;
-    const { data, error } = await client.functions.invoke("kelola-akun-petugas", { body: Object.assign({ action: action }, payload || {}) });
+    const { data, error } = await client.functions.invoke("login-username", { body: Object.assign({ action: action }, payload || {}) });
     if (error) {
       let detail = error.message || "Gagal menghubungi layanan akun petugas.";
       try { if (error.context && typeof error.context.json === "function") { const j = await error.context.json(); detail = j.error || detail; } } catch (_) {}
@@ -10072,7 +10072,7 @@ async function handlePageSave(pageKey, shouldClose){
                 "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
             );
         }
-        const { data: hasilLogin, error: errorLogin } = await window.__pilkadesSupabase.functions.invoke("kelola-akun-petugas", {
+        const { data: hasilLogin, error: errorLogin } = await window.__pilkadesSupabase.functions.invoke("login-username", {
             body: { action: "login", username: uVal, password: pVal }
         });
         if (errorLogin) {
