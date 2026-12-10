@@ -10108,7 +10108,7 @@ async function handlePageSave(pageKey, shouldClose){
   function loadAcc() {
     return Array.isArray(window.__pilkadesAkunPetugas)
       ? window.__pilkadesAkunPetugas.slice()
-      : SEED.map(normalizeAcc);
+      : [];
   }
   function saveAcc(list) {
     const norm = (Array.isArray(list) ? list : []).map(normalizeAcc);
