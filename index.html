@@ -1942,9 +1942,22 @@
           "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
         );
       }
-      const email = username === "rafaizan" ? "rafaizannezra12@gmail.com" : username + "@akun.pilkades.invalid";
-      const login = await window.__pilkadesSupabase.auth.signInWithPassword({ email: email, password: password });
-      if (login.error || !login.data || !login.data.user) throw new Error("Username atau password tidak sesuai.");
+      // Akun rafaizan mungkin memakai email lama atau email sintetis dari Kelola Akun.
+      const daftarEmailLogin = username === "rafaizan"
+        ? ["rafaizannezra12@gmail.com", "rafaizan@akun.pilkades.invalid"]
+        : [username + "@akun.pilkades.invalid"];
+      let login = null;
+      for (const emailLogin of daftarEmailLogin) {
+        const percobaan = await window.__pilkadesSupabase.auth.signInWithPassword({
+          email: emailLogin,
+          password: password
+        });
+        if (!percobaan.error && percobaan.data && percobaan.data.user) {
+          login = percobaan;
+          break;
+        }
+      }
+      if (!login || !login.data || !login.data.user) throw new Error("Username atau password tidak sesuai.");
 
       const profileResult = await window.__pilkadesSupabase.from("petugas")
         .select("id,auth_user_id,nama,username,peran,mode,wilayah,kontak,status")
