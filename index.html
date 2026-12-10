@@ -1051,7 +1051,7 @@
       return;
     }
     try {
-      sessionStorage.setItem("pilkades_target_page", "Daftar Hadir Pemilih (All)");
+      sessionStorage.setItem("pilkades_target_page", String(roleFinal).toLowerCase() === "kpps" ? "Dashboard KPPS" : "Dashboard Monitoring");
       sessionStorage.setItem("pilkades_petugas_login_ok", "1");
       sessionStorage.setItem("pilkades_petugas_role", roleFinal);
       sessionStorage.setItem("pilkades_petugas_tps", tpsFinal);
