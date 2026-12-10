@@ -4,9 +4,6 @@
    Maksimal 5 calon
    ========================================================= */
 
-const CALON_DB_NAME = 'PilkadesDataCalonDB';
-const CALON_DB_VERSION = 1;
-let calonDbPromise = null;
 let calonObjectUrls = [];
 
 function calonEscape(v) {
