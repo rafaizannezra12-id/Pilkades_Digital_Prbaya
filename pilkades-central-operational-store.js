@@ -56,14 +56,18 @@
         writes.push({ record_key: key, expected_version: prior ? Number(prior.version) : 0, data: record });
       }
     });
-    for (var i = 0; i < writes.length; i += 200) {
-      var result = await api.writeBatch(dataset, writes.slice(i, i + 200));
-      if (result.conflict_count) throw new Error("Konflik penyimpanan " + dataset + ". Muat ulang data sebelum mencoba lagi.");
-      (result.saved || []).forEach(function (row) {
-        cache.set(String(row.record_key), {
-          record_key: String(row.record_key),
-          data: row.data || next.get(String(row.record_key)),
-          version: Number(row.version) || 1
+    for (var i = 0; i < writes.length; i += 1000) {
+      var chunks = [];
+      for (var j = i; j < Math.min(i + 1000, writes.length); j += 200) chunks.push(writes.slice(j, j + 200));
+      var results = await Promise.all(chunks.map(function (batch) { return api.writeBatch(dataset, batch); }));
+      results.forEach(function (result) {
+        if (result.conflict_count) throw new Error("Konflik penyimpanan " + dataset + ". Muat ulang data sebelum mencoba lagi.");
+        (result.saved || []).forEach(function (row) {
+          cache.set(String(row.record_key), {
+            record_key: String(row.record_key),
+            data: row.data || next.get(String(row.record_key)),
+            version: Number(row.version) || 1
+          });
         });
       });
     }
