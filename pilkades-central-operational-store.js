@@ -55,7 +55,7 @@
     var writes = [];
     next.forEach(function (record, key) {
       var prior = cache.get(key);
-      if (!prior || !sameValue(prior.data, record)) {
+      if (!prior || prior.is_deleted || !sameValue(prior.data, record)) {
         writes.push({ record_key: key, expected_version: prior ? Number(prior.version) : 0, data: record });
       }
     });
@@ -72,12 +72,17 @@
     }
     var removals = [];
     cache.forEach(function (prior, key) {
-      if (!next.has(key)) removals.push({ record_key: key, expected_version: Number(prior.version) || 0 });
+      if (!next.has(key) && !prior.is_deleted) removals.push({ record_key: key, expected_version: Number(prior.version) || 0 });
     });
     for (var j = 0; j < removals.length; j += 200) {
-      var deleted = await api.request({ action: "delete", dataset: dataset, records: removals.slice(j, j + 200) });
+      var batch = removals.slice(j, j + 200);
+      var deleted = await api.request({ action: "delete", dataset: dataset, records: batch });
       if (deleted.conflict_count) throw new Error("Konflik penghapusan " + dataset + ".");
-      removals.slice(j, j + 200).forEach(function (item) { cache.delete(String(item.record_key)); });
+      (deleted.saved || []).forEach(function(row) {
+        var key = String(row.record_key);
+        var prior = cache.get(key) || { record_key: key, data: {}, version: 0 };
+        cache.set(key, { record_key: key, data: prior.data, version: Number(row.version) || prior.version, is_deleted: true });
+      });
     }
     next.forEach(function (record, key) {
       if (!cache.has(key)) cache.set(key, { record_key: key, data: record, version: 1 });
@@ -91,7 +96,7 @@
     if (!Array.isArray(records)) throw new Error("Format data tidak valid.");
     var oldRows = await api.listAll(dataset, { pageSize: 400 });
     var old = new Map();
-    oldRows.forEach(function (row) { if (row && !row.is_deleted) old.set(String(row.record_key), row); });
+    oldRows.forEach(function (row) { if (row) old.set(String(row.record_key), row); });
     var next = new Map();
     records.forEach(function (record) {
       var key = keyOf(record);
@@ -102,7 +107,7 @@
     var writes = [];
     next.forEach(function (record, key) {
       var prior = old.get(key);
-      if (!prior || !sameValue(prior.data, record)) {
+      if (!prior || prior.is_deleted || !sameValue(prior.data, record)) {
         writes.push({
           record_key: key,
           expected_version: prior ? Number(prior.version) : 0,
@@ -116,7 +121,7 @@
     }
     var removals = [];
     old.forEach(function (prior, key) {
-      if (!next.has(key)) removals.push({ record_key: key, expected_version: Number(prior.version) });
+      if (!next.has(key) && !prior.is_deleted) removals.push({ record_key: key, expected_version: Number(prior.version) });
     });
     for (var j = 0; j < removals.length; j += 200) {
       var deleted = await api.request({ action: "delete", dataset: dataset, records: removals.slice(j, j + 200) });
@@ -157,7 +162,7 @@
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
     dptbRows = unpack(results[1], "dptb");
-    dptbMap = new Map((results[1] || []).filter(function (row) { return row && !row.is_deleted; }).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0 }]; }));
+    dptbMap = new Map((results[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
     if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
     dptActiveMap = new Map((results[2] || []).filter(function (row) { return row && !row.is_deleted; }).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0 }]; }));
     dptArsipRows = unpack(results[3], "dpt_arsip");
