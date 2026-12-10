@@ -39,6 +39,16 @@
   function idbOpen(name, version) {
     return new Promise(function (resolve, reject) {
       var req = indexedDB.open(name, version);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (name === "PILKADES_DATABASE_DPS_V1" && !db.objectStoreNames.contains("data")) db.createObjectStore("data");
+        if (name === "PilkadesDataDptDB") {
+          ["aktif", "arsip", "riwayat", "jurnal"].forEach(function (store) {
+            if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, { keyPath: "id" });
+          });
+          if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "key" });
+        }
+      };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { reject(req.error || new Error("Database lokal gagal dibuka.")); };
     });
