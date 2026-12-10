@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1034,9 +1034,18 @@ function go(p){
   if(activeGroup){
     expandedNavGroups.add(mode+'::'+activeGroup[0]);
   }
-  nav();
-  render();
-  window.scrollTo(0,0);
+  try {
+    nav();
+    render();
+      if (typeof window.__pilkadesPdPageChanged === 'function') {
+        window.__pilkadesPdPageChanged(p);
+      }
+    window.scrollTo(0,0);
+  } catch(e) {
+    const c=document.getElementById('content');
+    if(c) c.innerHTML='<div style="margin:20px;padding:20px;background:#fff1f1;color:#991b1b;border:2px solid #dc2626"><b>GAGAL MENAMPILKAN HALAMAN: '+String(e.message||e)+'</b><pre>'+String(e.stack||'')+'</pre></div>';
+    console.error('Kesalahan render submenu:',e);
+  }
 }
 function openCameraTps(tps){
   selectedCameraTps=tps;
@@ -8319,22 +8328,28 @@ async function handlePageSave(pageKey, shouldClose){
   var gandaScrollLock = false;
 
   function isPdActive(){
-    return (st.activeMenu === "PD") || (st.view === "rekap_admin");
+    return typeof page !== "undefined" &&
+      String(page).trim() === "Pendataan Pemilih (DPS)";
   }
 
   function findPrototypeCardEl(){
     var all = Array.prototype.slice.call(document.querySelectorAll("div, section"));
+    var best = null;
+    var bestLength = Infinity;
+
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
       if (!el || el.id === "pilkades-pd-patch-root") continue;
       if (el.closest && (el.closest("#pilkades-pd-patch-root") || el.closest("aside, nav, header"))) continue;
       if (el.querySelector && el.querySelector("#pilkades-pd-patch-root")) continue;
+
       var txt = (el.textContent || "").trim().toLowerCase();
-      if (txt.indexOf("konten halaman prototipe") !== -1 && txt.length < 180) {
-        return el;
+      if (txt.indexOf("konten halaman prototipe") !== -1 && txt.length < 180 && txt.length < bestLength) {
+        best = el;
+        bestLength = txt.length;
       }
     }
-    return null;
+    return best;
   }
 
   function syncPrototypePlaceholder(){
@@ -8432,9 +8447,10 @@ async function handlePageSave(pageKey, shouldClose){
   function getHost(){
     var existing = document.getElementById("pilkades-pd-patch-root");
     if (existing) return existing;
-    var proto = findPrototypeCardEl();
-    var targetParent = (proto && proto.parentNode) ? proto.parentNode : (document.querySelector("main") || document.body);
+
+    var targetParent = document.getElementById("content");
     if (!targetParent) return null;
+
     var host = document.createElement("div");
     host.id = "pilkades-pd-patch-root";
     targetParent.appendChild(host);
@@ -9391,6 +9407,19 @@ async function handlePageSave(pageKey, shouldClose){
     }
   }
 
+  // Sinkronisasi langsung dengan navigasi utama aplikasi
+  window.__pilkadesPdPageChanged = function(nextPage){
+    if (String(nextPage || "").trim() === "Pendataan Pemilih (DPS)") {
+      st.activeMenu = "PD";
+      st.view = "form";
+      st.gandaLimit = 15;
+    } else {
+      st.activeMenu = "OTHER";
+      if (st.view === "rekap_admin") st.view = "form";
+    }
+    syncVisibility();
+  };
+
   function render(){
     var host = getHost();
     if (!host) return;
@@ -9598,6 +9627,27 @@ async function handlePageSave(pageKey, shouldClose){
     var target = ev.target && ev.target.closest ? ev.target.closest("a, button, li") : null;
     if (!target) return;
     if (target.closest && target.closest("#pilkades-pd-patch-root")) return;
+
+    // Sinkronkan status Pendataan pada setiap navigasi utama.
+    var navCode = target.getAttribute("onclick") || "";
+    var navMatch = navCode.match(/go\(['"]([^'"]+)['"]\)/);
+
+    if (navMatch) {
+      if (/pendataan pemilih/i.test(navMatch[1])) {
+        st.activeMenu = "PD";
+        st.view = "form";
+        st.gandaLimit = 15;
+        syncVisibility();
+        setTimeout(syncPrototypePlaceholder, 80);
+      } else {
+        st.activeMenu = "OTHER";
+        st.view = "form";
+        var pdRoot = document.getElementById("pilkades-pd-patch-root");
+        if (pdRoot) pdRoot.style.display = "none";
+      }
+      return;
+    }
+
     var txt = (target.textContent || "").trim().toLowerCase();
     if (!txt || txt.length > 80) return;
 
@@ -9621,8 +9671,8 @@ async function handlePageSave(pageKey, shouldClose){
     ) {
       st.activeMenu = "OTHER";
       st.view = "form";
-      syncVisibility();
-      setTimeout(syncPrototypePlaceholder, 80);
+      var pdRoot = document.getElementById("pilkades-pd-patch-root");
+      if (pdRoot) pdRoot.style.display = "none";
     }
   }, true);
 
@@ -9978,7 +10028,8 @@ async function handlePageSave(pageKey, shouldClose){
     const c = document.getElementById("content");
     if (!c) return false;
     if (c.querySelector("[data-akun-v17]")) return true;
-    if (/Kelola Akun Petugas/i.test(c.innerText || "") || /prototipe/i.test(c.innerText || "")) return true;
+    const crumb = document.getElementById("crumb");
+    if (crumb && /^Kelola Akun Petugas$/i.test((crumb.textContent || "").trim())) return true;
     const activeItem = document.querySelector("#nav .active, #nav .is-active, #nav [aria-current=\x27page\x27], aside .active, aside .is-active");
     if (activeItem && /Kelola Akun Petugas/i.test(activeItem.textContent || "")) return true;
     const hdr = document.querySelector("header, .topbar, .breadcrumb, [class*=\x27header\x27], [class*=\x27top\x27]");
