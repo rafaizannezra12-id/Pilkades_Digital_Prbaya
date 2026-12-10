@@ -1046,7 +1046,7 @@
     const namaFinal = (akunCocok && akunCocok.nama) || (akunCocok && akunCocok.username) || "Petugas Resmi";
     const userFinal = (akunCocok && akunCocok.username) || "";
     const tpsFinal = String((akunCocok && (akunCocok.wilayah || akunCocok.tps)) || "").trim();
-    if (String(roleFinal).toLowerCase() === "kpps" && !/TPS\\s*0*\\d+/i.test(tpsFinal)) {
+    if (String(roleFinal).toLowerCase() === "kpps" && !/TPS\s*0*\d+/i.test(tpsFinal)) {
       alert("Akun KPPS belum memiliki penugasan TPS yang valid. Hubungi Panitia.");
       return;
     }
