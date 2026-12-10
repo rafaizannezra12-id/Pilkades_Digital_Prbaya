@@ -241,7 +241,7 @@
         if (isKpps && !sameValue(prior.data, data)) {
           throw new Error("KPPS hanya dapat mengajukan koreksi baru, bukan mengubah pengajuan yang sudah ada.");
         }
-        if (sameValue(prior.data, data)) continue;
+        if (!prior.is_deleted && sameValue(prior.data, data)) continue;
       }
       await api.write("dpt_koreksi", key, data);
       existing.set(key, { record_key: key, data: data });
