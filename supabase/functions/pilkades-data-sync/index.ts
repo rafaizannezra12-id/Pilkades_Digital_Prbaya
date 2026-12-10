@@ -7,7 +7,7 @@ const corsHeaders = {
 };
 const DATASETS = new Set([
   "dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat",
-  "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count", "app_config",
+  "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count", "app_config", "dpt_koreksi",
 ]);
 // Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
 const ALLOWED_ROLES = new Set([
@@ -96,8 +96,8 @@ Deno.serve(async (req: Request) => {
     // tidak pernah dipakai sebagai sumber otorisasi.
     let assignedTpsId: string | null = null;
     if (isKpps) {
-      if (!new Set(["dpt_aktif", "dptb", "quick_count"]).has(dataset)) {
-        return reply({ error: "KPPS hanya dapat mengakses DPT, DPTb, dan hasil TPS penugasannya." }, 403);
+      if (!new Set(["dpt_aktif", "dptb", "quick_count", "dpt_koreksi"]).has(dataset)) {
+        return reply({ error: "KPPS hanya dapat mengakses DPT, DPTb, koreksi, dan hasil TPS penugasannya." }, 403);
       }
       const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
       const assignedNumber = match ? Number(match[1]) : 0;
@@ -160,6 +160,24 @@ Deno.serve(async (req: Request) => {
         }
         if (action === "upsert" && !isObject(item.data)) {
           return reply({ error: "Data setiap record harus berbentuk object." }, 400);
+        }
+      }
+
+      if (isKpps && dataset === "dpt_koreksi") {
+        if (action !== "upsert") return reply({ error: "KPPS hanya dapat mengajukan koreksi baru." }, 403);
+        for (const item of records as Record<string, unknown>[]) {
+          const key = String(item.record_key || "").trim();
+          const nextData = item.data;
+          if (!isObject(nextData) || nextData.record_type !== "koreksi" ||
+              String(nextData.tpsId ?? "").trim() !== assignedTpsId ||
+              String(nextData.status || "") !== "Menunggu Persetujuan") {
+            return reply({ error: "KPPS hanya boleh mengirim pengajuan koreksi berstatus menunggu untuk TPS penugasannya." }, 403);
+          }
+          const { data: existing, error: existingError } = await db.from("pilkades_operational_data")
+            .select("record_key").eq("dataset_key", dataset).eq("record_key", key)
+            .eq("is_deleted", false).maybeSingle();
+          if (existingError) return reply({ error: "Gagal memverifikasi pengajuan koreksi." }, 500);
+          if (existing) return reply({ error: "KPPS tidak berwenang mengubah pengajuan koreksi yang sudah ada." }, 403);
         }
       }
 
