@@ -22,14 +22,16 @@ begin
   v_definition := pg_get_functiondef(
     'public.pilkades_sync_write(text,text,jsonb,text)'::regprocedure
   );
-  v_updated := replace(
-    v_definition,
-    '''dpt_jurnal'',''daftar_tps'',''penugasan_petugas'',''data_calon'',''quick_count''',
-    '''dpt_jurnal'',''daftar_tps'',''penugasan_petugas'',''data_calon'',''quick_count'',''dptb'''
-  );
-  if v_updated = v_definition then
-    raise exception 'Allowlist dataset pada RPC tidak cocok dengan versi yang diharapkan; migrasi dihentikan.';
+  if position('''dptb''' in v_definition) = 0 then
+    v_updated := replace(
+      v_definition,
+      '''dpt_jurnal'',''daftar_tps'',''penugasan_petugas'',''data_calon'',''quick_count''',
+      '''dpt_jurnal'',''daftar_tps'',''penugasan_petugas'',''data_calon'',''quick_count'',''dptb'''
+    );
+    if v_updated = v_definition then
+      raise exception 'Allowlist dataset pada RPC tidak cocok dengan versi yang diharapkan; migrasi dihentikan.';
+    end if;
+    execute v_updated;
   end if;
-  execute v_updated;
 end;
 $$;
