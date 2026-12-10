@@ -1045,7 +1045,11 @@
     const roleFinal = (akunCocok && akunCocok.mode) || modeDipilih || "office";
     const namaFinal = (akunCocok && akunCocok.nama) || (akunCocok && akunCocok.username) || "Petugas Resmi";
     const userFinal = (akunCocok && akunCocok.username) || "";
-    const tpsFinal = (akunCocok && (akunCocok.wilayah || akunCocok.tps)) || "TPS 001";
+    const tpsFinal = String((akunCocok && (akunCocok.wilayah || akunCocok.tps)) || "").trim();
+    if (String(roleFinal).toLowerCase() === "kpps" && !/TPS\\s*0*\\d+/i.test(tpsFinal)) {
+      alert("Akun KPPS belum memiliki penugasan TPS yang valid. Hubungi Panitia.");
+      return;
+    }
     try {
       sessionStorage.setItem("pilkades_target_page", "Daftar Hadir Pemilih (All)");
       sessionStorage.setItem("pilkades_petugas_login_ok", "1");
