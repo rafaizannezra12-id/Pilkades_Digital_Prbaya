@@ -59,6 +59,7 @@
     return true;
   }
   async function initialize() {
+    if (ready) return true;
     if (!api) throw new Error("Modul Supabase belum dimuat.");
     var results = await Promise.all([
       api.listAll("daftar_tps", { pageSize: 400 }),
@@ -70,6 +71,7 @@
     if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
     if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
     ready = true;
+    if (typeof w.render === "function") w.render();
     return true;
   }
   function install() {
