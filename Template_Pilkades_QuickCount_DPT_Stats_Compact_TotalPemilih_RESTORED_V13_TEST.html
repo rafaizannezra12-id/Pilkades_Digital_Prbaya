@@ -1255,11 +1255,7 @@ function jumlahPemilihTPS(tpsId){
 const DPT_IMPORTED_KEY='pilkades_dpt_imported_v1';
 let dptImportPreview=null;
 function dptSudahDiimpor(){
-  try{
-    return localStorage.getItem(DPT_IMPORTED_KEY)==='1';
-  }catch(e){
-    return false;
-  }
+  return dptDataSiap && Array.isArray(daftarDptData) && daftarDptData.length>0;
 }
 function loadDaftarTps(){
   return Array.isArray(daftarTpsData);
@@ -1282,17 +1278,6 @@ function kppsTPSAktif(){
 function saveDaftarTps(){
   if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) return Promise.reject(new Error('Penyimpanan Supabase belum siap.'));
   return window.PilkadesCentralOperationalStore.replace('daftar_tps',daftarTpsData);
-}
-function saveDaftarTps(){
-  try{
-    localStorage.setItem(
-      TPS_STORAGE_KEY,
-      JSON.stringify(daftarTpsData)
-    );
-    if(pilkadesSyncReady) pilkadesJadwalkanSinkronisasi('daftar_tps',daftarTpsData);
-  }catch(e){
-    alert('Data TPS gagal disimpan di browser.');
-  }
 }
 function escapeTpsText(value){
   return String(value??'').replace(/[&<>"']/g,ch=>({
