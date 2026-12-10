@@ -80,7 +80,7 @@
     var writes = [];
     next.forEach(function(item) {
       var prior = dpsRemoteRows.get(String(item.record_key));
-      if (!prior || !sameDps(prior.data, item.data)) {
+      if (!prior || prior.is_deleted || !sameDps(prior.data, item.data)) {
         writes.push({
           record_key: item.record_key,
           expected_version: prior ? Number(prior.version) : 0,
@@ -94,7 +94,7 @@
       (result.saved || []).forEach(function(row) {
         var key = String(row.record_key);
         var item = nextMap.get(key);
-        dpsRemoteRows.set(key, { record_key: key, data: item ? item.data : null, version: Number(row.version) || 1 });
+        dpsRemoteRows.set(key, { record_key: key, data: item ? item.data : null, version: Number(row.version) || 1, is_deleted: false });
       });
     }
     var removals = [];
@@ -105,7 +105,16 @@
       var batch = removals.slice(j, j + 200);
       var deleted = await window.PilkadesSupabaseData.request({ action: "delete", dataset: "dps", records: batch });
       if (deleted.conflict_count) throw new Error("Konflik saat menghapus baris DPS lama.");
-      batch.forEach(function(item){ dpsRemoteRows.delete(String(item.record_key)); });
+      (deleted.saved || []).forEach(function(row) {
+        var key = String(row.record_key);
+        var prior = dpsRemoteRows.get(key) || {};
+        dpsRemoteRows.set(key, {
+          record_key: key,
+          data: prior.data || null,
+          version: Number(row.version) || Number(prior.version) || 0,
+          is_deleted: true
+        });
+      });
     }
     return true;
   }
@@ -117,7 +126,7 @@
       var activeUser = window.currentUser || window.activeUser || {};
       if (String(activeUser.mode || "").toLowerCase() === "kpps") return false;
       var savedRows = await window.PilkadesSupabaseData.listAll("dps", { pageSize: 500 });
-      dpsRemoteRows = new Map((savedRows || []).filter(function(row){ return row && !row.is_deleted; }).map(function(row){ return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0 }]; }));
+      dpsRemoteRows = new Map((savedRows || []).filter(function(row){ return !!row; }).map(function(row){ return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
       var legacy = savedRows.find(function(row){ return row && !row.is_deleted && row.record_key === "current" && row.data; });
       if (legacy && Array.isArray(legacy.data.main)) {
         store = {
