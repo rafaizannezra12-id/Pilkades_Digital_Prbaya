@@ -2285,7 +2285,7 @@ function dptbBukaForm(id=null){
 function dptbEdit(id){
   dptbBukaForm(id);
 }
-function dptbHapus(id){
+async function dptbHapus(id){
   const list=dptbAmbil();
   const record=list.find(x=>String(x.id)===String(id));
   if(!record){
@@ -2301,7 +2301,7 @@ function dptbHapus(id){
   );
   if(!yakin)return;
   const hasil=list.filter(x=>String(x.id)!==String(id));
-  if(!dptbSimpan(hasil))return;
+  if(!(await dptbSimpan(hasil)))return;
   toast('Data pemilih tambahan berhasil dihapus.');
   render();
 }
@@ -2309,7 +2309,7 @@ function dptbTutupForm(){
   const box=document.getElementById('dptbForm');if(box)box.innerHTML='';
   const mainPanel=document.getElementById('dptMainPanel');if(mainPanel)mainPanel.style.display='';
 }
-function dptbSimpanForm(){
+async function dptbSimpanForm(){
   const v=id=>document.getElementById('dptb_'+id)?.value.trim()||'';
   const editId=document.getElementById('dptb_edit_id')?.value||'';
   const tpsId=v('tps');
@@ -2367,7 +2367,7 @@ function dptbSimpanForm(){
   }else{
     list.push(data);
   }
-  if(!dptbSimpan(list))return;
+  if(!(await dptbSimpan(list)))return;
   toast(index>=0?'Data DPTb berhasil diperbarui.':'Pemilih tambahan berhasil disimpan.');
   render();
 }
