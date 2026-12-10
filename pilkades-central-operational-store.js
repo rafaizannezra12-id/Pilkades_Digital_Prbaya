@@ -8,6 +8,7 @@
   var dptArsipRows = [];
   var dptRiwayatRows = [];
   var dptJurnalRows = [];
+  var quickCountMap = {};
 
   function keyOf(row) {
     return String(row && row.id != null ? row.id : "").trim();
@@ -72,7 +73,8 @@
       api.listAll("dpt_aktif", { pageSize: 400 }),
       api.listAll("dpt_arsip", { pageSize: 400 }),
       api.listAll("dpt_riwayat", { pageSize: 400 }),
-      api.listAll("dpt_jurnal", { pageSize: 400 })
+      api.listAll("dpt_jurnal", { pageSize: 400 }),
+      api.listAll("quick_count", { pageSize: 400 })
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
     dptbRows = unpack(results[1], "dptb");
@@ -80,6 +82,10 @@
     dptArsipRows = unpack(results[3], "dpt_arsip");
     dptRiwayatRows = unpack(results[4], "dpt_riwayat");
     dptJurnalRows = unpack(results[5], "dpt_jurnal");
+    quickCountMap = {};
+    unpack(results[6], "quick_count").forEach(function (row) {
+      if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = row.hasil && typeof row.hasil === "object" ? row.hasil : {};
+    });
     if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
     ready = true;
     if (typeof w.render === "function") w.render();
@@ -96,6 +102,21 @@
         });
       };
     }
+    w.monitoringMuatSemuaHasilSuara = function () { return Object.assign({}, quickCountMap); };
+    w.monitoringSimpanHasilSuara = async function (tpsId, hasil) {
+      var key = String(tpsId || "").trim();
+      if (!key) return false;
+      try {
+        var value = hasil && typeof hasil === "object" ? Object.assign({}, hasil) : {};
+        await api.write("quick_count", key, { tpsId: key, hasil: value });
+        quickCountMap[key] = value;
+        return true;
+      } catch (err) {
+        console.error("Penyimpanan Quick Count pusat gagal:", err);
+        if (typeof toast === "function") toast("Gagal menyimpan hasil suara ke server: " + err.message);
+        return false;
+      }
+    };
     w.dptbAmbil = function () { return dptbRows.slice(); };
     w.saveDptData = async function () {
       try { return await replace("dpt_aktif", daftarDptData); }
