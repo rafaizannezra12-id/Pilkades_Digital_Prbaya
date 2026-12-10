@@ -2697,7 +2697,7 @@ async function dptUbahAbsensi(select){
     }catch(e){
       dataTambahan.absensi=sebelumnya;
       dataTambahan.waktuPencoblosan=waktuSebelumnya;
-      dptbSimpan(daftarTambahan);
+      await dptbSimpan(daftarTambahan);
       if(select.isConnected){
         select.value=sebelumnya==="Hadir"?"Hadir":"Tidak Hadir";
       }
