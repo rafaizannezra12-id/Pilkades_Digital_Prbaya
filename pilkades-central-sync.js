@@ -285,15 +285,35 @@
   async function runSync() {
     if (BUSY) return;
     if (!isOfficeAdmin()) { setStatus("Login Admin/Panitia diperlukan", true); return; }
-    BUSY = true; setStatus("Menyinkronkan data…", false);
+    BUSY = true;
+    setStatus("Mengambil data pusat…", false);
     try {
       var names = ["dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat", "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count"];
-      var summary = [];
+      var summary = [], failures = [], totalPulled = 0;
       for (var i = 0; i < names.length; i++) {
-        var result = await syncDataset(names[i]);
-        summary.push(result.pushed + "↑ " + result.pulled + "↓");
+        try {
+          var result = await syncDataset(names[i]);
+          totalPulled += Number(result.pulled || 0);
+          summary.push(names[i] + ": " + result.pushed + "↑ " + result.pulled + "↓");
+        } catch (datasetError) {
+          failures.push(names[i] + ": " + (datasetError.message || "gagal"));
+          summary.push(names[i] + ": gagal");
+          console.error("Sinkronisasi dataset " + names[i] + ":", datasetError);
+        }
       }
-      setStatus("Sinkron selesai · " + summary.join(" | "), false);
+      var message = "Sinkron selesai · " + summary.join(" | ");
+      if (failures.length) message += " · Perlu pemeriksaan: " + failures.join("; ");
+      setStatus(message, failures.length > 0);
+      var reloadKey = "PILKADES_CENTRAL_SYNC_RELOAD_PENDING";
+      var reloadPending = false;
+      try { reloadPending = sessionStorage.getItem(reloadKey) === "1"; } catch (_) {}
+      if (totalPulled > 0 && !reloadPending) {
+        try { sessionStorage.setItem(reloadKey, "1"); } catch (_) {}
+        setStatus("Data pusat diterima. Memuat ulang tampilan…", false);
+        setTimeout(function () { window.location.reload(); }, 700);
+      } else if (reloadPending) {
+        try { sessionStorage.removeItem(reloadKey); } catch (_) {}
+      }
     } catch (err) {
       setStatus(err.message || "Sinkronisasi gagal.", true);
       console.error("Pilkades central sync:", err);
