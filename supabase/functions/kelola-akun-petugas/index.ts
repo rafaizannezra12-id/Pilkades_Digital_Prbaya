@@ -29,15 +29,46 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     if (!supabaseUrl || !serviceKey || !anonKey) return response({ error: "Konfigurasi server belum lengkap." }, 500);
 
+    const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const body = await req.json();
+    const action = String(body?.action || "");
+
+    // Login menerima username dari form, lalu mencari kredensial Auth melalui auth_user_id.
+    // Email Auth tetap internal dan boleh berbeda; tidak ada email yang diminta dari petugas.
+    if (action === "login") {
+      const username = String(body?.username || "").trim();
+      const password = typeof body?.password === "string" ? body.password : "";
+      if (!username || !password) return response({ error: "Username dan password wajib diisi." }, 400);
+
+      const { data: profile, error: lookupError } = await admin.from("petugas")
+        .select("id, auth_user_id, nama, username, peran, mode, wilayah, kontak, status")
+        .ilike("username", username).maybeSingle();
+      if (lookupError || !profile || !profile.auth_user_id) {
+        return response({ error: "Username atau password tidak sesuai." }, 401);
+      }
+      if (String(profile.status || "").toLowerCase() !== "aktif") {
+        return response({ error: "Akun ini nonaktif. Hubungi Admin Panitia." }, 403);
+      }
+
+      const { data: authRecord, error: authRecordError } = await admin.auth.admin.getUserById(profile.auth_user_id);
+      const authEmail = authRecord?.user?.email;
+      if (authRecordError || !authEmail) return response({ error: "Autentikasi akun belum terhubung dengan benar. Hubungi Admin Panitia." }, 403);
+
+      const loginClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data: loginData, error: loginError } = await loginClient.auth.signInWithPassword({ email: authEmail, password });
+      if (loginError || !loginData.session) return response({ error: "Username atau password tidak sesuai." }, 401);
+
+      return response({ session: loginData.session, petugas: profile });
+    }
+
     const authHeader = req.headers.get("Authorization") || "";
-    const token = authHeader.replace(/^Bearer\s+/i, "");
+    const token = authHeader.replace(/^Bearer\\s+/i, "");
     if (!token) return response({ error: "Sesi Panitia diperlukan." }, 401);
 
     const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: callerData, error: callerError } = await authClient.auth.getUser(token);
     if (callerError || !callerData.user) return response({ error: "Sesi tidak valid." }, 401);
 
-    const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: callerProfile, error: profileError } = await admin
       .from("petugas")
       .select("id, peran, mode, status")
@@ -49,9 +80,6 @@ Deno.serve(async (req: Request) => {
         !(role.includes("admin") || role.includes("panitia"))) {
       return response({ error: "Hanya akun Panitia aktif yang boleh mengelola akun petugas." }, 403);
     }
-
-    const body = await req.json();
-    const action = String(body?.action || "");
 
     if (action === "list") {
       const { data, error } = await admin.from("petugas")
