@@ -2667,7 +2667,7 @@ async function dptUbahAbsensi(select){
     dataTambahan.absensiKunciPada=status==="Hadir"?Date.now()+3000:0;
     select.disabled=true;
     try{
-      const tersimpan=dptbSimpan(daftarTambahan);
+      const tersimpan=await dptbSimpan(daftarTambahan);
       const hasilBaca=dptbAmbil().find(x=>String(x.id)===idSelect);
       if(!tersimpan || !hasilBaca || hasilBaca.absensi!==status){
         throw new Error('Penyimpanan absensi DPTb tidak terverifikasi.');
