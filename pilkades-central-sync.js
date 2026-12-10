@@ -340,6 +340,7 @@
   }
 
   var activeDatasets = [];
+  var pendingPageSync = false;
   function datasetsForPage(pageName) {
     var p = String(pageName || "").trim();
     var map = {
@@ -402,7 +403,13 @@
     } catch (err) {
       setStatus(err.message || "Sinkronisasi gagal.", true);
       console.error("Pilkades central sync:", err);
-    } finally { BUSY = false; }
+    } finally {
+      BUSY = false;
+      if (pendingPageSync) {
+        pendingPageSync = false;
+        if (activeDatasets.length) setTimeout(function () { runSync(activeDatasets); }, 0);
+      }
+    }
   }
   function onPageChanged(pageName) {
     activeDatasets = datasetsForPage(pageName);
@@ -410,6 +417,7 @@
       setStatus("Sinkronisasi menunggu halaman data.", false);
       return;
     }
+    if (BUSY) { pendingPageSync = true; return; }
     runSync(activeDatasets);
   }
 
