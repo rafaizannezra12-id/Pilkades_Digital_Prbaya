@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
 
     const role = String(callerProfile?.peran || "").toLowerCase();
     if (profileError || !callerProfile || callerProfile.status !== "Aktif" ||
-        !(callerProfile.mode === "office" || role.includes("admin") || role.includes("panitia"))) {
+        !(role.includes("admin") || role.includes("panitia"))) {
       return response({ error: "Hanya akun Panitia aktif yang boleh mengelola akun petugas." }, 403);
     }
 
@@ -75,13 +75,20 @@ Deno.serve(async (req: Request) => {
       if (!nama || !username || !peran) return response({ error: "Nama, username, dan peran wajib diisi." }, 400);
       if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username)) return response({ error: "Username harus 3-40 karakter: huruf, angka, titik, garis bawah, atau tanda hubung." }, 400);
 
-      const { data: existing, error: existingError } = await admin.from("petugas")
-        .select("id, auth_user_id, username").ilike("username", username).maybeSingle();
-      if (existingError) return response({ error: "Gagal memeriksa username." }, 500);
-      if (existing && existing.id !== id) return response({ error: "Username sudah digunakan." }, 409);
+      let existing: { id: string; auth_user_id: string | null; username: string } | null = null;
+      if (id) {
+        const { data, error } = await admin.from("petugas")
+          .select("id, auth_user_id, username").eq("id", id).maybeSingle();
+        if (error) return response({ error: "Gagal membaca akun yang diedit." }, 500);
+        existing = data;
+        if (!existing) return response({ error: "Akun yang akan diedit tidak ditemukan di database." }, 404);
+      }
+      const { data: duplicate, error: duplicateError } = await admin.from("petugas")
+        .select("id").ilike("username", username).maybeSingle();
+      if (duplicateError) return response({ error: "Gagal memeriksa username." }, 500);
+      if (duplicate && duplicate.id !== id) return response({ error: "Username sudah digunakan." }, 409);
 
       let authUserId = existing?.auth_user_id || null;
-      if (id && !existing) return response({ error: "Akun yang akan diedit tidak ditemukan di database." }, 404);
 
       if (!authUserId) {
         if (!password) return response({ error: "Password wajib diisi untuk akun baru." }, 400);
