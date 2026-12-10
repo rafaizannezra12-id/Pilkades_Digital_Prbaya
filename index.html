@@ -1139,7 +1139,7 @@
     tampilkanModalLoginPetugas();
   };
 
-  const DAFTAR_CALON = [
+  let DAFTAR_CALON = [
     { id: "calon-1", no: 1, nama: "MUSTAKIM", kunci: ["mustakim"], foto: "./calon-1.jpg" },
     { id: "calon-2", no: 2, nama: "SUTIMAN, SH", kunci: ["sutiman"], foto: "./calon-2.jpg" },
     { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep", kunci: ["gupran"], foto: "./calon-3.jpg" },
@@ -1153,6 +1153,69 @@
 
   let dataRekapTerakhir = null;
   let sedangUpdate = false;
+
+  const PILKADES_PUBLIC_API = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-public-data";
+  const PILKADES_PUBLIC_KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
+
+  function escapePublicText(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
+
+  async function muatDataPublikSupabase() {
+    try {
+      const response = await fetch(PILKADES_PUBLIC_API, {
+        method: "GET",
+        headers: { "apikey": PILKADES_PUBLIC_KEY, "Accept": "application/json" },
+        cache: "no-store"
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const payload = await response.json();
+      if (!payload || !payload.ok || !payload.data) return;
+
+      const calonRows = Array.isArray(payload.data.data_calon) ? payload.data.data_calon : [];
+      const calonBaru = calonRows.map((row, index) => {
+        const d = row && row.data ? row.data : {};
+        const nama = String(d.nama || "").trim();
+        const nomor = Number(d.no || d.nomor || d.nomor_urut || index + 1);
+        const fotoRaw = String(d.foto || "").trim();
+        const foto = /^(https:\/\/|\.\/|\/)/i.test(fotoRaw) ? fotoRaw : "";
+        if (!nama) return null;
+        return {
+          id: String(d.id || row.record_key || ("calon-" + nomor)),
+          no: Number.isFinite(nomor) && nomor > 0 ? nomor : index + 1,
+          nama,
+          kunci: [nama.toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim()],
+          foto
+        };
+      }).filter(Boolean);
+      if (calonBaru.length) DAFTAR_CALON = calonBaru;
+
+      const oldGrid = document.getElementById("pilkades-calon-grid-fallback");
+      if (oldGrid) oldGrid.remove();
+      pastikanDaftarCalonDirender();
+
+      let summary = document.getElementById("pilkades-public-data-summary");
+      if (!summary) {
+        summary = document.createElement("div");
+        summary.id = "pilkades-public-data-summary";
+        summary.style.cssText = "max-width:1140px;margin:12px auto 0;padding:10px 14px;text-align:center;color:rgba(255,255,255,.88);font-size:12px;line-height:1.6;";
+        const section = document.getElementById("pilkades-polling-top-section");
+        const total = document.getElementById("pilkades-total-suara-fallback");
+        if (section) section.insertBefore(summary, total ? total.nextSibling : null);
+      }
+      const total = (key) => Number(payload.data[key] && payload.data[key].total_record || 0).toLocaleString("id-ID");
+      const tps = Array.isArray(payload.data.daftar_tps) ? payload.data.daftar_tps.length : 0;
+      summary.textContent = "Data pusat • TPS: " + tps.toLocaleString("id-ID") +
+        " • Data DPS: " + total("dps") +
+        " • Hasil pendataan: " + total("hasil_pendataan") +
+        " • DPT aktif: " + total("dpt_aktif");
+      summary.title = "Diperbarui " + (payload.generated_at || "");
+    } catch (error) {
+      console.warn("Data publik Supabase belum tersedia:", error);
+    }
+  }
 
   function bukaTargetDenganKunci(kunci) {
     const k = String(kunci || "").trim().toLowerCase();
@@ -1620,6 +1683,7 @@
     pasangEventKlikCalon();
     pasangPenjagaTampilan();
     sinkronkanRekap();
+    muatDataPublikSupabase();
   });
 
   window.addEventListener("load", () => {
