@@ -4836,100 +4836,35 @@ let PUBLIKASI_SERVER_SIAP = false;
 let PUBLIKASI_SERVER_LOADING = false;
 
 function publikasiBaca(){
- try {
-  var d=JSON.parse(localStorage.getItem(PUBLIKASI_KEY)||'{}');
-  if(!d || typeof d!=='object') d={};
-  if(!d.builtins || typeof d.builtins!=='object') d.builtins={};
-  if(!Array.isArray(d.pages)) d.pages=[];
-  return d;
- } catch(e) {
-  return {builtins:{},pages:[]};
- }
+ var d=window.__publikasiConfigCache;
+ if(!d||typeof d!=="object")d={};
+ if(!d.builtins||typeof d.builtins!=="object")d.builtins={};
+ if(!Array.isArray(d.pages))d.pages=[];
+ return d;
 }
-
 async function publikasiPastikanMuat(){
- if(PUBLIKASI_SERVER_SIAP || PUBLIKASI_SERVER_LOADING) return;
-
+ if(PUBLIKASI_SERVER_SIAP||PUBLIKASI_SERVER_LOADING)return;
  PUBLIKASI_SERVER_LOADING=true;
- var isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
-
- try {
-  if(isStaticHost){
-   var currentCfg = publikasiBaca();
-   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(currentCfg));
-   PUBLIKASI_SERVER_SIAP = true;
-   return;
-  }
-
-  var response=await fetch('/api/website-konten/publikasi/admin',{
-   method:'GET',
-   credentials:'same-origin',
-   headers:{'Accept':'application/json'}
-  });
-
-  var hasil=await response.json().catch(function(){return {};});
-
-  if(!response.ok || !hasil.success || !hasil.konfigurasi){
-   throw new Error(hasil.message || (
-    response.status===401 || response.status===403
-     ? 'Sesi admin belum aktif. Silakan login administrator.'
-     : 'Gagal memuat pengaturan dari server. HTTP '+response.status
-   ));
-  }
-
-  localStorage.setItem(PUBLIKASI_KEY,JSON.stringify(hasil.konfigurasi));
+ try{
+  const row=await window.PilkadesSupabaseData.get("app_config","website_publication");
+  window.__publikasiConfigCache=row&&row.data?row.data:{builtins:{},pages:[]};
   PUBLIKASI_SERVER_SIAP=true;
-
- } catch(e) {
-  if(isStaticHost){
-   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(publikasiBaca()));
-   PUBLIKASI_SERVER_SIAP = true;
-  } else {
-   alert('Pengaturan publikasi gagal dimuat dari server: '+e.message);
-  }
- } finally {
+ }catch(e){
+  alert("Pengaturan publikasi gagal dimuat dari Supabase: "+e.message);
+ }finally{
   PUBLIKASI_SERVER_LOADING=false;
   render();
  }
 }
 async function publikasiSimpan(d){
- var isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
- try {
-  if(isStaticHost){
-   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(d));
-   PUBLIKASI_SERVER_SIAP = true;
-   if(typeof toast==='function') {
-    toast('Pengaturan publikasi tersimpan di penyimpanan lokal browser (mode GitHub Pages).');
-   }
-   return true;
-  }
-
-  var response=await fetch('/api/website-konten/publikasi/admin',{
-   method:'PUT',
-   credentials:'same-origin',
-   headers:{
-    'Content-Type':'application/json',
-    'Accept':'application/json'
-   },
-   body:JSON.stringify(d)
-  });
-
-  var hasil=await response.json().catch(function(){return {};});
-
-  if(!response.ok || !hasil.success){
-   throw new Error(hasil.message || 'Server menolak penyimpanan. HTTP '+response.status);
-  }
-
-  localStorage.setItem(PUBLIKASI_KEY,JSON.stringify(hasil.konfigurasi || d));
-
-  if(typeof toast==='function') {
-   toast('Pengaturan publikasi berhasil disimpan ke database pusat.');
-  }
-
+ try{
+  await window.PilkadesSupabaseData.write("app_config","website_publication",d);
+  window.__publikasiConfigCache=d;
+  PUBLIKASI_SERVER_SIAP=true;
+  if(typeof toast==="function")toast("Pengaturan publikasi berhasil disimpan ke Supabase.");
   return true;
-
- } catch(e) {
-  alert('Pengaturan gagal disimpan ke database pusat: '+e.message);
+ }catch(e){
+  alert("Pengaturan gagal disimpan ke Supabase: "+e.message);
   return false;
  }
 }
@@ -5740,7 +5675,7 @@ else if(p==='Pengaturan Hosting'){
  buttons='';
  if((location.hostname && location.hostname.endsWith('github.io')) || location.protocol==='file:'){
   try {
-   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(publikasiBaca()));
+   window.__publikasiConfigCache=publikasiBaca();
    PUBLIKASI_SERVER_SIAP=true;
    PUBLIKASI_SERVER_LOADING=false;
   } catch(e) {}
