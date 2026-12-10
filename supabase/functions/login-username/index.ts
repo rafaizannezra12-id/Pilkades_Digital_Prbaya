@@ -48,7 +48,8 @@ Deno.serve(async (req: Request) => {
         console.error("Lookup petugas:", error.message);
         return reply({ error: "Gagal membaca akun petugas." }, 500);
       }
-      if (!petugas) return reply({ error: "Username atau password tidak sesuai." }, 401);
+      if (!petugas) { console.warn("LOGIN_DIAG account_not_found"); return reply({ error: "Username atau password tidak sesuai." }, 401); }
+      console.log("LOGIN_DIAG account_found", { petugasId: petugas.id, status: petugas.status });
       if (String(petugas.status || "").toLowerCase() !== "aktif") {
         return reply({ error: "Akun ini nonaktif. Hubungi Admin Panitia." }, 403);
       }
@@ -60,6 +61,7 @@ Deno.serve(async (req: Request) => {
         console.error("Verifikasi password:", verifyError.message);
         return reply({ error: "Verifikasi password di server gagal." }, 500);
       }
+      console.log("LOGIN_DIAG password_verify", { petugasId: petugas.id, resultType: typeof cocok, result: cocok === true ? "true" : cocok === false ? "false" : String(cocok) });
       if (cocok !== true) return reply({ error: "Username atau password tidak sesuai." }, 401);
 
       const token = makeToken();
