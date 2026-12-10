@@ -95,6 +95,21 @@
     if (typeof w.render === "function") w.render();
     return true;
   }
+  function getCorrections() {
+    return dptRiwayatRows.filter(function (row) { return row && row.record_type === "koreksi"; }).map(function (row) {
+      var copy = Object.assign({}, row);
+      delete copy.record_type;
+      return copy;
+    });
+  }
+  async function saveCorrections(records) {
+    if (!Array.isArray(records)) throw new Error("Daftar koreksi tidak valid.");
+    var other = dptRiwayatRows.filter(function (row) { return !row || row.record_type !== "koreksi"; });
+    var next = other.concat(records.map(function (row) { return Object.assign({ record_type: "koreksi" }, row); }));
+    await replace("dpt_riwayat", next);
+    dptRiwayatRows = next;
+    return true;
+  }
   async function saveQuickCount(tpsId, hasil) {
     var key = String(tpsId || "").trim();
     if (!key) throw new Error("ID TPS wajib diisi.");
@@ -223,7 +238,9 @@
       replace: replace,
       isReady: function () { return ready; },
       saveQuickCount: saveQuickCount,
-      saveSchedules: saveSchedules
+      saveSchedules: saveSchedules,
+      getCorrections: getCorrections,
+      saveCorrections: saveCorrections
     });
   }
   install();
