@@ -85,6 +85,20 @@
       tx.onabort = function () { reject(tx.error || new Error("Simpan lokal dibatalkan.")); };
     });
   }
+  // Tulis banyak baris dalam batch transaksi, bukan membuka transaksi per baris.
+  async function idbPutMany(db, store, values, batchSize) {
+    var size = Math.max(1, Number(batchSize) || 400);
+    for (var start = 0; start < values.length; start += size) {
+      await new Promise(function (resolve, reject) {
+        var tx = db.transaction([store], "readwrite");
+        var target = tx.objectStore(store);
+        values.slice(start, start + size).forEach(function (value) { target.put(value); });
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error("Batch penyimpanan lokal gagal.")); };
+        tx.onabort = function () { reject(tx.error || new Error("Batch penyimpanan lokal dibatalkan.")); };
+      });
+    }
+  }
   function idbKey(value, fallback) { return String(value && (value.id || value.key) || fallback || ""); }
 
   async function readDataset(dataset) {
@@ -262,18 +276,26 @@
       var dpsDb = await idbOpen("PILKADES_DATABASE_DPS_V1", 1);
       try {
         var dpsCurrent = await idbGet(dpsDb, "data", "current") || { main: [], corrections: [], duplicates: [], fileName: "Sinkronisasi pusat" };
+        var rowIndexes = new Map();
+        ["main", "corrections", "duplicates"].forEach(function (bucket) {
+          if (!Array.isArray(dpsCurrent[bucket])) dpsCurrent[bucket] = [];
+          dpsCurrent[bucket].forEach(function (row, index) {
+            rowIndexes.set(bucket + ":" + String(row.nik || "tanpa-nik") + ":" + String(row.no || index + 1), { bucket: bucket, index: index });
+          });
+        });
         pulls.forEach(function (item) {
           var data = item.data, key = item.record_key;
           if (data.bucket === "meta") {
             dpsCurrent.fileName = data.fileName || dpsCurrent.fileName;
             dpsCurrent.savedAt = data.savedAt || dpsCurrent.savedAt;
           } else if (["main", "corrections", "duplicates"].indexOf(data.bucket) >= 0 && data.row) {
-            if (!Array.isArray(dpsCurrent[data.bucket])) dpsCurrent[data.bucket] = [];
-            var rows = dpsCurrent[data.bucket];
-            var ix = rows.findIndex(function (row, index) {
-              return data.bucket + ":" + String(row.nik || "tanpa-nik") + ":" + String(row.no || index + 1) === key;
-            });
-            if (ix < 0) rows.push(data.row); else rows[ix] = data.row;
+            var found = rowIndexes.get(key);
+            if (found) dpsCurrent[found.bucket][found.index] = data.row;
+            else {
+              var targetRows = dpsCurrent[data.bucket];
+              var newIndex = targetRows.push(data.row) - 1;
+              rowIndexes.set(key, { bucket: data.bucket, index: newIndex });
+            }
           }
         });
         ["main", "corrections", "duplicates"].forEach(function (bucket) {
@@ -281,10 +303,18 @@
         });
         await idbPut(dpsDb, "data", dpsCurrent);
       } finally { dpsDb.close(); }
+    } else if (/^dpt_(aktif|arsip|riwayat|jurnal)$/.test(dataset) && pulls.length) {
+      var dptStore = dataset.slice(4);
+      var dptDb = await idbOpen("PilkadesDataDptDB", 2);
+      try {
+        await idbPutMany(dptDb, dptStore, pulls.map(function (item) { return item.data; }), 400);
+      } finally { dptDb.close(); }
     } else {
       for (var p = 0; p < pulls.length; p++) await writeRecord(dataset, pulls[p].record_key, pulls[p].data);
     }
-    var fresh = await listRemote(dataset);
+    // Hindari dua kali unduh seluruh dataset besar: pakai hasil awal bila tidak ada push,
+    // dan hanya ambil ulang sekali setelah push agar baseline memakai versi server terbaru.
+    var fresh = writes.length ? await listRemote(dataset) : remote;
     fresh.forEach(function (rec) { baseline[prefix + rec.record_key] = { version: Number(rec.version), hash: hash(rec.data) }; });
     saveBaseline(baseline);
     return { pushed: writes.length, pulled: pulls.length, total: fresh.length };
