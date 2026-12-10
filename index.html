@@ -1009,6 +1009,7 @@
 
   const PUBLIC_VOTE_API = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-public-vote";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
+  const STORAGE_VOTER_KEY = "pilkades_pringgabaya_voter_id_v1";
   const TEMPLATE_APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html?v=20261211-supabase-central2";
 
 
@@ -1354,6 +1355,19 @@
     return idStr;
   }
 
+  function ambilVoterId() {
+    try {
+      let id = localStorage.getItem(STORAGE_VOTER_KEY) || "";
+      if (!id) {
+        id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ("v-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+        localStorage.setItem(STORAGE_VOTER_KEY, id);
+      }
+      return id;
+    } catch (_) {
+      return "v-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    }
+  }
+
   function ambilPilihanLokal() {
     try { return localStorage.getItem(STORAGE_CHOICE_KEY) || ""; } catch (_) { return ""; }
   }
@@ -1676,7 +1690,7 @@
         "Content-Type": "application/json",
         "Accept": "application/json"
       },
-      body: JSON.stringify({ candidateId: calon.id }),
+      body: JSON.stringify({ candidateId: calon.id, voterId: ambilVoterId() }),
       cache: "no-store"
     });
     const result = await response.json().catch(() => ({}));
