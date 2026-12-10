@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
         }
         output[dataset] = flattened;
       } else if (dataset === "data_calon") {
-        const candidates = [];
+        const candidates: Record<string, unknown>[] = [];
         for (const row of data || []) {
           const value = isObject(row.data) ? row.data : {};
           const safe = sanitize(dataset, value);
