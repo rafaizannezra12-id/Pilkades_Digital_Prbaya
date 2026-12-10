@@ -1,0 +1,151 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const DATASETS = new Set([
+  "dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat",
+  "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count",
+]);
+// Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
+const ALLOWED_ROLES = new Set([
+  "admin", "panitia", "admin panitia", "administrator panitia",
+  "panitia admin", "admin/panitia", "panitia/admin",
+]);
+const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_BATCH = 200;
+
+function reply(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+async function sha256(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function validVersion(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) >= 0;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return reply({ error: "Metode tidak diizinkan." }, 405);
+
+  try {
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+      return reply({ error: "Ukuran permintaan melebihi batas 1 MB." }, 413);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (!isObject(parsed)) return reply({ error: "Format permintaan tidak valid." }, 400);
+      body = parsed;
+    } catch {
+      return reply({ error: "JSON permintaan tidak valid." }, 400);
+    }
+
+    const url = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !serviceKey) return reply({ error: "Konfigurasi server belum lengkap." }, 500);
+
+    const authorization = req.headers.get("Authorization") || "";
+    const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+    const token = tokenMatch?.[1]?.trim() || "";
+    if (!token || token.length < 32 || token.length > 512) {
+      return reply({ error: "Sesi petugas diperlukan." }, 401);
+    }
+
+    const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: session, error: sessionError } = await db.from("petugas_sesi")
+      .select("petugas_id")
+      .eq("token_hash", await sha256(token))
+      .gt("berlaku_sampai", new Date().toISOString())
+      .maybeSingle();
+    if (sessionError || !session) return reply({ error: "Sesi tidak valid atau telah berakhir." }, 401);
+
+    const { data: caller, error: callerError } = await db.from("petugas")
+      .select("id, nama, peran, status")
+      .eq("id", session.petugas_id)
+      .maybeSingle();
+    if (callerError || !caller || String(caller.status || "").trim().toLowerCase() !== "aktif") {
+      return reply({ error: "Akun petugas tidak aktif." }, 401);
+    }
+
+    const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (!ALLOWED_ROLES.has(role)) {
+      return reply({ error: "Sinkronisasi pusat tahap awal hanya tersedia untuk Admin/Panitia." }, 403);
+    }
+
+    const action = String(body.action || "");
+    const dataset = String(body.dataset || "");
+    if (!DATASETS.has(dataset)) return reply({ error: "Dataset tidak dikenal." }, 400);
+
+    if (action === "list") {
+      const limit = Number(body.limit ?? 200);
+      const offset = Number(body.offset ?? 0);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 500 ||
+          !Number.isSafeInteger(offset) || offset < 0) {
+        return reply({ error: "limit/offset tidak valid." }, 400);
+      }
+      const { data, error, count } = await db.from("pilkades_operational_data")
+        .select("record_key, data, version, is_deleted, updated_by, updated_at", { count: "exact" })
+        .eq("dataset_key", dataset).eq("is_deleted", false)
+        .order("record_key", { ascending: true })
+        .range(offset, offset + limit - 1);
+      if (error) return reply({ error: "Gagal membaca dataset." }, 500);
+      return reply({ records: data || [], total: count || 0, limit, offset });
+    }
+
+    if (action === "get") {
+      const key = String(body.record_key || "");
+      if (!key || key.length > 300) return reply({ error: "record_key tidak valid." }, 400);
+      const { data, error } = await db.from("pilkades_operational_data")
+        .select("record_key, data, version, is_deleted, updated_by, updated_at")
+        .eq("dataset_key", dataset).eq("record_key", key).maybeSingle();
+      if (error) return reply({ error: "Gagal membaca data." }, 500);
+      return reply({ record: data || null });
+    }
+
+    if (action === "upsert" || action === "delete") {
+      const records = body.records;
+      if (!Array.isArray(records) || records.length < 1 || records.length > MAX_BATCH) {
+        return reply({ error: "Batch harus berisi 1–200 record." }, 400);
+      }
+      for (const item of records) {
+        if (!isObject(item)) return reply({ error: "Format record tidak valid." }, 400);
+        const key = typeof item.record_key === "string" ? item.record_key.trim() : "";
+        if (!key || key.length > 300 || !validVersion(item.expected_version)) {
+          return reply({ error: "Setiap record wajib memiliki record_key dan expected_version yang valid." }, 400);
+        }
+        if (action === "upsert" && !isObject(item.data)) {
+          return reply({ error: "Data setiap record harus berbentuk object." }, 400);
+        }
+      }
+
+      const { data, error } = await db.rpc("pilkades_sync_write", {
+        p_dataset: dataset,
+        p_actor: caller.id,
+        p_records: records,
+        p_action: action,
+      });
+      if (error) {
+        console.error("Sync write:", error.message);
+        return reply({ error: "Gagal memproses perubahan data pusat." }, 500);
+      }
+      return reply(data);
+    }
+
+    return reply({ error: "Aksi tidak dikenal." }, 400);
+  } catch (error) {
+    console.error("pilkades-data-sync:", error);
+    return reply({ error: "Terjadi kesalahan pada layanan sinkronisasi." }, 500);
+  }
+});
