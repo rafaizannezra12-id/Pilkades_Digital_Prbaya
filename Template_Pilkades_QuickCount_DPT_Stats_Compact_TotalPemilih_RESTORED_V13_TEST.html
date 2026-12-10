@@ -1272,8 +1272,8 @@ function kppsTPSAktif(){
   const nomor=Number(cocok[1]);
   if(!Number.isInteger(nomor)||nomor<1)return null;
   const tps=daftarTpsData.find(function(item){
-    const raw=String(item&&(item.nomor||item.noTps||item.kode)||"").replace(/^TPS\\s*/i,"").trim();
-    return /^\\d+$/.test(raw)&&Number(raw)===nomor;
+    const raw=String(item&&(item.nomor||item.noTps||item.kode)||"").replace(/^TPS\s*/i,"").trim();
+    return /^\d+$/.test(raw)&&Number(raw)===nomor;
   }) || (daftarTpsData.length===1?daftarTpsData[0]:daftarTpsData[nomor-1]) || null;
   if(!tps)return null;
   return {tps,nomor,label:'TPS '+String(nomor).padStart(3,'0')};
