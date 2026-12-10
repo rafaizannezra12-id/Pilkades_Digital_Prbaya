@@ -1057,6 +1057,7 @@ const kppsGroups=[
 ];
 const __halamanTujuanPortal = sessionStorage.getItem('pilkades_target_page');
 let mode='office',page=(__halamanTujuanPortal === 'Dashboard KPPS' ? 'Dashboard KPPS' : 'Dashboard Monitoring');
+window.__pilkadesCurrentPage = function(){ return page; };
 if(__halamanTujuanPortal) sessionStorage.removeItem('pilkades_target_page');
 let petugasKPPSReviewTpsId=null;
 let selectedCameraTps='TPS 001';
@@ -1105,6 +1106,7 @@ function setMode(m){
   if(active) m=String(active.mode||"office").toLowerCase()==="kpps"?"kpps":"office";
   mode=m;
   page=m==='office'?'Dashboard Monitoring':'Dashboard KPPS';
+  window.dispatchEvent(new CustomEvent('pilkades:page-changed',{detail:{page:page}}));
   const swOffice=document.getElementById('swOffice'),swKpps=document.getElementById('swKpps');
   if(swOffice) swOffice.classList.toggle('active',m==='office');
   if(swKpps) swKpps.classList.toggle('active',m==='kpps');
@@ -1132,6 +1134,7 @@ function go(p){
     return;
   }
   page=p;
+  window.dispatchEvent(new CustomEvent('pilkades:page-changed',{detail:{page:p}}));
   const activeGroup=groups.find(([g,items])=>items.some(([n])=>(n==='Data TPS dan Kehadiran'?'Data TPS':n)===p));
   if(activeGroup){
     expandedNavGroups.add(mode+'::'+activeGroup[0]);
