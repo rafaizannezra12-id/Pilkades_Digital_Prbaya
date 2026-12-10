@@ -52,6 +52,43 @@
     return request({ action: "list", dataset: dataset, limit: limit, offset: offset });
   }
 
+  async function listAll(dataset, options) {
+    options = options || {};
+    var pageSize = Number(options.pageSize || 200);
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500) {
+      throw new Error("Ukuran halaman tidak valid.");
+    }
+    var records = [], offset = 0, total = null;
+    do {
+      var page = await listPage(dataset, { limit: pageSize, offset: offset });
+      var rows = Array.isArray(page.records) ? page.records : [];
+      if (total === null) total = Number(page.total) || 0;
+      records.push.apply(records, rows);
+      offset += rows.length;
+      if (!rows.length) break;
+    } while (offset < total);
+    return records;
+  }
+
+  async function writeBatch(dataset, records) {
+    checkDataset(dataset);
+    if (!Array.isArray(records) || !records.length || records.length > 200) {
+      throw new Error("Batch harus berisi 1 sampai 200 record.");
+    }
+    var normalized = records.map(function (item) {
+      var key = String(item && item.record_key != null ? item.record_key : "").trim();
+      if (!key || !item.data || typeof item.data !== "object" || Array.isArray(item.data)) {
+        throw new Error("Setiap record harus memiliki kunci dan data objek.");
+      }
+      return {
+        record_key: key,
+        expected_version: Number.isSafeInteger(Number(item.expected_version)) ? Number(item.expected_version) : 0,
+        data: item.data
+      };
+    });
+    return request({ action: "upsert", dataset: dataset, records: normalized });
+  }
+
   async function get(dataset, recordKey) {
     checkDataset(dataset);
     var key = String(recordKey == null ? "" : recordKey).trim();
@@ -94,6 +131,8 @@
 
   global.PilkadesSupabaseData = Object.freeze({
     listPage: listPage,
+    listAll: listAll,
+    writeBatch: writeBatch,
     get: get,
     write: write,
     remove: remove,
