@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -3234,21 +3234,39 @@ function dptDownloadGabunganExcel(tpsId){
 }
 function dptGenerateParseTTL(value){
   var s=String(value||"").trim();
-  var m=s.match(/^(.+?)\s*[,\.]\s*(\d{1,4}[-\/]\d{1,2}[-\/]\d{1,4})$/);
+  var m=s.match(/^(.+?)(?:\s*[,./]\s*|\s+)(\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4})$/);
   if(!m)return null;
+
   var tempat=m[1].trim();
-  var t=m[2].trim();
-  var y,mo,d;
+  var t=m[2].trim().replace(/[/.]/g,"-");
+  var y,mo,d,a;
+
   if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(t)){
-    var a=t.split("-");y=+a[0];mo=+a[1];d=+a[2];
+    a=t.split("-");
+    y=+a[0];mo=+a[1];d=+a[2];
   }else{
-    var a=t.split(/[-\/]/);d=+a[0];mo=+a[1];y=+a[2];
-    if(String(a[2]).length!==4)return null;
+    a=t.split("-");
+    d=+a[0];mo=+a[1];
+    var tahun=String(a[2]);
+
+    if(tahun.length===2){
+      var yy=+tahun;
+      y=yy<=26?2000+yy:1900+yy;
+    }else if(tahun.length===4){
+      y=+tahun;
+    }else{
+      return null;
+    }
   }
+
   var cek=new Date(Date.UTC(y,mo-1,d));
   if(!tempat||!Number.isInteger(y)||y<1900||y>new Date().getFullYear()||
      cek.getUTCFullYear()!==y||cek.getUTCMonth()!==mo-1||cek.getUTCDate()!==d)return null;
-  return {tempatLahir:tempat,tanggalLahir:String(y).padStart(4,"0")+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")};
+
+  return {
+    tempatLahir:tempat,
+    tanggalLahir:String(y).padStart(4,"0")+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")
+  };
 }
 
 function dptGenerateCariTps(value){
@@ -3361,7 +3379,6 @@ function dptGenerateBukaPreview(){
 
 
       var ttl=dptGenerateParseTTL(d.ttl);
-      if(!ttl)alasan.push("Format TTL tidak valid");
 
       var tps=dptGenerateCariTps(d.tps);
       if(!tps)alasan.push("TPS tidak cocok dengan master TPS");
@@ -3395,8 +3412,8 @@ function dptGenerateBukaPreview(){
         tpsId:tps.id,
         nik:nik,
         nama:nama,
-        tempatLahir:ttl.tempatLahir,
-        tanggalLahir:ttl.tanggalLahir,
+        tempatLahir:ttl?ttl.tempatLahir:"",
+        tanggalLahir:ttl?ttl.tanggalLahir:"",
         jenisKelamin:jk,
         status:String(d.status||"").trim(),
         alamat:String(d.alamat||"").trim(),
@@ -3432,7 +3449,7 @@ function dptGenerateTampilkanPreview(info){
   var html='<div id="dptGenerateModal" style="position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto">'+
     '<div style="background:white;border-radius:12px;padding:20px;width:min(900px,100%);max-height:90vh;overflow:auto;color:#172033">'+
     '<h3 style="margin:0 0 8px">Pratinjau Generate-DPT</h3>'+
-    '<p style="margin:0 0 14px;color:#64748b">Data diambil dari Hasil Pendataan dengan status Sesuai. Data DPT lama tidak akan dihapus.</p>'+
+    '<p style="margin:0 0 14px;color:#64748b">Data diambil dari Hasil Pendataan dengan status Sesuai. Hasil Generate-DPT terbaru akan menggantikan hasil Generate-DPT sebelumnya. Data DPTb tetap dipertahankan.</p>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:15px">'+
     '<div style="background:#f1f5f9;padding:12px;border-radius:8px">Total terverifikasi<br><b>'+info.total.toLocaleString("id-ID")+'</b></div>'+
     '<div style="background:#dcfce7;padding:12px;border-radius:8px">Siap ditambahkan<br><b>'+info.siap.toLocaleString("id-ID")+'</b></div>'+
@@ -3458,27 +3475,37 @@ function dptGenerateTutupPreview(){
   if(el)el.remove();
 }
 
+window.dptGenerateTutupPreview = dptGenerateTutupPreview;
+window.dptGenerateKonfirmasi = dptGenerateKonfirmasi;
+
 async function dptGenerateKonfirmasi(){
   var draft=window.__dptGenerateDraft;
   if(!draft||!Array.isArray(draft.siap)||!draft.siap.length){
-    alert("Tidak ada data yang siap ditambahkan.");
+    alert("Tidak ada data yang siap dijadikan DPT.");
     return;
   }
-  if(!confirm("Tambahkan "+draft.siap.length.toLocaleString("id-ID")+
-      " pemilih ke DPT utama?\n\nData DPT yang sudah ada tidak akan dihapus."))return;
+  if(!confirm("Ganti seluruh hasil Generate-DPT sebelumnya dengan "+draft.siap.length.toLocaleString("id-ID")+
+      " pemilih dari hasil pendataan terbaru?\n\nData DPTb, arsip, dan riwayat tetap dipertahankan."))return;
 
+  var db=null;
   try{
     if(!loadDptData())throw new Error("Data DPT utama belum siap.");
-    var baru=draft.siap.slice();
-    if(!baru.length)throw new Error("Tidak ada data yang memenuhi syarat. DPT lama tetap dipertahankan.");
+
+    var hasilGenerate=draft.siap.map(function(x){
+      return Object.assign({},x);
+    });
+    if(!hasilGenerate.length)throw new Error("Hasil Generate-DPT kosong. Data lama tidak diubah.");
 
     var ids=new Set();
-    baru.forEach(function(x){x.id=buatIdPermanenDPT(ids);ids.add(x.id);});
+    hasilGenerate.forEach(function(x){
+      x.id=buatIdPermanenDPT(ids);
+      ids.add(x.id);
+    });
 
-    var db=await bukaDatabaseDPT();
-    await dptSimpanSemuaAktif(db,baru);
+    db=await bukaDatabaseDPT();
+    await dptSimpanSemuaAktif(db,hasilGenerate);
 
-    daftarDptData=baru;
+    daftarDptData=hasilGenerate;
     dptDataSiap=true;
     localStorage.setItem(DPT_IMPORTED_KEY,'1');
     window.__dptGenerateDraft=null;
@@ -3486,12 +3513,14 @@ async function dptGenerateKonfirmasi(){
 
     if(typeof render==="function")render();
     if(typeof toast==="function"){
-      toast(baru.length.toLocaleString("id-ID")+" pemilih berhasil ditambahkan ke DPT.");
+      toast(hasilGenerate.length.toLocaleString("id-ID")+" pemilih berhasil menggantikan hasil Generate-DPT sebelumnya.");
     }else{
-      alert(baru.length.toLocaleString("id-ID")+" pemilih berhasil ditambahkan ke DPT.");
+      alert(hasilGenerate.length.toLocaleString("id-ID")+" pemilih berhasil menggantikan hasil Generate-DPT sebelumnya.");
     }
   }catch(err){
     alert("Generate-DPT gagal disimpan: "+(err.message||err));
+  }finally{
+    if(db)db.close();
   }
 }
 function tampilkanHalamanDaftarDPT(){
@@ -8809,13 +8838,20 @@ async function handlePageSave(pageKey, shouldClose){
         if (ck && byKey[ck]) { base = byKey[ck]; break; }
       }
       if (!base) {
-        base = normalizeRow13({
+        base = normalizeRow13(Object.assign({}, e, {
           nik: e.nikHasil || e.nikAsli || k,
           nama: e.nama || (e.perbaikan && e.perbaikan.nama) || "",
+          ttl: e.ttl || (e.perbaikan && e.perbaikan.ttl) || "",
+          alamat: e.alamat || (e.perbaikan && e.perbaikan.alamat) || "",
+          status: e.statusPemilih || e.statusData || (e.perbaikan && e.perbaikan.status) || "",
+          jk: e.jk || (e.perbaikan && e.perbaikan.jk) || "",
+          ket: e.ket || (e.perbaikan && e.perbaikan.ket) || "",
+          disabilitas: e.disabilitas || (e.perbaikan && e.perbaikan.disabilitas) || "",
+          kategoriData: e.kategoriData || (e.perbaikan && e.perbaikan.kategoriData) || "DPS",
           tps: e.tps || (e.perbaikan && e.perbaikan.tps) || "",
           klpDusun: e.klpDusun || e.dusun || (e.perbaikan && (e.perbaikan.klpDusun || e.perbaikan.dusun)) || "",
           rtRw: e.rtRw || (e.perbaikan && e.perbaikan.rtRw) || ""
-        });
+        }));
       }
 
       var data = effectiveRow(base, e);
