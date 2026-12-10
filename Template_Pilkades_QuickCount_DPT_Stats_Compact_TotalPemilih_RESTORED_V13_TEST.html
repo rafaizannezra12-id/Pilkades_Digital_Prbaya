@@ -7665,6 +7665,43 @@ async function handlePageSave(pageKey, shouldClose){
 
   var dp4Draft = null;
   var logIndex = null;
+  var pdSaveQueue = Promise.resolve();
+  function persistPendataanCentral(){
+    var central = window.PilkadesCentralOperationalStore;
+    if (!central || !central.isReady()) return Promise.resolve(false);
+    pdSaveQueue = pdSaveQueue.then(function(){
+      return central.savePendataanState({ logs: logs, dp4Baru: dp4Baru });
+    }).catch(function(err){
+      console.error("Penyimpanan pendataan ke Supabase gagal:", err);
+      if (typeof toast === "function") toast("Gagal menyimpan hasil pendataan ke server: " + err.message);
+      return false;
+    });
+    return pdSaveQueue;
+  }
+  function persistAssignmentCentral(){
+    var central = window.PilkadesCentralOperationalStore;
+    if (!central || !central.isReady()) return Promise.resolve(false);
+    return central.saveAssignmentState(asg).catch(function(err){
+      console.error("Penyimpanan penugasan ke Supabase gagal:", err);
+      if (typeof toast === "function") toast("Gagal menyimpan penugasan ke server: " + err.message);
+      return false;
+    });
+  }
+  window.addEventListener("pilkadesCentralStoreReady", function(){
+    var central = window.PilkadesCentralOperationalStore;
+    if (!central || !central.isReady()) return;
+    var saved = central.getPendataanState();
+    logs = saved.logs && typeof saved.logs === "object" ? saved.logs : {};
+    dp4Baru = Array.isArray(saved.dp4Baru) ? saved.dp4Baru.map(normalizeRow13) : [];
+    var savedAssignment = central.getAssignmentState();
+    asg = savedAssignment && Array.isArray(savedAssignment.officers)
+      ? savedAssignment
+      : { activeId: "ALL", officers: [{ id: "ALL", nama: "Panitia Kantor (Semua Wilayah)", role: "ADMIN", tps: "", dusun: "", rtRw: "" }] };
+    window.asg = asg;
+    window.__dp4BaruRows = dp4Baru;
+    rebuildLogIndex();
+    if (typeof render === "function" && isPdActive()) render();
+  });
   function rebuildLogIndex(){
     var m = {};
     for (var k in logs) {
@@ -7710,8 +7747,7 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   function getRawDbPayload(){
-    var p = loadJson(DB_KEY, null);
-    if (p && typeof p === "object" && !Array.isArray(p)) return p;
+    // Database DPS dibaca dari modul Supabase; tidak ada fallback ke salinan browser.
     return null;
   }
 
@@ -7942,8 +7978,8 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   function saveDp4Baru(){
-    try { localStorage.setItem(DP4_KEY, JSON.stringify(dp4Baru)); } catch(e){}
     window.__dp4BaruRows = dp4Baru;
+    return persistPendataanCentral();
   }
 
   function rowKey(row, idx){
@@ -7988,7 +8024,7 @@ async function handlePageSave(pageKey, shouldClose){
 
   function saveLogs(){
     rebuildLogIndex();
-    try { localStorage.setItem(LOG_KEY, JSON.stringify(logs)); } catch(e){}
+    return persistPendataanCentral();
   }
 
   function effectiveRow(baseRow, entry){
