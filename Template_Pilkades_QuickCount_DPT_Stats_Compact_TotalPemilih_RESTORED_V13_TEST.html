@@ -2504,95 +2504,21 @@ function dptMainPindahHalaman(arah){
   state.page+=arah;
   dptMainRenderPage();
 }
-function dptSimpanAbsensiSatu(id,status){
-  return new Promise((resolve,reject)=>{
-    bukaDatabaseDPT().then(db=>{
-      let selesai=false;
-      const tutup=(callback,nilai)=>{
-        if(selesai)return;
-        selesai=true;
-        try{db.close();}catch(e){}
-        callback(nilai);
-      };
-      try{
-        const tx=db.transaction(['aktif'],'readwrite');
-        const store=tx.objectStore('aktif');
-        const req=store.get(id);
-        req.onsuccess=()=>{
-          const record=req.result;
-          if(!record){
-            try{tx.abort();}catch(e){}
-            return;
-          }
-          record.waktuPencoblosan=status==="Hadir"
-            ?(record.absensi==="Hadir" && record.waktuPencoblosan?record.waktuPencoblosan:Date.now())
-            :0;
-          record.absensi=status;
-          record.absensiKoreksiTerbuka=false;
-          record.absensiKunciPada=status==="Hadir"?Date.now()+3000:0;
-          const simpan=store.put(record);
-          simpan.onerror=()=>{
-            try{tx.abort();}catch(e){}
-          };
-        };
-        req.onerror=()=>{
-          try{tx.abort();}catch(e){}
-        };
-        tx.oncomplete=()=>{
-          try{
-            const cekTx=db.transaction(['aktif'],'readonly');
-            const cekReq=cekTx.objectStore('aktif').get(id);
-            cekReq.onsuccess=()=>{
-              const data=cekReq.result;
-              const terbaca=data ? data.absensi : '(record tidak ditemukan)';
-              if(data && data.absensi===status){
-                tutup(resolve,{
-                  berhasil:true,
-                  id:id,
-                  diminta:status,
-                  terbaca:terbaca,
-                  waktuPencoblosan:data.waktuPencoblosan||0
-                });
-              }else{
-                tutup(reject,new Error(
-                  'Transaksi penulisan selesai, tetapi hasil baca ulang tidak cocok. '+
-                  'Diminta: '+status+'. Terbaca: '+terbaca
-                ));
-              }
-            };
-            cekReq.onerror=()=>{
-              tutup(reject,cekReq.error || new Error(
-                'Gagal membaca ulang data dari IndexedDB.'
-              ));
-            };
-            cekTx.onabort=()=>{
-              tutup(reject,cekTx.error || new Error(
-                'Transaksi pemeriksaan dibatalkan.'
-              ));
-            };
-          }catch(e){
-            tutup(reject,e);
-          }
-        };
-        tx.onerror=()=>{
-          tutup(reject,tx.error || new Error(
-            'Transaksi penulisan IndexedDB gagal.'
-          ));
-        };
-        tx.onabort=()=>{
-          tutup(reject,tx.error || new Error(
-            'Transaksi penulisan IndexedDB dibatalkan.'
-          ));
-        };
-      }catch(e){
-        tutup(reject,e);
-      }
-    }).catch(e=>{
-      reject(new Error(
-        'Database gagal dibuka: '+(e && e.message ? e.message : e)
-      ));
-    });
-  });
+async function dptSimpanAbsensiSatu(id,status){
+  const record=daftarDptData.find(x=>String(x.id)===String(id));
+  if(!record)throw new Error("Pemilih tidak ditemukan pada data pusat.");
+  const previous={absensi:record.absensi,waktuPencoblosan:record.waktuPencoblosan,absensiKoreksiTerbuka:record.absensiKoreksiTerbuka,absensiKunciPada:record.absensiKunciPada};
+  record.waktuPencoblosan=status==="Hadir"
+    ?(record.absensi==="Hadir"&&record.waktuPencoblosan?record.waktuPencoblosan:Date.now())
+    :0;
+  record.absensi=status;
+  record.absensiKoreksiTerbuka=false;
+  record.absensiKunciPada=status==="Hadir"?Date.now()+3000:0;
+  if(!(await saveDptData())){
+    Object.assign(record,previous);
+    throw new Error("Perubahan absensi gagal disimpan ke Supabase.");
+  }
+  return {berhasil:true,id:id,diminta:status,terbaca:record.absensi,waktuPencoblosan:record.waktuPencoblosan||0};
 }
 async function dptUbahAbsensi(select){
   // Pemeriksaan 1: elemen dropdown.
@@ -3631,7 +3557,6 @@ async function dptGenerateKonfirmasi(){
   if(!confirm("Ganti seluruh hasil Generate-DPT sebelumnya dengan "+draft.siap.length.toLocaleString("id-ID")+
       " pemilih dari hasil pendataan terbaru?\n\nData DPTb, arsip, dan riwayat tetap dipertahankan."))return;
 
-  var db=null;
   try{
     if(!loadDptData())throw new Error("Data DPT utama belum siap.");
 
@@ -3646,12 +3571,11 @@ async function dptGenerateKonfirmasi(){
       ids.add(x.id);
     });
 
-    db=await bukaDatabaseDPT();
-    await dptSimpanSemuaAktif(db,hasilGenerate);
+    daftarDptData=hasilGenerate;
+    if(!(await saveDptData()))throw new Error('Penyimpanan hasil Generate-DPT ke Supabase gagal.');
 
     daftarDptData=hasilGenerate;
     dptDataSiap=true;
-    localStorage.setItem(DPT_IMPORTED_KEY,'1');
     window.__dptGenerateDraft=null;
     dptGenerateTutupPreview();
 
@@ -3663,8 +3587,6 @@ async function dptGenerateKonfirmasi(){
     }
   }catch(err){
     alert("Generate-DPT gagal disimpan: "+(err.message||err));
-  }finally{
-    if(db)db.close();
   }
 }
 function tampilkanHalamanDaftarDPT(){
