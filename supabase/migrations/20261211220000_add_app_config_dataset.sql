@@ -20,10 +20,12 @@ begin
   v_definition := pg_get_functiondef(
     'public.pilkades_sync_write(text,text,jsonb,text)'::regprocedure
   );
-  v_updated := replace(v_definition, '''quick_count''', '''quick_count'',''app_config''');
-  if v_updated = v_definition then
-    raise exception 'Allowlist app_config pada RPC tidak dapat diperbarui; migrasi dihentikan.';
+  if position('''app_config''' in v_definition) = 0 then
+    v_updated := replace(v_definition, '''quick_count''', '''quick_count'',''app_config''');
+    if v_updated = v_definition then
+      raise exception 'Allowlist app_config pada RPC tidak dapat diperbarui; migrasi dihentikan.';
+    end if;
+    execute v_updated;
   end if;
-  execute v_updated;
 end;
 $$;
