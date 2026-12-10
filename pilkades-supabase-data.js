@@ -1,0 +1,102 @@
+(function (global) {
+  "use strict";
+  if (global.PilkadesSupabaseData) return;
+
+  var API = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-data-sync";
+  var KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
+  var DATASETS = new Set([
+    "dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat",
+    "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count"
+  ]);
+
+  function token() {
+    try { return sessionStorage.getItem("pilkades_session_token") || ""; }
+    catch (_) { return ""; }
+  }
+
+  async function request(payload) {
+    var sessionToken = token();
+    if (!sessionToken) throw new Error("Sesi petugas tidak tersedia. Silakan login kembali.");
+    var response = await fetch(API, {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": KEY,
+        "Authorization": "Bearer " + sessionToken
+      },
+      body: JSON.stringify(payload)
+    });
+    var result;
+    try { result = await response.json(); }
+    catch (_) { throw new Error("Respons penyimpanan pusat tidak dapat dibaca."); }
+    if (!response.ok || result.error) {
+      throw new Error(result.error || ("Permintaan Supabase gagal (HTTP " + response.status + ")."));
+    }
+    return result;
+  }
+
+  function checkDataset(dataset) {
+    if (!DATASETS.has(String(dataset || ""))) throw new Error("Dataset tidak dikenal.");
+  }
+
+  async function listPage(dataset, options) {
+    checkDataset(dataset);
+    options = options || {};
+    var limit = Number(options.limit == null ? 50 : options.limit);
+    var offset = Number(options.offset == null ? 0 : options.offset);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500 ||
+        !Number.isSafeInteger(offset) || offset < 0) {
+      throw new Error("Parameter halaman data tidak valid.");
+    }
+    return request({ action: "list", dataset: dataset, limit: limit, offset: offset });
+  }
+
+  async function get(dataset, recordKey) {
+    checkDataset(dataset);
+    var key = String(recordKey == null ? "" : recordKey).trim();
+    if (!key) throw new Error("ID data wajib diisi.");
+    var result = await request({ action: "get", dataset: dataset, record_key: key });
+    return result.record || null;
+  }
+
+  async function write(dataset, recordKey, data) {
+    checkDataset(dataset);
+    var key = String(recordKey == null ? "" : recordKey).trim();
+    if (!key || !data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error("ID dan isi data tidak valid.");
+    }
+    var existing = await get(dataset, key);
+    var expectedVersion = existing ? Number(existing.version) : 0;
+    var result = await request({
+      action: "upsert",
+      dataset: dataset,
+      records: [{ record_key: key, expected_version: expectedVersion, data: data }]
+    });
+    if (result.conflict_count) throw new Error("Data berubah di perangkat lain. Muat ulang data sebelum menyimpan lagi.");
+    return result;
+  }
+
+  async function remove(dataset, recordKey) {
+    checkDataset(dataset);
+    var key = String(recordKey == null ? "" : recordKey).trim();
+    if (!key) throw new Error("ID data wajib diisi.");
+    var existing = await get(dataset, key);
+    if (!existing || existing.is_deleted) return { deleted: false, alreadyMissing: true };
+    var result = await request({
+      action: "delete",
+      dataset: dataset,
+      records: [{ record_key: key, expected_version: Number(existing.version) }]
+    });
+    if (result.conflict_count) throw new Error("Data berubah di perangkat lain. Muat ulang sebelum menghapus.");
+    return result;
+  }
+
+  global.PilkadesSupabaseData = Object.freeze({
+    listPage: listPage,
+    get: get,
+    write: write,
+    remove: remove,
+    request: request
+  });
+})(window);
