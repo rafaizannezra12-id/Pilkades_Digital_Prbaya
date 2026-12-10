@@ -5935,7 +5935,7 @@ async function monitoringMulaiPenghitungan(tps){
   toast('Penghitungan dibuka untuk '+tps);
   render();
 }
-async function monitoringSimpanJadwal(index){
+async async function monitoringSimpanJadwal(index){
   const daftar=monitoringDaftarTps();
   const tps=daftar[index];
   if(!tps){
@@ -5980,7 +5980,7 @@ async function monitoringSimpanJadwal(index){
     sudahMulai:sebelumnya.sudahMulai===true
   };
   try{
-    localStorage.setItem(MONITORING_WAKTU_KEY,JSON.stringify(semua));
+    if(!(await monitoringSimpanPengaturan(semua))) throw new Error('Penyimpanan server gagal.');
     toast('Pengaturan jadwal '+tps.label+' berhasil disimpan');
     render();
   }catch(e){
