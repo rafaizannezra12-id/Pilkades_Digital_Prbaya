@@ -9898,10 +9898,10 @@ async function handlePageSave(pageKey, shouldClose){
   const KEY_V1 = "pilkades_akun_petugas_v1";
   const KEY_UPPER = "PILKADES_AKUN_PETUGAS_V1";
   const SEED = [
-    { id:"PTG-001", nama:"Rafaizannezra", username:"rafaizan", password:"12345", peran:"Administrator Panitia", mode:"office", wilayah:"TPS 001", kontak:"", status:"Aktif" },
-    { id:"PTG-002", nama:"Siti Aminah", username:"verif.dpt", password:"123", peran:"Operator Verifikasi / DPT", mode:"office", wilayah:"Kantor Panitia Desa", kontak:"0812-3456-7802", status:"Aktif" },
-    { id:"PTG-003", nama:"Lalu Hendra", username:"kpps.tps001", password:"123", peran:"Ketua KPPS", mode:"kpps", wilayah:"TPS 001", kontak:"0812-3456-7803", status:"Aktif" },
-    { id:"PTG-004", nama:"Baiq Nurul", username:"kpps.tps002", password:"123", peran:"Petugas Rekap / Quick Count", mode:"kpps", wilayah:"TPS 002", kontak:"0812-3456-7804", status:"Nonaktif" }
+    { id:"PTG-001", nama:"Rafaizannezra", username:"rafaizan", peran:"Administrator Panitia", mode:"office", wilayah:"TPS 001", kontak:"", status:"Aktif" },
+    { id:"PTG-002", nama:"Siti Aminah", username:"verif.dpt", peran:"Operator Verifikasi / DPT", mode:"office", wilayah:"Kantor Panitia Desa", kontak:"0812-3456-7802", status:"Aktif" },
+    { id:"PTG-003", nama:"Lalu Hendra", username:"kpps.tps001", peran:"Ketua KPPS", mode:"kpps", wilayah:"TPS 001", kontak:"0812-3456-7803", status:"Aktif" },
+    { id:"PTG-004", nama:"Baiq Nurul", username:"kpps.tps002", peran:"Petugas Rekap / Quick Count", mode:"kpps", wilayah:"TPS 002", kontak:"0812-3456-7804", status:"Nonaktif" }
   ];
   let flt = { q:"", peran:"ALL", status:"ALL", editId:null };
   let isRendering = false;
@@ -9916,7 +9916,6 @@ async function handlePageSave(pageKey, shouldClose){
       id: a.id || ("PTG-" + String(idx + 1).padStart(3, "0")),
       nama: String(a.nama || a.username || "Petugas").trim(),
       username: String(a.username || "").trim(),
-      password: String(a.password !== undefined ? a.password : "123"),
       peran: peran,
       mode: isTps ? "kpps" : "office",
       wilayah: String(a.wilayah || (isTps ? "TPS 001" : "Admin")).trim(),
@@ -9939,8 +9938,8 @@ async function handlePageSave(pageKey, shouldClose){
   }
   function saveAcc(list) {
     const norm = (Array.isArray(list) ? list : []).map(normalizeAcc);
-    const aktifOnly = norm.filter(function (a) { return a.status === "Aktif"; }).map(function (a) {
-      return Object.assign({}, a, { username: a.username, password: a.password, nama: a.nama, mode: a.mode });
+    const aktifOnly = norm.filter(function (a) {
+      return a.status === "Aktif";
     });
     try {
       localStorage.setItem(KEY_V1, JSON.stringify(norm));
@@ -9951,22 +9950,27 @@ async function handlePageSave(pageKey, shouldClose){
     window.__pilkadesAkunPetugas = norm;
   }
   async function akunCloud(action, payload) {
-    if (!window.__pilkadesSupabase) {
-      if (!window.supabase || !window.supabase.createClient) throw new Error("Pustaka Supabase belum termuat. Muat ulang halaman.");
-      window.__pilkadesSupabase = window.supabase.createClient(
-        "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
-        "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
-      );
+    const url = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username";
+    const headers = {
+      "Content-Type": "application/json",
+      "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+    };
+    const token = sessionStorage.getItem("pilkades_session_token");
+    if (action !== "login" && token) {
+      headers.Authorization = "Bearer " + token;
     }
-    const client = window.__pilkadesSupabase;
-    const { data, error } = await client.functions.invoke("login-username", { body: Object.assign({ action: action }, payload || {}) });
-    if (error) {
-      let detail = error.message || "Gagal menghubungi layanan akun petugas.";
-      try { if (error.context && typeof error.context.json === "function") { const j = await error.context.json(); detail = j.error || detail; } } catch (_) {}
-      throw new Error(detail);
+    const response = await fetch(url, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+    });
+    let data = {};
+    try { data = await response.json(); }
+    catch (_) { throw new Error("Respons server tidak dapat dibaca."); }
+    if (!response.ok || data.error) {
+      throw new Error(data.error || ("Permintaan gagal. HTTP " + response.status));
     }
-    if (data && data.error) throw new Error(data.error);
-    return data || {};
+    return data;
   }
   async function akunMuatDariServer() {
     const data = await akunCloud("list");
@@ -10033,75 +10037,42 @@ async function handlePageSave(pageKey, shouldClose){
   }
   document.addEventListener("submit", async function (e) {
     const form = e.target && e.target.id === "formLoginPetugasResmi"
-        ? e.target
-        : (e.target && e.target.closest ? e.target.closest("#formLoginPetugasResmi") : null);
-
+      ? e.target
+      : (e.target && e.target.closest ? e.target.closest("#formLoginPetugasResmi") : null);
     if (!form) return;
-
     const fields = Array.prototype.slice.call(form.querySelectorAll("input, select"));
     const uInp = fields.find(el => el.tagName === "INPUT" && el.type !== "password") || fields[0];
     const pInp = fields.find(el => el.tagName === "INPUT" && el.type === "password") || fields[1];
-
     const uVal = ((uInp && uInp.value) || "").trim();
     const pVal = ((pInp && pInp.value) || "").trim();
-
     if (!uVal || !pVal) return;
-
     e.preventDefault();
     e.stopImmediatePropagation();
-
     const errBox = form.querySelector("[id*=err i], [class*=err i], [id*=pesan i], [class*=alert i]");
-
     function tampilkanError(pesan) {
-        if (errBox) {
-            errBox.textContent = pesan;
-            errBox.style.display = "block";
-        } else {
-            alert(pesan);
-        }
+      if (errBox) { errBox.textContent = pesan; errBox.style.display = "block"; }
+      else { alert(pesan); }
     }
-
     try {
-        if (!window.supabase || !window.supabase.createClient) {
-            tampilkanError("Layanan autentikasi belum berhasil dimuat. Periksa koneksi internet.");
-            return;
-        }
-        if (!window.__pilkadesSupabase) {
-            window.__pilkadesSupabase = window.supabase.createClient(
-                "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
-                "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
-            );
-        }
-        const { data: hasilLogin, error: errorLogin } = await window.__pilkadesSupabase.functions.invoke("login-username", {
-            body: { action: "login", username: uVal, password: pVal }
-        });
-        if (errorLogin) {
-            let detail = errorLogin.message || "Login gagal.";
-            try { if (errorLogin.context && typeof errorLogin.context.json === "function") { const j = await errorLogin.context.json(); detail = j.error || detail; } } catch (_) {}
-            tampilkanError(detail);
-            return;
-        }
-        if (!hasilLogin || hasilLogin.error || !hasilLogin.session || !hasilLogin.petugas) {
-            tampilkanError((hasilLogin && hasilLogin.error) || "Username atau password tidak sesuai.");
-            return;
-        }
-        const { error: sessionError } = await window.__pilkadesSupabase.auth.setSession(hasilLogin.session);
-        if (sessionError) {
-            tampilkanError("Sesi login gagal disimpan: " + sessionError.message);
-            return;
-        }
-        const profil = hasilLogin.petugas;
-        const akun = Object.assign({}, profil, {
-            mode: String(profil.mode || "").toLowerCase() === "kpps" || /kpps|quick count|petugas tps/i.test(String(profil.peran || "")) ? "kpps" : "office"
-        });
-        if (errBox) errBox.style.display = "none";
-        applySessionAndEnter(akun, akun.mode, form);
-
+      const hasilLogin = await akunCloud("login", { username: uVal, password: pVal });
+      if (!hasilLogin || !hasilLogin.token || !hasilLogin.petugas) {
+        tampilkanError((hasilLogin && hasilLogin.error) || "Username atau password tidak sesuai.");
+        return;
+      }
+      sessionStorage.setItem("pilkades_session_token", hasilLogin.token);
+      const profil = hasilLogin.petugas;
+      const akun = Object.assign({}, profil, {
+        mode: String(profil.mode || "").toLowerCase() === "kpps" ||
+          /kpps|quick count|petugas tps/i.test(String(profil.peran || "")) ? "kpps" : "office"
+      });
+      if (errBox) errBox.style.display = "none";
+      applySessionAndEnter(akun, akun.mode, form);
     } catch (err) {
-        console.error("Login Supabase:", err);
-        tampilkanError("Login gagal. Periksa koneksi internet dan coba kembali.");
+      console.error("Login username:", err);
+      sessionStorage.removeItem("pilkades_session_token");
+      tampilkanError(err.message || "Login gagal. Periksa koneksi internet.");
     }
-}, true);
+  }, true);
   function esc(v) {
     return String(v ?? "")
       .replace(/&/g,"&amp;")
@@ -10170,7 +10141,7 @@ async function handlePageSave(pageKey, shouldClose){
           "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;\x27>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Nama Lengkap *</label><input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Username Login *</label><input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
-            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login *</label><input id=\x27fPass\x27 type=\x27text\x27 value=\x27" + (ed ? "" : "123") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login " + (ed ? "(kosongkan jika tidak diubah)" : "*") + "</label><input id=\x27fPass\x27 type=\x27password\x27 value=\x27\x27 placeholder=\x27" + (ed ? "Password baru (opsional)" : "Minimal 8 karakter") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Peran / Hak Akses</label><select id=\x27fPeran\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + ((ed && ed.peran === p) ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + "</select></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Penugasan Wilayah / TPS</label>" +
             "<input id=\x27fWil\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.wilayah : "TPS 001") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;display:" + (ed && (ed.mode === "kpps" || /kpps|quick count/i.test(ed.peran)) ? "none" : "block") + ";\x27>" +
@@ -10297,14 +10268,16 @@ async function handlePageSave(pageKey, shouldClose){
     c.__pilkadesObservedV17 = true;
     new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
   }
-  function pulihkanSesiPortal() {
+  async function pulihkanSesiPortal() {
+    const token = sessionStorage.getItem("pilkades_session_token");
+    if (!token) return;
     try {
-      const raw = localStorage.getItem("pilkades_active_user") || localStorage.getItem("pilkades_session_user");
-      if (!raw) return;
-      const acc = JSON.parse(raw);
-      if (!acc || typeof acc !== "object" || !acc.username) return;
+      const hasil = await akunCloud("me");
+      if (!hasil || !hasil.petugas) throw new Error("Sesi tidak valid.");
+      const acc = hasil.petugas;
       const peranText = String(acc.peran || "");
-      const activeMode = String(acc.mode || "").toLowerCase() === "kpps" || /kpps|quick count|petugas tps/i.test(peranText) ? "kpps" : "office";
+      const activeMode = String(acc.mode || "").toLowerCase() === "kpps" ||
+        /kpps|quick count|petugas tps/i.test(peranText) ? "kpps" : "office";
       acc.mode = activeMode;
       window.currentUser = acc;
       window.activeUser = acc;
@@ -10313,11 +10286,15 @@ async function handlePageSave(pageKey, shouldClose){
       const halamanAwal = activeMode === "kpps" ? "Daftar Hadir Pemilih" : "Daftar Hadir Pemilih (All)";
       if (typeof window.go === "function") window.go(halamanAwal);
     } catch (err) {
-      console.error("Pemulihan sesi akun petugas:", err);
+      console.error("Validasi sesi petugas:", err);
+      sessionStorage.removeItem("pilkades_session_token");
+      localStorage.removeItem("pilkades_active_user");
+      localStorage.removeItem("pilkades_session_user");
+      localStorage.removeItem("pilkades_logged_in");
     }
   }
-  function bootAkun() {
-    pulihkanSesiPortal();
+  async function bootAkun() {
+    await pulihkanSesiPortal();
     attachContentObserver();
     drawKelolaAkun();
   }
