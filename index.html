@@ -1915,7 +1915,7 @@
           "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
         );
       }
-      const { data: hasilLogin, error: errorLogin } = await window.__pilkadesSupabase.functions.invoke("kelola-akun-petugas", {
+      const { data: hasilLogin, error: errorLogin } = await window.__pilkadesSupabase.functions.invoke("login-username", {
         body: { action: "login", username: username, password: password }
       });
       if (errorLogin) {
