@@ -1026,10 +1026,38 @@ function toggleNavGroup(g){
   }
   nav();
 }
-function setMode(m){mode=m;page=m==='office'?'Dashboard Monitoring':'Dashboard KPPS';document.getElementById('swOffice').classList.toggle('active',m==='office');document.getElementById('swKpps').classList.toggle('active',m==='kpps');document.getElementById('modeChip').innerHTML='<i></i>'+(m==='office'?'Mode Panitia Kantor':'Mode Petugas TPS 001');document.getElementById('username').textContent=m==='office'?'Administrator Panitia':'Petugas KPPS TPS 001';document.getElementById('role').textContent=m==='office'?'Admin Kantor':'Ketua KPPS';document.getElementById('avatar').textContent=m==='office'?'AP':'KP';nav();render()}
+function setMode(m){
+  const active=window.__pilkadesActiveUser||window.currentUser||null;
+  if(active) m=String(active.mode||"office").toLowerCase()==="kpps"?"kpps":"office";
+  mode=m;
+  page=m==='office'?'Dashboard Monitoring':'Dashboard KPPS';
+  const swOffice=document.getElementById('swOffice'),swKpps=document.getElementById('swKpps');
+  if(swOffice) swOffice.classList.toggle('active',m==='office');
+  if(swKpps) swKpps.classList.toggle('active',m==='kpps');
+  if(active){
+    if(swOffice) swOffice.style.display='none';
+    if(swKpps) swKpps.style.display='none';
+    document.getElementById('modeChip').innerHTML='<i></i>'+(m==='office'?'Mode Panitia Kantor':'Mode Petugas '+(active.wilayah||'TPS'));
+    document.getElementById('username').textContent=active.nama||active.username||'Petugas';
+    document.getElementById('role').textContent=active.peran||'Petugas';
+    const parts=String(active.nama||active.username||'PT').trim().split(/\s+/);
+    document.getElementById('avatar').textContent=(((parts[0]&&parts[0][0])||'')+((parts[1]&&parts[1][0])||(parts[0]&&parts[0][1])||'')).toUpperCase();
+  }else{
+    document.getElementById('modeChip').innerHTML='<i></i>'+(m==='office'?'Mode Panitia Kantor':'Mode Petugas TPS 001');
+    document.getElementById('username').textContent=m==='office'?'Administrator Panitia':'Petugas KPPS TPS 001';
+    document.getElementById('role').textContent=m==='office'?'Admin Kantor':'Ketua KPPS';
+    document.getElementById('avatar').textContent=m==='office'?'AP':'KP';
+  }
+  nav();render();
+}
 function go(p){
-  page=p;
+  const active=window.__pilkadesActiveUser||window.currentUser||null;
   const groups=mode==='office'?officeGroups:kppsGroups;
+  if(active && !groups.some(([g,items])=>items.some(([n])=>(n==='Data TPS dan Kehadiran'?'Data TPS':n)===p))){
+    toast('Akses ditolak. Halaman ini bukan bagian dari kewenangan akun '+(active.peran||'petugas')+'.');
+    return;
+  }
+  page=p;
   const activeGroup=groups.find(([g,items])=>items.some(([n])=>(n==='Data TPS dan Kehadiran'?'Data TPS':n)===p));
   if(activeGroup){
     expandedNavGroups.add(mode+'::'+activeGroup[0]);
@@ -10005,47 +10033,57 @@ async function handlePageSave(pageKey, shouldClose){
         }
     }
 
-    if (uVal.toLowerCase() !== "rafaizan") {
-        tampilkanError("Username atau password tidak sesuai.");
-        return;
-    }
-
     try {
         if (!window.supabase || !window.supabase.createClient) {
             tampilkanError("Layanan autentikasi belum berhasil dimuat. Periksa koneksi internet.");
             return;
         }
-
         if (!window.__pilkadesSupabase) {
             window.__pilkadesSupabase = window.supabase.createClient(
                 "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
                 "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
             );
         }
-
+        const emailLogin = uVal.toLowerCase()==="rafaizan"
+            ? "rafaizannezra12@gmail.com"
+            : uVal.toLowerCase()+"@akun.pilkades.invalid";
         const hasil = await window.__pilkadesSupabase.auth.signInWithPassword({
-            email: "rafaizannezra12@gmail.com",
+            email: emailLogin,
             password: pVal
         });
-
         if (hasil.error || !hasil.data || !hasil.data.user) {
             tampilkanError("Username atau password tidak sesuai.");
             return;
         }
-
+        const profilRes = await window.__pilkadesSupabase
+            .from("petugas")
+            .select("id,auth_user_id,nama,username,peran,mode,wilayah,kontak,status")
+            .eq("auth_user_id", hasil.data.user.id)
+            .maybeSingle();
+        if (profilRes.error || !profilRes.data) {
+            await window.__pilkadesSupabase.auth.signOut();
+            tampilkanError("Profil akun petugas tidak ditemukan. Hubungi Admin Panitia.");
+            return;
+        }
+        const profil = profilRes.data;
+        if (String(profil.status || "").toLowerCase() !== "aktif") {
+            await window.__pilkadesSupabase.auth.signOut();
+            tampilkanError("Akun ini nonaktif. Hubungi Admin Panitia.");
+            return;
+        }
         const akun = {
-            id: "PTG-001",
-            nama: "Rafaizannezra",
-            username: "rafaizan",
-            peran: "Administrator Panitia",
-            mode: "office",
-            wilayah: "Kantor Panitia Desa",
-            kontak: "",
-            status: "Aktif"
+            id: profil.id,
+            auth_user_id: profil.auth_user_id,
+            nama: profil.nama,
+            username: profil.username,
+            peran: profil.peran,
+            mode: String(profil.mode || "").toLowerCase() === "kpps" ? "kpps" : "office",
+            wilayah: profil.wilayah || "",
+            kontak: profil.kontak || "",
+            status: profil.status
         };
-
         if (errBox) errBox.style.display = "none";
-        applySessionAndEnter(akun, "office", form);
+        applySessionAndEnter(akun, akun.mode, form);
 
     } catch (err) {
         console.error("Login Supabase:", err);
