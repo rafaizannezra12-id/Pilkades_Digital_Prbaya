@@ -44,9 +44,45 @@
   window.__dbDpsCorrections = store.corrections;
   window.__dbDpsDuplicates = store.duplicates;
 
+  function dpsRowsFromStore(nextStore) {
+    var out = [{ record_key: "meta:current", data: { kind: "meta", fileName: nextStore.fileName || "Impor terakhir", savedAt: nextStore.savedAt || new Date().toISOString() } }];
+    ["main", "corrections", "duplicates"].forEach(function(kind) {
+      var rows = Array.isArray(nextStore[kind]) ? nextStore[kind] : [];
+      rows.forEach(function(row, index) {
+        out.push({
+          record_key: kind + ":" + String(index + 1).padStart(7, "0"),
+          data: { kind: kind, index: index + 1, row: row }
+        });
+      });
+    });
+    return out;
+  }
+
   function savePersisted(nextStore) {
     if (!window.PilkadesSupabaseData) return Promise.reject(new Error("API Supabase belum tersedia."));
-    return window.PilkadesSupabaseData.write("dps", "current", nextStore).then(function () {
+    return window.PilkadesSupabaseData.listAll("dps", { pageSize: 500 }).then(async function(oldRows) {
+      var old = new Map((oldRows || []).filter(function(row){ return row && !row.is_deleted; }).map(function(row){ return [String(row.record_key), row]; }));
+      var next = dpsRowsFromStore(nextStore);
+      var nextKeys = new Set(next.map(function(row){ return row.record_key; }));
+      var writes = next.filter(function(item) {
+        var prior = old.get(item.record_key);
+        return !prior || JSON.stringify(prior.data) !== JSON.stringify(item.data);
+      }).map(function(item) {
+        var prior = old.get(item.record_key);
+        return { record_key: item.record_key, expected_version: prior ? Number(prior.version) : 0, data: item.data };
+      });
+      for (var i = 0; i < writes.length; i += 200) {
+        var result = await window.PilkadesSupabaseData.writeBatch("dps", writes.slice(i, i + 200));
+        if (result.conflict_count) throw new Error("Konflik saat menyimpan batch Database DPS.");
+      }
+      var removals = [];
+      old.forEach(function(prior, key) {
+        if (!nextKeys.has(key)) removals.push({ record_key: key, expected_version: Number(prior.version) });
+      });
+      for (var j = 0; j < removals.length; j += 200) {
+        var resultDelete = await window.PilkadesSupabaseData.request({ action: "delete", dataset: "dps", records: removals.slice(j, j + 200) });
+        if (resultDelete.conflict_count) throw new Error("Konflik saat menghapus baris DPS lama.");
+      }
       return true;
     });
   }
@@ -55,16 +91,29 @@
     try {
       if (!window.PilkadesSupabaseData ||
           !sessionStorage.getItem("pilkades_session_token")) return false;
-      var saved = await window.PilkadesSupabaseData.get("dps", "current");
-      if (saved && saved.data && Array.isArray(saved.data.main)) {
+      var savedRows = await window.PilkadesSupabaseData.listAll("dps", { pageSize: 500 });
+      var legacy = savedRows.find(function(row){ return row && row.record_key === "current" && row.data; });
+      if (legacy && Array.isArray(legacy.data.main)) {
         store = {
-          main: saved.data.main,
-          corrections: Array.isArray(saved.data.corrections) ? saved.data.corrections : [],
-          duplicates: Array.isArray(saved.data.duplicates) ? saved.data.duplicates : [],
-          fileName: saved.data.fileName || "Impor terakhir"
+          main: legacy.data.main,
+          corrections: Array.isArray(legacy.data.corrections) ? legacy.data.corrections : [],
+          duplicates: Array.isArray(legacy.data.duplicates) ? legacy.data.duplicates : [],
+          fileName: legacy.data.fileName || "Impor terakhir"
         };
       } else {
-        store = { main: [], corrections: [], duplicates: [], fileName: "Belum ada impor" };
+        var sorted = savedRows.filter(function(row){ return row && !row.is_deleted && row.data && row.data.kind; });
+        function readKind(kind) {
+          return sorted.filter(function(row){ return row.data.kind === kind && row.data.row; })
+            .sort(function(a,b){ return Number(a.data.index) - Number(b.data.index); })
+            .map(function(row){ return row.data.row; });
+        }
+        var meta = sorted.find(function(row){ return row.data.kind === "meta"; });
+        store = {
+          main: readKind("main"),
+          corrections: readKind("corrections"),
+          duplicates: readKind("duplicates"),
+          fileName: meta && meta.data.fileName || "Belum ada impor"
+        };
       }
       window.__dbDpsRows = store.main;
       window.__dbDpsCorrections = store.corrections;
