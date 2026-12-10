@@ -4858,7 +4858,7 @@ async function publikasiPastikanMuat(){
  PUBLIKASI_SERVER_LOADING=true;
  try{
   const row=await window.PilkadesSupabaseData.get("app_config","website_publication");
-  window.__publikasiConfigCache=row&&row.data?row.data:{builtins:{},pages:[]};
+  window.__publikasiConfigCache=row&&!row.is_deleted&&row.data?row.data:{builtins:{},pages:[]};
   PUBLIKASI_SERVER_SIAP=true;
  }catch(e){
   alert("Pengaturan publikasi gagal dimuat dari Supabase: "+e.message);
@@ -6488,14 +6488,14 @@ function petugasBuatId(){
 }
 async function petugasAmbilSemuaIdentitas(){
   const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
-  return rows.filter(x=>x&&x.data&&x.data.record_type==="petugas").map(x=>x.data)
+  return rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="petugas").map(x=>x.data)
     .sort((a,b)=>(a.nama||"").localeCompare(b.nama||"","id"));
 }
 async function petugasCariIdentitasNIK(nik){
   nik=String(nik||"").trim();
   if(!/^\d{16}$/.test(nik))throw new Error("NIK harus tepat 16 digit angka.");
   const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
-  const found=rows.find(x=>x&&x.data&&x.data.record_type==="petugas"&&String(x.data.nik)===nik);
+  const found=rows.find(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="petugas"&&String(x.data.nik)===nik);
   return found?found.data:null;
 }
 async function petugasSimpanIdentitas(data){
@@ -6545,7 +6545,7 @@ async function petugasTetapkanPenugasan(tpsId,slotKey,petugasId){
   if(!daftarTPS.some(t=>String(t.id)===String(tpsId)))throw new Error("TPS tidak ditemukan.");
   const api=window.PilkadesSupabaseData;
   const rows=await api.listAll("penugasan_petugas",{pageSize:300});
-  const all=rows.filter(x=>x&&x.data&&x.data.record_type==="penugasan").map(x=>({key:String(x.record_key),version:Number(x.version)||0,data:x.data}));
+  const all=rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="penugasan").map(x=>({key:String(x.record_key),version:Number(x.version)||0,data:x.data}));
   const identities=rows.filter(x=>x&&x.data&&x.data.record_type==="petugas").map(x=>x.data);
   if(!identities.some(x=>String(x.id)===String(petugasId)))throw new Error("Identitas petugas tidak ditemukan.");
   const active=all.filter(x=>x.data.status==="Aktif");
@@ -6575,7 +6575,7 @@ async function petugasNonaktifkanPenugasan(petugasId){
   if(!petugasId)throw new Error("Identitas petugas tidak valid.");
   const api=window.PilkadesSupabaseData;
   const rows=await api.listAll("penugasan_petugas",{pageSize:300});
-  const all=rows.filter(x=>x&&x.data&&x.data.record_type==="penugasan"&&String(x.data.petugasId)===String(petugasId)&&x.data.status==="Aktif");
+  const all=rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="penugasan"&&String(x.data.petugasId)===String(petugasId)&&x.data.status==="Aktif");
   if(!all.length)return {berhasil:true,diubah:false,pesan:"Petugas tidak memiliki penugasan aktif."};
   const now=new Date().toISOString(),writes=[];
   all.forEach(x=>{
