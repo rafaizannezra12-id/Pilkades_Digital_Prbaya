@@ -2388,9 +2388,14 @@ function dptbDownloadReview(){
 }
 const DPT_KOREKSI_KEY='pilkades_dpt_koreksi_v1';
 function dptAmbilKoreksi(){
-  try{const x=JSON.parse(localStorage.getItem(DPT_KOREKSI_KEY)||'[]');return Array.isArray(x)?x:[];}catch(e){return [];}
+  return window.PilkadesCentralOperationalStore
+    ? window.PilkadesCentralOperationalStore.getCorrections()
+    : [];
 }
-function dptSimpanKoreksi(x){localStorage.setItem(DPT_KOREKSI_KEY,JSON.stringify(x));}
+async function dptSimpanKoreksi(records){
+  if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) throw new Error("Penyimpanan koreksi DPT belum siap.");
+  return window.PilkadesCentralOperationalStore.saveCorrections(records);
+}
 function dptEscape(v){return escapeTpsText(v===undefined||v===null?'':String(v));}
 function dptFormatTanggal(tgl){
   const s=String(tgl||'').trim();
@@ -3035,13 +3040,13 @@ function dptBukaKoreksi(id){
   </div></div>`;
   box.scrollIntoView({behavior:'smooth',block:'start'});
 }
-function dptKirimKoreksi(){
+async function dptKirimKoreksi(){
   const id=document.getElementById('koreksiDptId')?.value;const fields=['nik','nama','tempatLahir','tanggalLahir','jenisKelamin','status','alamat','rt','rw','disabilitas','ket'];
   const changes={};fields.forEach(k=>{const el=document.getElementById('koreksi_'+k);if(el)changes[k]=el.value.trim();});
   const alasan=document.getElementById('koreksi_alasan')?.value.trim();if(!alasan){alert('Alasan koreksi wajib diisi.');return;}
   if(changes.nik&&!/^\d{16}$/.test(changes.nik)){alert('NIK harus terdiri dari 16 digit.');return;}
   const list=dptAmbilKoreksi();const dataLama=daftarDptData.find(x=>String(x.id)===String(id))||{};const dataSebelum={};fields.forEach(k=>dataSebelum[k]=dataLama[k]||'');list.push({id:'KOR-'+Date.now(),dptId:id,tpsId:dataLama.tpsId,dataSebelum,changes,alasan,status:'Menunggu Persetujuan',pengaju:document.getElementById('username')?.textContent||'KPPS',waktu:new Date().toISOString()});
-  dptSimpanKoreksi(list);document.getElementById('dptKoreksiForm').innerHTML='';toast('Usulan koreksi dikirim kepada Panitia.');render();
+  await dptSimpanKoreksi(list);document.getElementById('dptKoreksiForm').innerHTML='';toast('Usulan koreksi dikirim kepada Panitia.');render();
 }
 async function dptProsesPersetujuan(koreksiId,terima){
   const list=dptAmbilKoreksi();
