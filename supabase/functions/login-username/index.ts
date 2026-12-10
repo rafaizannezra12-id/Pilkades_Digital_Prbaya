@@ -50,6 +50,14 @@ Deno.serve(async (req: Request) => {
       }
       if (!petugas) { console.warn("LOGIN_DIAG account_not_found"); return reply({ error: "Username atau password tidak sesuai." }, 401); }
       console.log("LOGIN_DIAG account_found", { petugasId: petugas.id, status: petugas.status });
+      const { data: credential, error: credentialError } = await db.from("petugas_kredensial")
+        .select("password_hash").eq("petugas_id", petugas.id).maybeSingle();
+      console.log("LOGIN_DIAG credential_row", {
+        projectHost: (() => { try { return new URL(url).host; } catch { return "invalid_url"; } })(),
+        found: !!credential,
+        hashLength: credential?.password_hash ? String(credential.password_hash).length : 0,
+        queryError: credentialError?.message ?? null,
+      });
       if (String(petugas.status || "").toLowerCase() !== "aktif") {
         return reply({ error: "Akun ini nonaktif. Hubungi Admin Panitia." }, 403);
       }
