@@ -7,7 +7,7 @@ const corsHeaders = {
 };
 const DATASETS = new Set([
   "dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat",
-  "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count",
+  "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count",
 ]);
 // Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
 const ALLOWED_ROLES = new Set([
