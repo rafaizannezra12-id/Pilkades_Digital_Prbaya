@@ -84,7 +84,15 @@
       var db = await idbOpen("PILKADES_DATABASE_DPS_V1", 1);
       try {
         var value = await idbGet(db, "data", "current");
-        if (value) out.push({ record_key: "current", data: value });
+        if (value) {
+          ["main", "corrections", "duplicates"].forEach(function (bucket) {
+            (Array.isArray(value[bucket]) ? value[bucket] : []).forEach(function (row, index) {
+              var key = bucket + ":" + String(row.nik || "tanpa-nik") + ":" + String(row.no || index + 1);
+              out.push({ record_key: key, data: { bucket: bucket, row: row } });
+            });
+          });
+          out.push({ record_key: "meta", data: { bucket: "meta", fileName: value.fileName || "", savedAt: value.savedAt || "" } });
+        }
       } finally { db.close(); }
     } else if (dataset === "hasil_pendataan") {
       ["PILKADES_DB_DPS_3TAB_V1", "PILKADES_HASIL_PENDATAAN_V1", "PILKADES_DP4_BARU_V1"].forEach(function (k) {
@@ -118,9 +126,23 @@
   }
 
   async function writeRecord(dataset, key, data) {
-    if (dataset === "dps" && key === "current") {
+    if (dataset === "dps") {
       var db = await idbOpen("PILKADES_DATABASE_DPS_V1", 1);
-      try { await idbPut(db, "data", data); } finally { db.close(); }
+      try {
+        var current = await idbGet(db, "data", "current") || { main: [], corrections: [], duplicates: [], fileName: "Sinkronisasi pusat" };
+        if (data.bucket === "meta") {
+          current.fileName = data.fileName || current.fileName;
+          current.savedAt = data.savedAt || current.savedAt;
+        } else if (["main", "corrections", "duplicates"].indexOf(data.bucket) >= 0 && data.row) {
+          if (!Array.isArray(current[data.bucket])) current[data.bucket] = [];
+          var rows = current[data.bucket];
+          var rowKey = function (row, index) { return data.bucket + ":" + String(row.nik || "tanpa-nik") + ":" + String(row.no || index + 1); };
+          var ri = rows.findIndex(function (row, index) { return rowKey(row, index) === key; });
+          if (ri < 0) rows.push(data.row); else rows[ri] = data.row;
+          rows.sort(function (a, b) { return Number(a.no || 0) - Number(b.no || 0); });
+        }
+        await idbPut(db, "data", current);
+      } finally { db.close(); }
     } else if (dataset === "hasil_pendataan") {
       var storageKey = String(data && data.storage_key || key);
       if (!/^PILKADES_(DB_DPS_3TAB_V1|HASIL_PENDATAAN_V1|DP4_BARU_V1)$/.test(storageKey)) throw new Error("Kunci hasil pendataan tidak diizinkan.");
