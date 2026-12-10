@@ -14,6 +14,7 @@ const ALLOWED_ROLES = new Set([
   "admin", "panitia", "admin panitia", "administrator panitia",
   "panitia admin", "admin/panitia", "panitia/admin",
 ]);
+const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]);
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_BATCH = 200;
 
@@ -81,7 +82,7 @@ Deno.serve(async (req: Request) => {
 
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
     const isAdminPanitia = ALLOWED_ROLES.has(role);
-    const isKpps = role === "kpps";
+    const isKpps = KPPS_ROLES.has(role);
     if (!isAdminPanitia && !isKpps) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
