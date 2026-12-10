@@ -102,11 +102,13 @@
     var writes = [];
     next.forEach(function (record, key) {
       var prior = old.get(key);
-      writes.push({
-        record_key: key,
-        expected_version: prior ? Number(prior.version) : 0,
-        data: record
-      });
+      if (!prior || !sameValue(prior.data, record)) {
+        writes.push({
+          record_key: key,
+          expected_version: prior ? Number(prior.version) : 0,
+          data: record
+        });
+      }
     });
     for (var i = 0; i < writes.length; i += 200) {
       var result = await api.writeBatch(dataset, writes.slice(i, i + 200));
