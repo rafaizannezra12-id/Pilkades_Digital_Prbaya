@@ -40,6 +40,11 @@ on:
         required: true
         type: boolean
         default: false
+      deploy_public_vote_function:
+        description: "Deploy Edge Function pilkades-public-vote untuk polling publik"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -118,6 +123,13 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: supabase functions deploy pilkades-media-storage --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+
+      - name: Deploy public vote function (explicit opt-in)
+        if: ${{ inputs.deploy_public_vote_function }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pilkades-public-vote --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
 
       - name: Deploy public data function after merge to main
         if: ${{ github.event_name == 'push' }}
