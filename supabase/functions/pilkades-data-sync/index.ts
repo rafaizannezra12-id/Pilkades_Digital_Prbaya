@@ -9,6 +9,12 @@ const DATASETS = new Set([
   "dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat",
   "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count",
 ]);
+// Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
+const ALLOWED_ROLES = new Set([
+  "admin", "panitia", "admin panitia", "panitia admin", "admin/panitia", "panitia/admin",
+]);
+const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_BATCH = 200;
 
 function reply(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -23,18 +29,38 @@ async function sha256(value: string) {
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
+function validVersion(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) >= 0;
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return reply({ error: "Metode tidak diizinkan." }, 405);
 
   try {
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+      return reply({ error: "Ukuran permintaan melebihi batas 1 MB." }, 413);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (!isObject(parsed)) return reply({ error: "Format permintaan tidak valid." }, 400);
+      body = parsed;
+    } catch {
+      return reply({ error: "JSON permintaan tidak valid." }, 400);
+    }
+
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !serviceKey) return reply({ error: "Konfigurasi server belum lengkap." }, 500);
 
-    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    if (!token || token.length < 32) return reply({ error: "Sesi petugas diperlukan." }, 401);
+    const authorization = req.headers.get("Authorization") || "";
+    const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+    const token = tokenMatch?.[1]?.trim() || "";
+    if (!token || token.length < 32 || token.length > 512) {
+      return reply({ error: "Sesi petugas diperlukan." }, 401);
+    }
 
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: session, error: sessionError } = await db.from("petugas_sesi")
@@ -48,28 +74,29 @@ Deno.serve(async (req: Request) => {
       .select("id, nama, peran, status")
       .eq("id", session.petugas_id)
       .maybeSingle();
-    if (callerError || !caller || String(caller.status || "").toLowerCase() !== "aktif") {
+    if (callerError || !caller || String(caller.status || "").trim().toLowerCase() !== "aktif") {
       return reply({ error: "Akun petugas tidak aktif." }, 401);
     }
 
-    // Tahap awal sengaja dibatasi untuk Panitia/Admin. Akses Pantarlih/KPPS
-    // baru dibuka setelah pemetaan izin dusun/TPS diterapkan dan diuji.
-    const role = String(caller.peran || "").toLowerCase();
-    if (!(role.includes("admin") || role.includes("panitia"))) {
-      return reply({ error: "Sinkronisasi pusat tahap awal hanya tersedia untuk Panitia/Admin." }, 403);
+    const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (!ALLOWED_ROLES.has(role)) {
+      return reply({ error: "Sinkronisasi pusat tahap awal hanya tersedia untuk Admin/Panitia." }, 403);
     }
 
-    const body = await req.json();
-    const action = String(body?.action || "");
-    const dataset = String(body?.dataset || "");
+    const action = String(body.action || "");
+    const dataset = String(body.dataset || "");
     if (!DATASETS.has(dataset)) return reply({ error: "Dataset tidak dikenal." }, 400);
 
     if (action === "list") {
-      const limit = Math.min(500, Math.max(1, Number(body?.limit) || 200));
-      const offset = Math.max(0, Number(body?.offset) || 0);
+      const limit = Number(body.limit ?? 200);
+      const offset = Number(body.offset ?? 0);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 500 ||
+          !Number.isSafeInteger(offset) || offset < 0) {
+        return reply({ error: "limit/offset tidak valid." }, 400);
+      }
       const { data, error, count } = await db.from("pilkades_operational_data")
-        .select("record_key, data, updated_by, updated_at", { count: "exact" })
-        .eq("dataset_key", dataset)
+        .select("record_key, data, version, is_deleted, updated_by, updated_at", { count: "exact" })
+        .eq("dataset_key", dataset).eq("is_deleted", false)
         .order("record_key", { ascending: true })
         .range(offset, offset + limit - 1);
       if (error) return reply({ error: "Gagal membaca dataset." }, 500);
@@ -77,52 +104,42 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "get") {
-      const key = String(body?.record_key || "");
+      const key = String(body.record_key || "");
       if (!key || key.length > 300) return reply({ error: "record_key tidak valid." }, 400);
       const { data, error } = await db.from("pilkades_operational_data")
-        .select("record_key, data, updated_by, updated_at")
+        .select("record_key, data, version, is_deleted, updated_by, updated_at")
         .eq("dataset_key", dataset).eq("record_key", key).maybeSingle();
       if (error) return reply({ error: "Gagal membaca data." }, 500);
       return reply({ record: data || null });
     }
 
-    if (action === "upsert") {
-      const input = Array.isArray(body?.records) ? body.records : [];
-      if (!input.length || input.length > 200) return reply({ error: "Simpan 1–200 record per permintaan." }, 400);
-      const rows = [];
-      for (const item of input) {
-        const key = String(item?.record_key || "");
-        if (!key || key.length > 300 || !isObject(item?.data)) {
-          return reply({ error: "Setiap record harus memiliki record_key dan data berbentuk object." }, 400);
+    if (action === "upsert" || action === "delete") {
+      const records = body.records;
+      if (!Array.isArray(records) || records.length < 1 || records.length > MAX_BATCH) {
+        return reply({ error: "Batch harus berisi 1–200 record." }, 400);
+      }
+      for (const item of records) {
+        if (!isObject(item)) return reply({ error: "Format record tidak valid." }, 400);
+        const key = typeof item.record_key === "string" ? item.record_key.trim() : "";
+        if (!key || key.length > 300 || !validVersion(item.expected_version)) {
+          return reply({ error: "Setiap record wajib memiliki record_key dan expected_version yang valid." }, 400);
         }
-        rows.push({
-          dataset_key: dataset,
-          record_key: key,
-          data: item.data,
-          updated_by: caller.id,
-          updated_at: new Date().toISOString(),
-        });
+        if (action === "upsert" && !isObject(item.data)) {
+          return reply({ error: "Data setiap record harus berbentuk object." }, 400);
+        }
       }
-      const { data, error } = await db.from("pilkades_operational_data")
-        .upsert(rows, { onConflict: "dataset_key,record_key" })
-        .select("record_key, updated_by, updated_at");
-      if (error) {
-        console.error("Sync upsert:", error.message);
-        return reply({ error: "Gagal menyimpan data pusat." }, 500);
-      }
-      return reply({ saved: data || [], count: data?.length || 0 });
-    }
 
-    if (action === "delete") {
-      const keys = Array.isArray(body?.record_keys) ? body.record_keys.map((v: unknown) => String(v)) : [];
-      if (!keys.length || keys.length > 200 || keys.some((v: string) => !v || v.length > 300)) {
-        return reply({ error: "record_keys harus berisi 1–200 kunci yang valid." }, 400);
+      const { data, error } = await db.rpc("pilkades_sync_write", {
+        p_dataset: dataset,
+        p_actor: caller.id,
+        p_records: records,
+        p_action: action,
+      });
+      if (error) {
+        console.error("Sync write:", error.message);
+        return reply({ error: "Gagal memproses perubahan data pusat." }, 500);
       }
-      const { error, count } = await db.from("pilkades_operational_data")
-        .delete({ count: "exact" })
-        .eq("dataset_key", dataset).in("record_key", keys);
-      if (error) return reply({ error: "Gagal menghapus data pusat." }, 500);
-      return reply({ deleted: count || 0 });
+      return reply(data);
     }
 
     return reply({ error: "Aksi tidak dikenal." }, 400);
