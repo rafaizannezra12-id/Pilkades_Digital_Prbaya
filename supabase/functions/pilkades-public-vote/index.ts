@@ -34,12 +34,11 @@ Deno.serve(async (req: Request) => {
         return Number.isFinite(targetNo)&&number===targetNo;
       });
       if(!candidate)return reply({error:"Calon tidak ditemukan pada data pusat."},404);
-      const forwarded=req.headers.get("x-forwarded-for")||"";
-      const ip=forwarded.split(",")[0].trim()||"unknown";
-      const ua=req.headers.get("user-agent")||"";
+      const voterId=String(body?.voterId||"").trim();
+      if(voterId.length<12||voterId.length>128)return reply({error:"Identitas pemilih anonim tidak valid."},400);
       const day=new Date().toISOString().slice(0,10);
       const secret=Deno.env.get("PILKADES_PUBLIC_VOTE_SALT")||key;
-      const voterKey=await digest(secret+"|"+day+"|"+ip+"|"+ua);
+      const voterKey=await digest(secret+"|"+day+"|"+voterId);
       const {error}=await db.from("pilkades_public_poll_votes").insert({
         candidate_id:candidateId,vote_day:day,voter_key:voterKey
       });
