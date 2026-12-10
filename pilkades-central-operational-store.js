@@ -94,6 +94,24 @@
     if (typeof w.render === "function") w.render();
     return true;
   }
+  async function saveQuickCount(tpsId, hasil) {
+    var key = String(tpsId || "").trim();
+    if (!key) throw new Error("ID TPS wajib diisi.");
+    var old = quickCountMap[key] || { hasil: {}, jadwal: {} };
+    var next = { tpsId: key, hasil: Object.assign({}, hasil || {}), jadwal: old.jadwal || {} };
+    await api.write("quick_count", key, next);
+    quickCountMap[key] = { hasil: next.hasil, jadwal: next.jadwal };
+    return true;
+  }
+  async function saveSchedules(settings) {
+    for (var key of Object.keys(settings || {})) {
+      var old = quickCountMap[key] || { hasil: {}, jadwal: {} };
+      var next = { tpsId: key, hasil: old.hasil || {}, jadwal: Object.assign({}, settings[key] || {}) };
+      await api.write("quick_count", key, next);
+      quickCountMap[key] = { hasil: next.hasil, jadwal: next.jadwal };
+    }
+    return true;
+  }
   function install() {
     w.loadDaftarTps = function () { return typeof daftarTpsData !== "undefined" ? daftarTpsData : []; };
     if (typeof saveDaftarTps === "function") {
@@ -202,7 +220,9 @@
     w.PilkadesCentralOperationalStore = Object.freeze({
       initialize: initialize,
       replace: replace,
-      isReady: function () { return ready; }
+      isReady: function () { return ready; },
+      saveQuickCount: saveQuickCount,
+      saveSchedules: saveSchedules
     });
   }
   install();
