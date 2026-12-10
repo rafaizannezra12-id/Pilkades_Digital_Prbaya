@@ -180,6 +180,37 @@
     w.dispatchEvent(new Event("pilkadesCentralStoreReady"));
     return true;
   }
+  function packJournal(journal) {
+    var meta = Object.assign({}, journal || {});
+    var active = Array.isArray(meta.aktifSimpan) ? meta.aktifSimpan : [];
+    var archive = Array.isArray(meta.arsipSimpan) ? meta.arsipSimpan : [];
+    var history = Array.isArray(meta.riwayatSimpan) ? meta.riwayatSimpan : [];
+    var removeArchive = Array.isArray(meta.arsipHapus) ? meta.arsipHapus : [];
+    delete meta.aktifSimpan; delete meta.arsipSimpan; delete meta.riwayatSimpan; delete meta.arsipHapus;
+    var out = [{ id: "meta", record_type: "meta", value: meta }];
+    function append(kind, values) {
+      values.forEach(function(value, index) {
+        out.push({ id: kind + ":" + String(index + 1).padStart(7, "0"), record_type: kind, index: index + 1, value: value });
+      });
+    }
+    append("aktif", active); append("arsip", archive); append("riwayat", history); append("hapus-arsip", removeArchive);
+    return out;
+  }
+  function unpackJournal(rows) {
+    var out = { aktifSimpan: [], arsipSimpan: [], riwayatSimpan: [], arsipHapus: [] };
+    (rows || []).forEach(function(row) {
+      if (!row) return;
+      if (row.record_type === "meta" && row.value && typeof row.value === "object") Object.assign(out, row.value);
+      else if (row.record_type === "aktif") out.aktifSimpan.push(row);
+      else if (row.record_type === "arsip") out.arsipSimpan.push(row);
+      else if (row.record_type === "riwayat") out.riwayatSimpan.push(row);
+      else if (row.record_type === "hapus-arsip") out.arsipHapus.push(row.value);
+    });
+    ["aktifSimpan", "arsipSimpan", "riwayatSimpan"].forEach(function(key) {
+      out[key] = out[key].sort(function(a,b){ return Number(a.index)-Number(b.index); }).map(function(row){ return row.value; });
+    });
+    return out;
+  }
   function getCorrections() {
     return dptCorrectionsRows.map(function (row) {
       var copy = Object.assign({}, row);
@@ -307,11 +338,11 @@
     w.dptSimpanSemuaAktif = function (_db, records) { return replace("dpt_aktif", records); };
     w.dptAmbilSemuaAktif = function () { return Promise.resolve(daftarDptData.slice()); };
     w.dptAmbilSemuaArsip = function () { return Promise.resolve(dptArsipRows.slice()); };
-    w.dptAmbilJurnal = function () { return Promise.resolve(dptJurnalRows[0] || null); };
+    w.dptAmbilJurnal = function () { return Promise.resolve(dptJurnalRows.length ? unpackJournal(dptJurnalRows) : null); };
     w.dptSimpanJurnalAwal = async function (_db, jurnal) {
-      var row = Object.assign({ id: "dpt-import-pending" }, jurnal);
-      await replace("dpt_jurnal", [row]);
-      dptJurnalRows = [row];
+      var rows = packJournal(Object.assign({ id: "dpt-import-pending" }, jurnal));
+      await replace("dpt_jurnal", rows);
+      dptJurnalRows = rows;
       return true;
     };
     w.dptHapusJurnal = async function () {
