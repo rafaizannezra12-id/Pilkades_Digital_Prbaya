@@ -76,7 +76,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const bearer = req.headers.get("Authorization") || "";
-    const token = bearer.replace(/^Bearer\\s+/i, "").trim();
+    const token = bearer.replace(/^Bearer\s+/i, "").trim();
     if (!token) return reply({ error: "Sesi petugas diperlukan." }, 401);
 
     const { data: session, error: sessionError } = await db.from("petugas_sesi")
