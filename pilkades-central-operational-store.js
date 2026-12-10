@@ -5,6 +5,9 @@
   var versions = { daftar_tps: new Map(), dptb: new Map(), dpt_aktif: new Map() };
   var ready = false;
   var dptbRows = [];
+  var dptArsipRows = [];
+  var dptRiwayatRows = [];
+  var dptJurnalRows = [];
 
   function keyOf(row) {
     return String(row && row.id != null ? row.id : "").trim();
@@ -66,11 +69,17 @@
     var results = await Promise.all([
       isKpps ? Promise.resolve([]) : api.listAll("daftar_tps", { pageSize: 400 }),
       api.listAll("dptb", { pageSize: 400 }),
-      api.listAll("dpt_aktif", { pageSize: 400 })
+      api.listAll("dpt_aktif", { pageSize: 400 }),
+      api.listAll("dpt_arsip", { pageSize: 400 }),
+      api.listAll("dpt_riwayat", { pageSize: 400 }),
+      api.listAll("dpt_jurnal", { pageSize: 400 })
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
     dptbRows = unpack(results[1], "dptb");
     if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
+    dptArsipRows = unpack(results[3], "dpt_arsip");
+    dptRiwayatRows = unpack(results[4], "dpt_riwayat");
+    dptJurnalRows = unpack(results[5], "dpt_jurnal");
     if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
     ready = true;
     if (typeof w.render === "function") w.render();
@@ -94,6 +103,41 @@
     };
     w.dptSimpanSemuaAktif = function (_db, records) { return replace("dpt_aktif", records); };
     w.dptAmbilSemuaAktif = function () { return Promise.resolve(daftarDptData.slice()); };
+    w.dptAmbilSemuaArsip = function () { return Promise.resolve(dptArsipRows.slice()); };
+    w.dptAmbilJurnal = function () { return Promise.resolve(dptJurnalRows[0] || null); };
+    w.dptSimpanJurnalAwal = async function (_db, jurnal) {
+      var row = Object.assign({ id: "dpt-import-pending" }, jurnal);
+      await replace("dpt_jurnal", [row]);
+      dptJurnalRows = [row];
+      return true;
+    };
+    w.dptHapusJurnal = async function () {
+      await replace("dpt_jurnal", []);
+      dptJurnalRows = [];
+      return true;
+    };
+    w.dptTerapkanRencana = async function (_db, jurnal) {
+      if (!Array.isArray(jurnal.aktifSimpan)) throw new Error("Data DPT aktif dalam jurnal tidak tersedia.");
+      var archive = dptArsipRows.filter(function (r) {
+        return !(jurnal.arsipHapus || []).some(function (id) { return String(id) === String(r.id); });
+      });
+      (jurnal.arsipSimpan || []).forEach(function (r) {
+        var i = archive.findIndex(function (x) { return String(x.id) === String(r.id); });
+        if (i < 0) archive.push(r); else archive[i] = r;
+      });
+      var history = dptRiwayatRows.concat(jurnal.riwayatSimpan || []);
+      await replace("dpt_aktif", jurnal.aktifSimpan);
+      await replace("dpt_arsip", archive);
+      await replace("dpt_riwayat", history);
+      dptArsipRows = archive;
+      dptRiwayatRows = history;
+      daftarDptData = jurnal.aktifSimpan.slice();
+      dptDataSiap = true;
+      jurnal.status = "COMMITTED";
+      jurnal.committedAt = new Date().toISOString();
+      await w.dptSimpanJurnalAwal(null, jurnal);
+      return true;
+    };
     w.dptbSimpan = async function (rows) {
       try {
         await replace("dptb", rows);
