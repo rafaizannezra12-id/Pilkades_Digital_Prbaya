@@ -10087,6 +10087,18 @@ async function handlePageSave(pageKey, shouldClose){
     c.__pilkadesObservedV17 = true;
     new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
   }
+  window.__pilkadesPdPageChanged = async function (nextPage) {
+    if (String(nextPage || "") !== "Kelola Akun Petugas") return;
+    infoMsg = "Memuat daftar akun petugas dari database...";
+    drawKelolaAkun();
+    try {
+      await refreshAcc();
+      infoMsg = "";
+    } catch (error) {
+      infoMsg = "Tidak dapat memuat akun dari Supabase: " + (error.message || "Periksa sesi login.");
+    }
+    drawKelolaAkun();
+  };
   async function bootAkun() {
     attachContentObserver();
     drawKelolaAkun();
