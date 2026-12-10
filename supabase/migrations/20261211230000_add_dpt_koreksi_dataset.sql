@@ -19,10 +19,12 @@ begin
   v_definition := pg_get_functiondef(
     'public.pilkades_sync_write(text,text,jsonb,text)'::regprocedure
   );
-  v_updated := replace(v_definition, '''app_config''', '''app_config'',''dpt_koreksi''');
-  if v_updated = v_definition then
-    raise exception 'Allowlist dpt_koreksi pada RPC tidak dapat diperbarui; migrasi dihentikan.';
+  if position('''dpt_koreksi''' in v_definition) = 0 then
+    v_updated := replace(v_definition, '''app_config''', '''app_config'',''dpt_koreksi''');
+    if v_updated = v_definition then
+      raise exception 'Allowlist dpt_koreksi pada RPC tidak dapat diperbarui; migrasi dihentikan.';
+    end if;
+    execute v_updated;
   end if;
-  execute v_updated;
 end;
 $$;
