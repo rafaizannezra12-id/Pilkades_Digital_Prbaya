@@ -114,6 +114,8 @@
     try {
       if (!window.PilkadesSupabaseData ||
           !sessionStorage.getItem("pilkades_session_token")) return false;
+      var activeUser = window.currentUser || window.activeUser || {};
+      if (String(activeUser.mode || "").toLowerCase() === "kpps") return false;
       var savedRows = await window.PilkadesSupabaseData.listAll("dps", { pageSize: 500 });
       dpsRemoteRows = new Map((savedRows || []).filter(function(row){ return row && !row.is_deleted; }).map(function(row){ return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0 }]; }));
       var legacy = savedRows.find(function(row){ return row && row.record_key === "current" && row.data; });
