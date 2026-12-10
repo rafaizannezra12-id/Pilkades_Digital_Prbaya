@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
     if (sessionError || !session) return reply({ error: "Sesi tidak valid atau telah berakhir." }, 401);
 
     const { data: caller, error: callerError } = await db.from("petugas")
-      .select("id, nama, peran, status")
+      .select("id, nama, peran, status, wilayah")
       .eq("id", session.petugas_id)
       .maybeSingle();
     if (callerError || !caller || String(caller.status || "").trim().toLowerCase() !== "aktif") {
@@ -80,13 +80,42 @@ Deno.serve(async (req: Request) => {
     }
 
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
-    if (!ALLOWED_ROLES.has(role)) {
-      return reply({ error: "Sinkronisasi pusat tahap awal hanya tersedia untuk Admin/Panitia." }, 403);
+    const isAdminPanitia = ALLOWED_ROLES.has(role);
+    const isKpps = role === "kpps";
+    if (!isAdminPanitia && !isKpps) {
+      return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
 
     const action = String(body.action || "");
     const dataset = String(body.dataset || "");
     if (!DATASETS.has(dataset)) return reply({ error: "Dataset tidak dikenal." }, 400);
+
+    // KPPS hanya boleh mengakses DPT/DPTb milik TPS yang ditetapkan pada profilnya.
+    // Penentuan TPS dilakukan di server dari master daftar_tps; nilai TPS dari browser
+    // tidak pernah dipakai sebagai sumber otorisasi.
+    let assignedTpsId: string | null = null;
+    if (isKpps) {
+      if (!new Set(["dpt_aktif", "dptb"]).has(dataset)) {
+        return reply({ error: "KPPS hanya dapat mengakses data pemilih pada TPS penugasannya." }, 403);
+      }
+      const match = String(caller.wilayah || "").trim().match(/^TPS\\s*0*(\\d+)$/i);
+      const assignedNumber = match ? Number(match[1]) : 0;
+      if (!Number.isSafeInteger(assignedNumber) || assignedNumber < 1) {
+        return reply({ error: "TPS penugasan pada akun KPPS belum valid." }, 403);
+      }
+      const { data: tpsRows, error: tpsError } = await db.from("pilkades_operational_data")
+        .select("record_key, data")
+        .eq("dataset_key", "daftar_tps").eq("is_deleted", false);
+      if (tpsError) return reply({ error: "Gagal memverifikasi penugasan TPS." }, 500);
+      const tps = (tpsRows || []).find((row: any) => {
+        const d = isObject(row.data) ? row.data : {};
+        const raw = String(d.nomor ?? d.noTps ?? d.kode ?? "").trim().replace(/^TPS\\s*/i, "");
+        return /^\\d+$/.test(raw) && Number(raw) === assignedNumber;
+      });
+      if (!tps) return reply({ error: "TPS pada akun KPPS tidak ditemukan pada master TPS pusat." }, 403);
+      assignedTpsId = String((tps.data as Record<string, unknown>).id || tps.record_key || "").trim();
+      if (!assignedTpsId) return reply({ error: "ID TPS pusat tidak valid." }, 403);
+    }
 
     if (action === "list") {
       const limit = Number(body.limit ?? 200);
@@ -95,10 +124,11 @@ Deno.serve(async (req: Request) => {
           !Number.isSafeInteger(offset) || offset < 0) {
         return reply({ error: "limit/offset tidak valid." }, 400);
       }
-      const { data, error, count } = await db.from("pilkades_operational_data")
+      let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at", { count: "exact" })
-        .eq("dataset_key", dataset).eq("is_deleted", false)
-        .order("record_key", { ascending: true })
+        .eq("dataset_key", dataset).eq("is_deleted", false);
+      if (isKpps && assignedTpsId) query = query.contains("data", { tpsId: assignedTpsId });
+      const { data, error, count } = await query.order("record_key", { ascending: true })
         .range(offset, offset + limit - 1);
       if (error) return reply({ error: "Gagal membaca dataset." }, 500);
       return reply({ records: data || [], total: count || 0, limit, offset });
@@ -107,9 +137,11 @@ Deno.serve(async (req: Request) => {
     if (action === "get") {
       const key = String(body.record_key || "");
       if (!key || key.length > 300) return reply({ error: "record_key tidak valid." }, 400);
-      const { data, error } = await db.from("pilkades_operational_data")
+      let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at")
-        .eq("dataset_key", dataset).eq("record_key", key).maybeSingle();
+        .eq("dataset_key", dataset).eq("record_key", key).eq("is_deleted", false);
+      if (isKpps && assignedTpsId) query = query.contains("data", { tpsId: assignedTpsId });
+      const { data, error } = await query.maybeSingle();
       if (error) return reply({ error: "Gagal membaca data." }, 500);
       return reply({ record: data || null });
     }
@@ -127,6 +159,27 @@ Deno.serve(async (req: Request) => {
         }
         if (action === "upsert" && !isObject(item.data)) {
           return reply({ error: "Data setiap record harus berbentuk object." }, 400);
+        }
+      }
+
+      if (isKpps && assignedTpsId) {
+        for (const item of records as Record<string, unknown>[]) {
+          if (action === "upsert") {
+            const data = item.data;
+            if (!isObject(data) || String(data.tpsId ?? "").trim() !== assignedTpsId) {
+              return reply({ error: "KPPS hanya boleh menyimpan data untuk TPS penugasannya." }, 403);
+            }
+          } else {
+            const key = String(item.record_key || "").trim();
+            const { data: existing, error: existingError } = await db.from("pilkades_operational_data")
+              .select("data").eq("dataset_key", dataset).eq("record_key", key)
+              .eq("is_deleted", false).maybeSingle();
+            if (existingError) return reply({ error: "Gagal memverifikasi kepemilikan data." }, 500);
+            if (!existing || !isObject(existing.data) ||
+                String(existing.data.tpsId ?? "").trim() !== assignedTpsId) {
+              return reply({ error: "KPPS tidak berwenang menghapus data di luar TPS penugasannya." }, 403);
+            }
+          }
         }
       }
 
