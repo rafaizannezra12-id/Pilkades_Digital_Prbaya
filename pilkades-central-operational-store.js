@@ -12,6 +12,18 @@
   var dptCorrectionsRows = [];
   var quickCountMap = {};
 
+  function stableValue(value) {
+    if (Array.isArray(value)) return value.map(stableValue);
+    if (value && typeof value === "object") {
+      var out = {};
+      Object.keys(value).sort().forEach(function (key) { out[key] = stableValue(value[key]); });
+      return out;
+    }
+    return value;
+  }
+  function sameValue(a, b) {
+    return JSON.stringify(stableValue(a)) === JSON.stringify(stableValue(b));
+  }
   function keyOf(row) {
     return String(row && row.id != null ? row.id : "").trim();
   }
@@ -122,10 +134,10 @@
       var data = Object.assign({ record_type: "koreksi" }, item);
       var prior = existing.get(key);
       if (prior) {
-        if (isKpps && JSON.stringify(prior.data) !== JSON.stringify(data)) {
+        if (isKpps && !sameValue(prior.data, data)) {
           throw new Error("KPPS hanya dapat mengajukan koreksi baru, bukan mengubah pengajuan yang sudah ada.");
         }
-        if (JSON.stringify(prior.data) === JSON.stringify(data)) continue;
+        if (sameValue(prior.data, data)) continue;
       }
       await api.write("dpt_koreksi", key, data);
       existing.set(key, { record_key: key, data: data });
