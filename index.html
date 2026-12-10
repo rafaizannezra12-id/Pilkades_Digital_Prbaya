@@ -1010,31 +1010,11 @@
   const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
   const TEMPLATE_APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html?v=20261210-central-sync1";
-  const STORAGE_KEY_AKUN = "PILKADES_AKUN_PETUGAS_V1";
-  const AKUN_DEFAULT = [
-    { username: "admin", password: "123", nama: "Administrator Panitia", mode: "office" },
-    { username: "kpps001", password: "123", nama: "Petugas KPPS TPS 001", mode: "kpps" }
-  ];
+
 
   window.TEMPLATE_APP_URL = TEMPLATE_APP_URL;
 
-  function ambilDaftarAkunPetugas() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_AKUN);
-      if (!raw) {
-        localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(AKUN_DEFAULT));
-        return AKUN_DEFAULT.slice();
-      }
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(AKUN_DEFAULT));
-        return AKUN_DEFAULT.slice();
-      }
-      return parsed;
-    } catch (_) {
-      return AKUN_DEFAULT.slice();
-    }
-  }
+  function ambilDaftarAkunPetugas() { return []; }
 
   function tutupModalLoginPetugas() {
     const modal = document.getElementById("pilkades-modal-login-petugas");
@@ -1760,15 +1740,6 @@
   if (window.__pilkadesBundlePermanenV1) return;
   window.__pilkadesBundlePermanenV1 = true;
 
-  const KEY_V1 = "pilkades_akun_petugas_v1";
-  const KEY_UPPER = "PILKADES_AKUN_PETUGAS_V1";
-  const SEED = [
-    { id:"PTG-001", nama:"Rafaizannezra", username:"rafaizan", password:"12345", peran:"Administrator Panitia", mode:"office", wilayah:"Admin", kontak:"", status:"Aktif" },
-    { id:"PTG-002", nama:"Siti Aminah", username:"verif.dpt", password:"123", peran:"Operator Verifikasi / DPT", mode:"office", wilayah:"Kantor Panitia Desa", kontak:"0812-3456-7802", status:"Aktif" },
-    { id:"PTG-003", nama:"Lalu Hendra", username:"kpps.tps001", password:"123", peran:"Ketua KPPS", mode:"kpps", wilayah:"TPS 001", kontak:"0812-3456-7803", status:"Aktif" },
-    { id:"PTG-004", nama:"Baiq Nurul", username:"kpps.tps002", password:"123", peran:"Petugas Rekap / Quick Count", mode:"kpps", wilayah:"TPS 002", kontak:"0812-3456-7804", status:"Nonaktif" }
-  ];
-
   function extractTpsNum(val) {
     const m = String(val || "").match(/\b(?:tps|t\.p\.s\.?)?\s*[-:#]?\s*0*(\d{1,3})\b/i);
     return m ? parseInt(m[1], 10) : null;
@@ -1799,25 +1770,7 @@
     };
   }
 
-  function syncAccounts() {
-    try {
-      const raw = localStorage.getItem(KEY_V1) || localStorage.getItem("pilkades_petugas_accounts") || localStorage.getItem("pilkades_users");
-      const parsed = raw ? JSON.parse(raw) : null;
-      const base = Array.isArray(parsed) && parsed.length ? parsed : SEED;
-      const norm = base.map(normAcc);
-      if (!norm.some(x => String(x.username).toLowerCase() === "rafaizan")) {
-        norm.unshift(SEED[0]);
-      }
-      const aktif = norm.filter(x => x.status === "Aktif");
-      localStorage.setItem(KEY_V1, JSON.stringify(norm));
-      localStorage.setItem(KEY_UPPER, JSON.stringify(aktif));
-      localStorage.setItem("pilkades_petugas_accounts", JSON.stringify(norm));
-      localStorage.setItem("pilkades_users", JSON.stringify(norm));
-      return norm;
-    } catch (_) {
-      return SEED;
-    }
-  }
+  function syncAccounts() { return []; }
 
   function collectTpsOptions() {
     const set = new Set();
