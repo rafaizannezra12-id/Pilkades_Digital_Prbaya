@@ -45,6 +45,19 @@
   window.__dbDpsCorrections = store.corrections;
   window.__dbDpsDuplicates = store.duplicates;
 
+  function stableDps(value) {
+    if (Array.isArray(value)) return value.map(stableDps);
+    if (value && typeof value === "object") {
+      var out = {};
+      Object.keys(value).sort().forEach(function(key){ out[key] = stableDps(value[key]); });
+      return out;
+    }
+    return value;
+  }
+  function sameDps(a,b) {
+    return JSON.stringify(stableDps(a)) === JSON.stringify(stableDps(b));
+  }
+
   function dpsRowsFromStore(nextStore) {
     var out = [{ record_key: "meta:current", data: { kind: "meta", fileName: nextStore.fileName || "Impor terakhir", savedAt: nextStore.savedAt || new Date().toISOString() } }];
     ["main", "corrections", "duplicates"].forEach(function(kind) {
@@ -67,7 +80,7 @@
     var writes = [];
     next.forEach(function(item) {
       var prior = dpsRemoteRows.get(String(item.record_key));
-      if (!prior || JSON.stringify(prior.data) !== JSON.stringify(item.data)) {
+      if (!prior || !sameDps(prior.data, item.data)) {
         writes.push({
           record_key: item.record_key,
           expected_version: prior ? Number(prior.version) : 0,
