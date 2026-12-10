@@ -927,6 +927,53 @@ html, body{
         white-space:normal;
     }
 }
+
+/* RESPONSIVE MOBILE GLOBAL: PANITIA DAN KPPS */
+@media (max-width:700px) {
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  .shell,.main,.content{min-width:0!important;max-width:100%!important}
+  .content{padding:12px!important;box-sizing:border-box!important}
+  .panel,.card,.stat,.metric,.box-card{min-width:0!important;max-width:100%;box-sizing:border-box}
+  .ph{gap:8px!important;flex-wrap:wrap!important;align-items:flex-start!important}
+  .ph>*{min-width:0;max-width:100%}
+  .pb{min-width:0;box-sizing:border-box}
+  .cols,.rekap-dps-dua-panel{grid-template-columns:minmax(0,1fr)!important}
+  .menuGrid,.quick{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .tablewrap,.dpt-table-wrap,#master-dpt-fit .dpt-table-wrap{
+    display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+    overflow-x:auto!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;box-sizing:border-box!important
+  }
+  .tablewrap>table:not(.qc-tps-table),.dpt-table-wrap>table,#master-dpt-fit table.dpt-table{
+    width:max-content!important;min-width:100%!important;max-width:none!important;table-layout:auto!important;white-space:nowrap!important
+  }
+  .tablewrap th,.tablewrap td,.dpt-table-wrap th,.dpt-table-wrap td{
+    white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important
+  }
+  .dpt-table-wrap .dpt-table,.shell.kpps-mode .dpt-table-wrap .dpt-table,#master-dpt-fit .dpt-table-wrap .dpt-table{
+    width:max-content!important;min-width:1500px!important;max-width:none!important;table-layout:auto!important;white-space:nowrap!important
+  }
+  .shell.kpps-mode .dpt-table-wrap{overflow-x:auto!important}
+  .shell.kpps-mode .dpt-table-wrap .dpt-table th,.shell.kpps-mode .dpt-table-wrap .dpt-table td,
+  #master-dpt-fit .dpt-table-wrap .dpt-table th,#master-dpt-fit .dpt-table-wrap .dpt-table td{
+    white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important
+  }
+  .tps-layout{grid-template-columns:minmax(0,1fr)!important}
+  .tps-layout>div>.panel{height:auto!important;max-height:none!important}
+  .tps-layout>div:last-child .tablewrap{overflow-x:auto!important}
+  .tps-layout>div:last-child .tablewrap table{width:max-content!important;min-width:100%!important;table-layout:auto!important}
+  .rekap-dps-dua-panel>.panel>div[style*="overflow-x:auto"]{overflow-x:auto!important}
+  .rekap-dps-dua-panel table{width:max-content!important;min-width:100%!important;table-layout:auto!important}
+  .dpt-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  input,select,textarea,button{max-width:100%}
+}
+@media(max-width:420px){
+  .content{padding:9px!important}.pb{padding:12px!important}.ph{padding:12px!important}
+  .menuGrid,.quick{grid-template-columns:minmax(0,1fr)!important}
+  .dpt-edit-grid{grid-template-columns:minmax(0,1fr)!important}
+  .dpt-inline-stats{flex-wrap:wrap!important;white-space:normal!important}
+  .dpt-inline-stats>div{padding:4px 7px!important}
+}
+/* AKHIR RESPONSIVE MOBILE GLOBAL */
 </style>
 </head>
 <body>
