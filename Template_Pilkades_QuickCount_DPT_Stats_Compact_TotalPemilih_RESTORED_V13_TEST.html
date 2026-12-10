@@ -974,6 +974,22 @@ html, body{
   .dpt-inline-stats>div{padding:4px 7px!important}
 }
 /* AKHIR RESPONSIVE MOBILE GLOBAL */
+
+/* MENU HP: PANEL SAMPING YANG SELALU BISA DIAKSES */
+.mobile-menu-toggle,.mobile-menu-backdrop{display:none}
+@media(max-width:700px){
+ .mobile-menu-toggle{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;flex:none;margin:0 8px 0 10px;padding:9px 12px;border:1px solid #cbd8e8;border-radius:9px;background:#17375d;color:#fff;font-size:12px;font-weight:800;box-shadow:0 2px 7px #17375d22;z-index:20}
+ .top{justify-content:flex-start!important;gap:4px!important}
+ .top .crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+ .sidebar{position:fixed!important;left:0;top:0;bottom:0;width:min(86vw,330px)!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;overflow-y:auto!important;overscroll-behavior:contain;z-index:1002!important;transform:translateX(-105%);transition:transform .22s ease;box-shadow:8px 0 28px #071a3260;padding:16px!important}
+ .sidebar.mobile-menu-open{transform:translateX(0)!important}
+ .sidebar .nav-caption,.sidebar .sidefoot{display:block!important}
+ .sidebar .nav{display:flex!important;flex-direction:column!important;max-height:none!important;height:auto!important;overflow:visible!important}
+ .sidebar .nav .nav-group{width:100%!important}
+ .mobile-menu-backdrop{position:fixed;inset:0;display:none!important;border:0;padding:0;margin:0;background:#071a3277;z-index:1001}
+ .mobile-menu-backdrop.is-open{display:block!important}
+ body.mobile-menu-visible{overflow:hidden}
+}
 </style>
 </head>
 <body>
@@ -984,8 +1000,10 @@ html, body{
  <div class="nav-caption">MENU APLIKASI</div><nav class="nav" id="nav"></nav>
  <div class="sidefoot"><b>PLATFORM PILKADES</b><br>Pratinjau desain dan alur menu<br>Versi konsep 1.0 · 2026</div>
 </aside>
+<button type="button" id="mobileMenuBackdrop" class="mobile-menu-backdrop" aria-label="Tutup menu" onclick="toggleMobileMenu(false)"></button>
 <main class="main">
-<header class="top"><div class="crumb">Pilkades Digital <span style="padding:0 7px;color:#c5ced9">/</span><b id="crumb">Dashboard Monitoring</b></div><div id="qcHeaderStats"></div><div class="right"><div class="chip" id="modeChip"><i></i>Mode Panitia Kantor</div><button class="bell" onclick="toast('Tidak ada notifikasi baru')">♧</button><div class="user"><div class="avatar" id="avatar">AP</div><div><b id="username">Administrator Panitia</b><small id="role">Admin Kantor</small></div></div></div></header>
+<header class="top">
+<button type="button" id="mobileMenuToggle" class="mobile-menu-toggle" aria-expanded="false" onclick="toggleMobileMenu()">☰ MENU</button><div class="crumb">Pilkades Digital <span style="padding:0 7px;color:#c5ced9">/</span><b id="crumb">Dashboard Monitoring</b></div><div id="qcHeaderStats"></div><div class="right"><div class="chip" id="modeChip"><i></i>Mode Panitia Kantor</div><button class="bell" onclick="toast('Tidak ada notifikasi baru')">♧</button><div class="user"><div class="avatar" id="avatar">AP</div><div><b id="username">Administrator Panitia</b><small id="role">Admin Kantor</small></div></div></div></header>
 <section class="content" id="content"></section>
 </main></div><div class="toast" id="toast"></div>
 <script src="xlsx.full.min.js"></script>
@@ -9920,6 +9938,21 @@ async function handlePageSave(pageKey, shouldClose){
 })();
 </script>
 
+
+<script>
+function toggleMobileMenu(force){
+ const sidebar=document.querySelector('.sidebar'),backdrop=document.getElementById('mobileMenuBackdrop'),toggle=document.getElementById('mobileMenuToggle');
+ if(!sidebar||!backdrop)return;
+ const open=typeof force==='boolean'?force:!sidebar.classList.contains('mobile-menu-open');
+ sidebar.classList.toggle('mobile-menu-open',open);backdrop.classList.toggle('is-open',open);
+ document.body.classList.toggle('mobile-menu-visible',open);
+ if(toggle)toggle.setAttribute('aria-expanded',open?'true':'false');
+}
+document.addEventListener('click',function(e){
+ if(e.target.closest('#nav button')&&window.matchMedia('(max-width:700px)').matches)toggleMobileMenu(false);
+});
+window.addEventListener('resize',function(){if(window.innerWidth>700)toggleMobileMenu(false)});
+</script>
 </body></html>
 
 
