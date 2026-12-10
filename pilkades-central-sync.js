@@ -18,8 +18,14 @@
     catch (_) { return null; }
   }
   function isOfficeAdmin() {
-    var u = user(), role = String(u && (u.peran || u.role) || "").trim().toLowerCase().replace(/\s+/g, " ");
-    return !!token() && /^(admin|panitia|admin panitia|administrator panitia|panitia admin|admin\/panitia|panitia\/admin)$/.test(role);
+    var u = user();
+    var role = String(u && (u.peran || u.role) || "").trim().toLowerCase().replace(/\s+/g, " ");
+    var mode = String(u && (u.mode || u.modeGateway) || "").trim().toLowerCase();
+    var roleIsKpps = /kpps|quick count|petugas tps|\btps\b/.test(role) || mode === "kpps";
+    var roleIsAdmin = /^(admin|panitia|admin panitia|administrator panitia|panitia admin|admin\/panitia|panitia\/admin)$/.test(role);
+    // Mode kantor dipakai aplikasi untuk profil Admin yang label perannya berbeda.
+    // Otorisasi data tetap diverifikasi ulang oleh Edge Function dari sesi dan tabel petugas.
+    return !!token() && !roleIsKpps && (roleIsAdmin || mode === "office");
   }
   function readBaseline() { try { return JSON.parse(localStorage.getItem(BASELINE_KEY) || "{}") || {}; } catch (_) { return {}; } }
   function saveBaseline(v) { localStorage.setItem(BASELINE_KEY, JSON.stringify(v)); }
