@@ -9894,197 +9894,27 @@ async function handlePageSave(pageKey, shouldClose){
       status: (a.status === "Nonaktif") ? "Nonaktif" : "Aktif"
     };
   }
-  function loadAcc() {
-    try {
-      const r1 = localStorage.getItem(KEY_V1);
-      let arr = null;
-      if (r1) { const p1 = JSON.parse(r1); if (Array.isArray(p1) && p1.length) arr = p1; }
-      if (!arr || !arr.length) {
-        const normSeed = SEED.map(normalizeAcc);
-        saveAcc(normSeed);
-        return normSeed;
-      }
-      return arr.map(normalizeAcc);
-    } catch (_) { return SEED.map(normalizeAcc); }
+  let accountCache = [];
+  const ACCOUNT_FUNCTION_URL = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/kelola-akun-petugas";
+  const ACCOUNT_ANON_KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
+  async function akunApi(payload) {
+    if (!window.__pilkadesSupabase) throw new Error("Sesi Supabase belum tersedia. Silakan login ulang.");
+    const sr = await window.__pilkadesSupabase.auth.getSession();
+    const session = sr && sr.data && sr.data.session;
+    if (!session || !session.access_token) throw new Error("Sesi login tidak ditemukan. Silakan login ulang.");
+    const response = await fetch(ACCOUNT_FUNCTION_URL, { method:"POST", headers:{
+      "Content-Type":"application/json", "apikey":ACCOUNT_ANON_KEY, "Authorization":"Bearer "+session.access_token
+    }, body:JSON.stringify(payload) });
+    const result = await response.json().catch(function(){return {};});
+    if (!response.ok) throw new Error(result.error || "Permintaan ke server gagal.");
+    return result;
   }
-  function saveAcc(list) {
-    const norm = (Array.isArray(list) ? list : []).map(normalizeAcc);
-    const aktifOnly = norm.filter(function (a) { return a.status === "Aktif"; }).map(function (a) {
-      return Object.assign({}, a, { username: a.username, password: a.password, nama: a.nama, mode: a.mode });
-    });
-    try {
-      localStorage.setItem(KEY_V1, JSON.stringify(norm));
-      localStorage.setItem(KEY_UPPER, JSON.stringify(aktifOnly));
-      localStorage.setItem("pilkades_petugas_accounts", JSON.stringify(norm));
-      localStorage.setItem("pilkades_users", JSON.stringify(norm));
-    } catch (_) {}
-    window.__pilkadesAkunPetugas = norm;
-  }
-  function closeLoginOverlay(form) {
-    let cur = form;
-    while (cur && cur !== document.body) {
-      const st = window.getComputedStyle ? window.getComputedStyle(cur) : null;
-      const cls = (cur.className || "").toString();
-      if ((st && (st.position === "fixed" || st.position === "absolute")) || /modal|backdrop|overlay|dialog|popup/i.test(cls)) {
-        cur.style.setProperty("display", "none", "important");
-        cur.classList.remove("open", "active", "show", "visible");
-        if (typeof cur.close === "function") try { cur.close(); } catch (_) {}
-        if (st && st.position === "fixed") break;
-      }
-      cur = cur.parentElement;
-    }
-    document.querySelectorAll("[class*=backdrop i], [class*=overlay i]").forEach(function (ov) {
-      const st = window.getComputedStyle ? window.getComputedStyle(ov) : null;
-      if (st && st.position === "fixed" && ov.innerText.trim().length < 200) {
-        ov.style.setProperty("display", "none", "important");
-      }
-    });
-  }
-  function applySessionAndEnter(acc, roleVal, form) {
-    const rLower = String(roleVal || "").toLowerCase();
-    const pLower = String(acc.peran || "").toLowerCase();
-    const isTps = rLower === "kpps" || rLower.indexOf("tps") !== -1 || String(acc.mode || "").toLowerCase() === "kpps" || /kpps|tps/i.test(pLower);
-    const targetMode = isTps ? "kpps" : "office";
-    try {
-      localStorage.setItem("pilkades_active_user", JSON.stringify(acc));
-      localStorage.setItem("pilkades_session_user", JSON.stringify(acc));
-      localStorage.setItem("pilkades_logged_in", "1");
-      sessionStorage.setItem("pilkades_active_user", JSON.stringify(acc));
-    } catch (_) {}
-    window.currentUser = acc;
-    window.activeUser = acc;
-    window.__pilkadesActiveUser = acc;
-    if (typeof window.lanjutKeAplikasiPetugas === "function") {
-      try { window.lanjutKeAplikasiPetugas(acc, roleVal); } catch (_) {}
-    }
-    if (typeof window.setMode === "function") {
-      try { window.setMode(targetMode); } catch (_) {}
-    }
-    const uEl = document.getElementById("username");
-    const rEl = document.getElementById("role");
-    const chipEl = document.getElementById("modeChip");
-    const avEl = document.getElementById("avatar");
-    if (uEl) uEl.textContent = acc.nama || acc.username;
-    if (rEl) rEl.textContent = acc.peran || (isTps ? "Petugas TPS" : "Admin Kantor");
-    if (chipEl) chipEl.innerHTML = "<i></i>" + (acc.wilayah && acc.wilayah !== "Admin" ? acc.wilayah : (isTps ? "Mode Petugas TPS" : "Mode Panitia Kantor"));
-    if (avEl) {
-      const parts = String(acc.nama || acc.username || "PT").trim().split(/\s+/);
-      avEl.textContent = (((parts[0] && parts[0][0]) || "") + ((parts[1] && parts[1][0]) || (parts[0] && parts[0][1]) || "")).toUpperCase() || "PT";
-    }
-    closeLoginOverlay(form);
-    if (typeof window.nav === "function") try { window.nav(); } catch (_) {}
-    if (typeof window.render === "function") try { window.render(); } catch (_) {}
-  }
-  document.addEventListener("submit", async function (e) {
-    const form = e.target && e.target.id === "formLoginPetugasResmi"
-        ? e.target
-        : (e.target && e.target.closest ? e.target.closest("#formLoginPetugasResmi") : null);
-
-    if (!form) return;
-
-    const fields = Array.prototype.slice.call(form.querySelectorAll("input, select"));
-    const uInp = fields.find(el => el.tagName === "INPUT" && el.type !== "password") || fields[0];
-    const pInp = fields.find(el => el.tagName === "INPUT" && el.type === "password") || fields[1];
-    const uVal = ((uInp && uInp.value) || "").trim();
-    const pVal = ((pInp && pInp.value) || "").trim();
-
-    if (!uVal || !pVal) return;
-
-    e.preventDefault();
-    e.stopImmediatePropagation();
-
-    const errBox = form.querySelector("[id*=err i], [class*=err i], [id*=pesan i], [class*=alert i]");
-    function tampilkanError(pesan) {
-      if (errBox) {
-        errBox.textContent = pesan;
-        errBox.style.display = "block";
-      } else {
-        alert(pesan);
-      }
-    }
-
-    try {
-      if (!window.supabase || !window.supabase.createClient) {
-        tampilkanError("Layanan autentikasi belum berhasil dimuat. Periksa koneksi internet.");
-        return;
-      }
-
-      if (!window.__pilkadesSupabase) {
-        window.__pilkadesSupabase = window.supabase.createClient(
-          "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
-          "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE",
-          { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }
-        );
-      }
-
-      const respons = await fetch(
-        "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
-          },
-          body: JSON.stringify({ username: uVal, password: pVal })
-        }
-      );
-
-      const hasil = await respons.json().catch(() => ({}));
-      if (!respons.ok || !hasil.session || !hasil.petugas) {
-        tampilkanError(hasil.error || "Username atau password tidak sesuai, atau akun belum terhubung.");
-        return;
-      }
-
-      const { error: sessionError } = await window.__pilkadesSupabase.auth.setSession({
-        access_token: hasil.session.access_token,
-        refresh_token: hasil.session.refresh_token
-      });
-
-      if (sessionError) {
-        console.error("Set sesi Supabase:", sessionError);
-        tampilkanError("Login berhasil diverifikasi, tetapi sesi aplikasi gagal dibuat. Silakan coba kembali.");
-        return;
-      }
-
-      const petugas = hasil.petugas;
-      const akun = {
-        id: petugas.id,
-        nama: petugas.nama,
-        username: petugas.username,
-        peran: petugas.peran,
-        mode: petugas.mode,
-        wilayah: petugas.wilayah || "",
-        kontak: petugas.kontak || "",
-        status: petugas.status
-      };
-
-      if (errBox) errBox.style.display = "none";
-      applySessionAndEnter(akun, petugas.mode || "office", form);
-
-    } catch (err) {
-      console.error("Login username Supabase:", err);
-      tampilkanError("Login gagal menghubungi server. Periksa koneksi internet dan coba kembali.");
-    }
-  }, true);
-  function esc(v) {
-    return String(v ?? "")
-      .replace(/&/g,"&amp;")
-      .replace(/</g,"&lt;")
-      .replace(/>/g,"&gt;")
-      .replace(/"/g,"&quot;")
-      .replace(/\x27/g,"&#39;");
-  }
-  function isKelolaAkunSelected() {
-    const c = document.getElementById("content");
-    if (!c) return false;
-    if (c.querySelector("[data-akun-v17]")) return true;
-    const crumb = document.getElementById("crumb");
-    if (crumb && /^Kelola Akun Petugas$/i.test((crumb.textContent || "").trim())) return true;
-    const activeItem = document.querySelector("#nav .active, #nav .is-active, #nav [aria-current=\x27page\x27], aside .active, aside .is-active");
-    if (activeItem && /Kelola Akun Petugas/i.test(activeItem.textContent || "")) return true;
-    const hdr = document.querySelector("header, .topbar, .breadcrumb, [class*=\x27header\x27], [class*=\x27top\x27]");
-    if (hdr && /Kelola Akun Petugas/i.test(hdr.textContent || "")) return true;
-    return false;
+  function loadAcc() { return accountCache.map(function(a){ return normalizeAcc(a); }); }
+  async function refreshAcc() {
+    const result = await akunApi({action:"list"});
+    accountCache = Array.isArray(result.petugas) ? result.petugas.map(function(a){return normalizeAcc(a);}) : [];
+    window.__pilkadesAkunPetugas = accountCache;
+    return accountCache;
   }
   function drawKelolaAkun(forceFocusId) {
     if (isRendering) return;
@@ -10129,7 +9959,7 @@ async function handlePageSave(pageKey, shouldClose){
           "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;\x27>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Nama Lengkap *</label><input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Username Login *</label><input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
-            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login *</label><input id=\x27fPass\x27 type=\x27text\x27 value=\x27" + esc(ed ? (ed.password || "123") : "123") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login " + (ed ? "(kosongkan jika tidak diubah)" : "*") + "</label><input id=\x27fPass\x27 type=\x27password\x27 value=\x27\x27 placeholder=\x27" + (ed ? "Kosongkan jika tidak diubah" : "Buat password akun") + "\x27 autocomplete=\x27new-password\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Peran / Hak Akses</label><select id=\x27fPeran\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + ((ed && ed.peran === p) ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + "</select></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Penugasan Wilayah / TPS</label>" +
             "<input id=\x27fWil\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.wilayah : "TPS 001") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;display:" + (ed && (ed.mode === "kpps" || /kpps|quick count/i.test(ed.peran)) ? "none" : "block") + ";\x27>" +
@@ -10181,64 +10011,44 @@ async function handlePageSave(pageKey, shouldClose){
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(function () { drawKelolaAkun(); }, 80);
   }
-  document.addEventListener("click", function (ev) {
+  document.addEventListener("click", async function (ev) {
     const b = ev.target && ev.target.closest ? ev.target.closest("[data-ptg]") : null;
     if (!b) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    const act = b.getAttribute("data-ptg");
-    const id = b.getAttribute("data-id");
-    const list = loadAcc();
-    if (act === "add") { flt.editId = null; window.__ptgFormOpen = true; infoMsg = "Mengisi akun petugas baru."; drawKelolaAkun("fNama"); return; }
-    if (act === "cancel") { flt.editId = null; window.__ptgFormOpen = false; drawKelolaAkun(); return; }
-    if (act === "edit") {
-      flt.editId = id; window.__ptgFormOpen = true;
-      const target = list.find(function (a) { return a.id === id; });
-      infoMsg = target ? ("Mengedit akun: " + target.nama + " (@" + target.username + " · " + target.wilayah + ")") : ("Mengedit akun " + id);
-      drawKelolaAkun("fNama"); return;
-    }
-    if (act === "toggle") {
-      const next = list.map(function (a) { return a.id !== id ? a : Object.assign({}, a, { status: a.status === "Aktif" ? "Nonaktif" : "Aktif" }); });
-      saveAcc(next);
-      const toggled = next.find(function (a) { return a.id === id; });
-      infoMsg = toggled ? ("Status " + toggled.nama + " diubah menjadi " + toggled.status + ".") : ("Status " + id + " diperbarui.");
-      drawKelolaAkun(); return;
-    }
-    if (act === "del") {
-      const next = list.filter(function (a) { return a.id !== id; });
-      saveAcc(next);
-      if (flt.editId === id) { flt.editId = null; window.__ptgFormOpen = false; }
-      infoMsg = "Akun " + id + " telah dihapus.";
-      drawKelolaAkun(); return;
-    }
-    if (act === "save") {
-      const nama = (((document.getElementById("fNama") && document.getElementById("fNama").value) || "")).trim();
-      const username = (((document.getElementById("fUser") && document.getElementById("fUser").value) || "")).trim();
-      if (!nama || !username) { alert("Nama lengkap dan username login wajib diisi."); return; }
-      const oldItem = flt.editId ? list.find(function (a) { return a.id === flt.editId; }) : null;
-      const passVal = (((document.getElementById("fPass") && document.getElementById("fPass").value) || "")).trim();
-      const peranVal = (document.getElementById("fPeran") && document.getElementById("fPeran").value) || "Anggota KPPS";
-      const isKppsAccount = /kpps|quick count/i.test(peranVal);
-      const wilVal = isKppsAccount
-        ? (((document.getElementById("fWilTps") && document.getElementById("fWilTps").value) || "")).trim()
-        : (((document.getElementById("fWil") && document.getElementById("fWil").value) || "TPS 001")).trim();
-      if (isKppsAccount && !wilVal) { alert("Pilih TPS penugasan akun KPPS."); return; }
-      const item = {
-        id: flt.editId || ("PTG-" + String(Date.now()).slice(-4)),
-        nama: nama,
-        username: username,
-        password: passVal || (oldItem && oldItem.password) || "123",
-        peran: peranVal,
-        mode: /kpps|tps/i.test(peranVal + " " + wilVal) ? "kpps" : "office",
-        wilayah: wilVal,
-        kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(),
-        status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif"
-      };
-      const next = list.some(function (a) { return a.id === item.id; }) ? list.map(function (a) { return a.id === item.id ? item : a; }) : [item].concat(list);
-      saveAcc(next); flt.editId = null; window.__ptgFormOpen = false;
-      infoMsg = "Akun @" + item.username + " (" + item.wilayah + ") tersimpan.";
-      drawKelolaAkun(); return;
-    }
+    ev.preventDefault(); ev.stopPropagation();
+    const act=b.getAttribute("data-ptg"), id=b.getAttribute("data-id"), list=loadAcc();
+    if(act==="add"){flt.editId=null;window.__ptgFormOpen=true;infoMsg="Isi data akun petugas baru.";drawKelolaAkun("fNama");return;}
+    if(act==="cancel"){flt.editId=null;window.__ptgFormOpen=false;drawKelolaAkun();return;}
+    if(act==="edit"){flt.editId=id;window.__ptgFormOpen=true;const t=list.find(function(x){return x.id===id;});infoMsg=t?"Mengedit akun: "+t.nama+" (@"+t.username+")":"";drawKelolaAkun("fNama");return;}
+    try {
+      if(act==="toggle"){
+        const t=list.find(function(x){return x.id===id;});if(!t)throw new Error("Akun tidak ditemukan.");
+        await akunApi({action:"status",id:id,status:t.status==="Aktif"?"Nonaktif":"Aktif"});
+        await refreshAcc();infoMsg="Status akun berhasil diperbarui di database online.";drawKelolaAkun();return;
+      }
+      if(act==="del"){
+        if(!confirm("Hapus akun ini dari Supabase? Akun tidak dapat digunakan untuk login setelah dihapus."))return;
+        await akunApi({action:"delete",id:id});await refreshAcc();
+        if(flt.editId===id){flt.editId=null;window.__ptgFormOpen=false;}
+        infoMsg="Akun berhasil dihapus dari database online.";drawKelolaAkun();return;
+      }
+      if(act==="save"){
+        const nama=(document.getElementById("fNama")?.value||"").trim();
+        const username=(document.getElementById("fUser")?.value||"").trim();
+        const password=(document.getElementById("fPass")?.value||"").trim();
+        const peran=(document.getElementById("fPeran")?.value||"Anggota KPPS");
+        const isKpps=/kpps|quick count/i.test(peran);
+        const wilayah=isKpps?(document.getElementById("fWilTps")?.value||"").trim():(document.getElementById("fWil")?.value||"").trim();
+        if(!nama||!username){alert("Nama lengkap dan username login wajib diisi.");return;}
+        if(!flt.editId&&!password){alert("Password wajib diisi untuk akun baru.");return;}
+        if(isKpps&&!wilayah){alert("Pilih TPS penugasan akun KPPS.");return;}
+        const item={id:flt.editId||("PTG-"+crypto.randomUUID().slice(0,8).toUpperCase()),nama:nama,username:username,password:password,
+          peran:peran,mode:/kpps|tps/i.test(peran+" "+wilayah)?"kpps":"office",wilayah:wilayah,
+          kontak:(document.getElementById("fHp")?.value||"").trim(),status:document.getElementById("fSt")?.value||"Aktif"};
+        b.disabled=true;b.textContent="Menyimpan...";
+        await akunApi({action:"save",petugas:item});await refreshAcc();
+        flt.editId=null;window.__ptgFormOpen=false;infoMsg="Akun @"+username+" berhasil disimpan ke Supabase.";drawKelolaAkun();return;
+      }
+    } catch(error){alert(error&&error.message?error.message:"Operasi akun gagal.");b.disabled=false;if(act==="save")b.textContent="Simpan";}
   }, false);
   document.addEventListener("change", function (ev) {
     if (!ev.target || ev.target.id !== "fPeran") return;
@@ -10265,13 +10075,17 @@ async function handlePageSave(pageKey, shouldClose){
     c.__pilkadesObservedV17 = true;
     new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
   }
-  function bootAkun() {
-    saveAcc(loadAcc());
+  async function bootAkun() {
     attachContentObserver();
     drawKelolaAkun();
-    setTimeout(drawKelolaAkun, 120);
+    try { await refreshAcc(); drawKelolaAkun(); }
+    catch(error) { infoMsg = "Tidak dapat memuat akun dari Supabase: " + (error.message || "Periksa sesi login."); drawKelolaAkun(); }
   }
   if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootAkun);
+  } else {
+    bootAkun();
+  } === "loading") {
     document.addEventListener("DOMContentLoaded", bootAkun);
   } else {
     bootAkun();
