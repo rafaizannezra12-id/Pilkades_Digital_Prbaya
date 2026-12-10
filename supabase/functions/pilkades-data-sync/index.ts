@@ -98,7 +98,7 @@ Deno.serve(async (req: Request) => {
       if (!new Set(["dpt_aktif", "dptb"]).has(dataset)) {
         return reply({ error: "KPPS hanya dapat mengakses data pemilih pada TPS penugasannya." }, 403);
       }
-      const match = String(caller.wilayah || "").trim().match(/^TPS\\s*0*(\\d+)$/i);
+      const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
       const assignedNumber = match ? Number(match[1]) : 0;
       if (!Number.isSafeInteger(assignedNumber) || assignedNumber < 1) {
         return reply({ error: "TPS penugasan pada akun KPPS belum valid." }, 403);
@@ -109,8 +109,8 @@ Deno.serve(async (req: Request) => {
       if (tpsError) return reply({ error: "Gagal memverifikasi penugasan TPS." }, 500);
       const tps = (tpsRows || []).find((row: any) => {
         const d = isObject(row.data) ? row.data : {};
-        const raw = String(d.nomor ?? d.noTps ?? d.kode ?? "").trim().replace(/^TPS\\s*/i, "");
-        return /^\\d+$/.test(raw) && Number(raw) === assignedNumber;
+        const raw = String(d.nomor ?? d.noTps ?? d.kode ?? "").trim().replace(/^TPS\s*/i, "");
+        return /^\d+$/.test(raw) && Number(raw) === assignedNumber;
       });
       if (!tps) return reply({ error: "TPS pada akun KPPS tidak ditemukan pada master TPS pusat." }, 403);
       assignedTpsId = String((tps.data as Record<string, unknown>).id || tps.record_key || "").trim();
