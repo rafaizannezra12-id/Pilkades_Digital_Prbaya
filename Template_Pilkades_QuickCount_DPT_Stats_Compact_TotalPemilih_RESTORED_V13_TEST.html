@@ -10297,6 +10297,7 @@ async function handlePageSave(pageKey, shouldClose){
       }
       sessionStorage.setItem("pilkades_session_token", hasilLogin.token);
       if (window.PilkadesCentralOperationalStore) await window.PilkadesCentralOperationalStore.initialize(hasilLogin.petugas);
+      window.dispatchEvent(new Event("pilkadesSessionReady"));
       const profil = hasilLogin.petugas;
       const akun = Object.assign({}, profil, {
         mode: String(profil.mode || "").toLowerCase() === "kpps" ||
@@ -10537,7 +10538,7 @@ async function handlePageSave(pageKey, shouldClose){
   async function bootAkun() {
     await pulihkanSesiPortal();
     if (sessionStorage.getItem("pilkades_session_token") && window.PilkadesCentralOperationalStore) {
-      try { await window.PilkadesCentralOperationalStore.initialize(window.currentUser || window.activeUser); }
+      try { await window.PilkadesCentralOperationalStore.initialize(window.currentUser || window.activeUser); window.dispatchEvent(new Event("pilkadesSessionReady")); }
       catch (err) { console.error("Pemuatan penyimpanan pusat:", err); }
     }
     attachContentObserver();
