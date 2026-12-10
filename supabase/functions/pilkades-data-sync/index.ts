@@ -11,7 +11,8 @@ const DATASETS = new Set([
 ]);
 // Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
 const ALLOWED_ROLES = new Set([
-  "admin", "panitia", "admin panitia", "panitia admin", "admin/panitia", "panitia/admin",
+  "admin", "panitia", "admin panitia", "administrator panitia",
+  "panitia admin", "admin/panitia", "panitia/admin",
 ]);
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_BATCH = 200;
