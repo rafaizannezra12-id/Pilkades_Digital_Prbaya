@@ -10072,44 +10072,28 @@ async function handlePageSave(pageKey, shouldClose){
                 "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
             );
         }
-        const emailLogin = uVal.toLowerCase()==="rafaizan"
-            ? "rafaizannezra12@gmail.com"
-            : uVal.toLowerCase()+"@akun.pilkades.invalid";
-        const hasil = await window.__pilkadesSupabase.auth.signInWithPassword({
-            email: emailLogin,
-            password: pVal
+        const { data: hasilLogin, error: errorLogin } = await window.__pilkadesSupabase.functions.invoke("kelola-akun-petugas", {
+            body: { action: "login", username: uVal, password: pVal }
         });
-        if (hasil.error || !hasil.data || !hasil.data.user) {
-            tampilkanError("Username atau password tidak sesuai.");
+        if (errorLogin) {
+            let detail = errorLogin.message || "Login gagal.";
+            try { if (errorLogin.context && typeof errorLogin.context.json === "function") { const j = await errorLogin.context.json(); detail = j.error || detail; } } catch (_) {}
+            tampilkanError(detail);
             return;
         }
-        const profilRes = await window.__pilkadesSupabase
-            .from("petugas")
-            .select("id,auth_user_id,nama,username,peran,mode,wilayah,kontak,status")
-            .eq("auth_user_id", hasil.data.user.id)
-            .maybeSingle();
-        if (profilRes.error || !profilRes.data) {
-            await window.__pilkadesSupabase.auth.signOut();
-            tampilkanError("Profil akun petugas tidak ditemukan. Hubungi Admin Panitia.");
+        if (!hasilLogin || hasilLogin.error || !hasilLogin.session || !hasilLogin.petugas) {
+            tampilkanError((hasilLogin && hasilLogin.error) || "Username atau password tidak sesuai.");
             return;
         }
-        const profil = profilRes.data;
-        if (String(profil.status || "").toLowerCase() !== "aktif") {
-            await window.__pilkadesSupabase.auth.signOut();
-            tampilkanError("Akun ini nonaktif. Hubungi Admin Panitia.");
+        const { error: sessionError } = await window.__pilkadesSupabase.auth.setSession(hasilLogin.session);
+        if (sessionError) {
+            tampilkanError("Sesi login gagal disimpan: " + sessionError.message);
             return;
         }
-        const akun = {
-            id: profil.id,
-            auth_user_id: profil.auth_user_id,
-            nama: profil.nama,
-            username: profil.username,
-            peran: profil.peran,
-            mode: String(profil.mode || "").toLowerCase() === "kpps" ? "kpps" : "office",
-            wilayah: profil.wilayah || "",
-            kontak: profil.kontak || "",
-            status: profil.status
-        };
+        const profil = hasilLogin.petugas;
+        const akun = Object.assign({}, profil, {
+            mode: String(profil.mode || "").toLowerCase() === "kpps" || /kpps|quick count|petugas tps/i.test(String(profil.peran || "")) ? "kpps" : "office"
+        });
         if (errBox) errBox.style.display = "none";
         applySessionAndEnter(akun, akun.mode, form);
 
