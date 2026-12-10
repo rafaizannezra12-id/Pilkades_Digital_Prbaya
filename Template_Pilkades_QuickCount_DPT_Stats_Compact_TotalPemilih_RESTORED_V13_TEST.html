@@ -5955,15 +5955,11 @@ window.qcMuatDataCalonQuickCount = async function(){
 };
 const MONITORING_WAKTU_KEY='pilkades_monitoring_waktu_v1';
 function monitoringMuatPengaturan(){
-  try{
-    const data=JSON.parse(localStorage.getItem(MONITORING_WAKTU_KEY)||'{}');
-    return data && typeof data==='object' ? data : {};
-  }catch(e){
-    return {};
-  }
+  return {};
 }
 function monitoringSimpanPengaturan(data){
-  localStorage.setItem(MONITORING_WAKTU_KEY,JSON.stringify(data));
+  if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) return Promise.reject(new Error("Penyimpanan Supabase belum siap."));
+  return window.PilkadesCentralOperationalStore.saveSchedules(data);
 }
 function monitoringDaftarTps(){
   // Muat data langsung dari master Data TPS aplikasi.
@@ -6117,23 +6113,11 @@ function monitoringKegiatanHtml(){
     </div>`;
 }
 function monitoringMuatSemuaHasilSuara(){
-  try{
-    const data=JSON.parse(localStorage.getItem('pilkades_hasil_suara_tps_v1')||'{}');
-    return data && typeof data==='object' && !Array.isArray(data) ? data : {};
-  }catch(e){
-    return {};
-  }
+  return {};
 }
 function monitoringSimpanHasilSuara(tpsId,hasil){
-  try{
-    const semua=monitoringMuatSemuaHasilSuara();
-    semua[String(tpsId)]=hasil;
-    localStorage.setItem('pilkades_hasil_suara_tps_v1',JSON.stringify(semua));
-    return true;
-  }catch(e){
-    alert('Hasil suara gagal disimpan di browser.');
-    return false;
-  }
+  if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) return Promise.reject(new Error("Penyimpanan Supabase belum siap."));
+  return window.PilkadesCentralOperationalStore.saveQuickCount(tpsId,hasil);
 }
 function bukaPenghitunganTpsDariRekap(tpsId){
   loadDaftarTps();
