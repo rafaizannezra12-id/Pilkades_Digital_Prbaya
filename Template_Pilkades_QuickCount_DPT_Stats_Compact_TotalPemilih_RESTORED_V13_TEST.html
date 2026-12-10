@@ -6689,113 +6689,33 @@ function petugasTransaksiHasil(namaStore,mode,aksi){
     });
   });
 }
-function petugasAmbilSemuaIdentitas(){
-  return petugasTransaksiHasil(
-    'petugas',
-    'readonly',
-    (store,setHasil)=>{
-      const request=store.getAll();
-      request.onsuccess=()=>{
-        const data=request.result||[];
-        data.sort((a,b)=>
-          (a.nama||'').localeCompare(
-            b.nama||'',
-            'id'
-          )
-        );
-        setHasil(data);
-      };
-    }
-  );
+async function petugasAmbilSemuaIdentitas(){
+  const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
+  return rows.filter(x=>x&&x.data&&x.data.record_type==="petugas").map(x=>x.data)
+    .sort((a,b)=>(a.nama||"").localeCompare(b.nama||"","id"));
 }
-function petugasCariIdentitasNIK(nik){
-  nik=String(nik||'').trim();
-  if(!/^\d{16}$/.test(nik)){
-    return Promise.reject(
-      new Error('NIK harus tepat 16 digit angka.')
-    );
-  }
-  return petugasTransaksiHasil(
-    'petugas',
-    'readonly',
-    (store,setHasil)=>{
-      const request=store.index('nik').get(nik);
-      request.onsuccess=()=>{
-        setHasil(request.result||null);
-      };
-    }
-  );
+async function petugasCariIdentitasNIK(nik){
+  nik=String(nik||"").trim();
+  if(!/^\d{16}$/.test(nik))throw new Error("NIK harus tepat 16 digit angka.");
+  const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
+  const found=rows.find(x=>x&&x.data&&x.data.record_type==="petugas"&&String(x.data.nik)===nik);
+  return found?found.data:null;
 }
-function petugasSimpanIdentitas(data){
-  if(!data || typeof data!=='object'){
-    return Promise.reject(
-      new Error('Data identitas petugas tidak valid.')
-    );
-  }
-  const nama=String(data.nama||'').trim();
-  const nik=String(data.nik||'').trim();
-  if(!nama){
-    return Promise.reject(
-      new Error('Nama lengkap wajib diisi.')
-    );
-  }
-  if(!/^\d{16}$/.test(nik)){
-    return Promise.reject(
-      new Error('NIK harus tepat 16 digit angka.')
-    );
-  }
-  const jenisKelamin=String(
-    data.jenisKelamin||''
-  ).trim().toUpperCase();
-  if(jenisKelamin && !['L','P'].includes(jenisKelamin)){
-    return Promise.reject(
-      new Error('Jenis kelamin harus L atau P.')
-    );
-  }
-  const kolom=[
-    'tempatLahir',
-    'tanggalLahir',
-    'alamat',
-    'nomorHP'
-  ];
-  return petugasTransaksiHasil(
-    'petugas',
-    'readwrite',
-    (store,setHasil,tx)=>{
-      const cari=store.index('nik').get(nik);
-      cari.onsuccess=()=>{
-        const lama=cari.result||null;
-        const sekarang=new Date().toISOString();
-        const record={
-          id:lama ? lama.id : petugasBuatId(),
-          nama:nama,
-          nik:nik,
-          jenisKelamin:jenisKelamin,
-          dibuatPada:lama
-            ? lama.dibuatPada
-            : sekarang,
-          diperbaruiPada:sekarang
-        };
-        kolom.forEach(k=>{
-          if(Object.prototype.hasOwnProperty.call(data,k)){
-            record[k]=String(data[k]??'').trim();
-          }else{
-            record[k]=lama ? (lama[k]||'') : '';
-          }
-        });
-        const simpan=store.put(record);
-        simpan.onsuccess=()=>{
-          setHasil(record);
-        };
-        simpan.onerror=()=>{
-          try{tx.abort();}catch(e){}
-        };
-      };
-      cari.onerror=()=>{
-        try{tx.abort();}catch(e){}
-      };
-    }
-  );
+async function petugasSimpanIdentitas(data){
+  if(!data||typeof data!=="object")throw new Error("Data identitas petugas tidak valid.");
+  const nama=String(data.nama||"").trim(),nik=String(data.nik||"").trim();
+  if(!nama)throw new Error("Nama lengkap wajib diisi.");
+  if(!/^\d{16}$/.test(nik))throw new Error("NIK harus tepat 16 digit angka.");
+  const jenisKelamin=String(data.jenisKelamin||"").trim().toUpperCase();
+  if(jenisKelamin&&!["L","P"].includes(jenisKelamin))throw new Error("Jenis kelamin harus L atau P.");
+  const api=window.PilkadesSupabaseData;
+  const rows=await api.listAll("penugasan_petugas",{pageSize:300});
+  const existing=rows.find(x=>x&&x.data&&x.data.record_type==="petugas"&&String(x.data.nik)===nik);
+  const old=existing&&existing.data||{},now=new Date().toISOString();
+  const record={id:old.id||petugasBuatId(),nama:nama,nik:nik,jenisKelamin:jenisKelamin,dibuatPada:old.dibuatPada||now,diperbaruiPada:now};
+  ["tempatLahir","tanggalLahir","alamat","nomorHP"].forEach(k=>{record[k]=Object.prototype.hasOwnProperty.call(data,k)?String(data[k]??"").trim():(old[k]||"");});
+  await api.write("penugasan_petugas","petugas:"+record.id,Object.assign({record_type:"petugas"},record));
+  return record;
 }
 const PETUGAS_KPPS_POSISI = {
   ketua:'Ketua KPPS',
@@ -6809,311 +6729,75 @@ const PETUGAS_KPPS_POSISI = {
   ketertiban2:'Petugas Ketertiban 2'
 };
 function petugasAmbilDaftarTPS(){
-  try{
-    const data=JSON.parse(
-      localStorage.getItem('pilkades_daftar_tps_v1')||'[]'
-    );
-    return Array.isArray(data)?data:[];
-  }catch(e){
-    throw new Error('Data TPS tidak dapat dibaca.');
-  }
+  if(!Array.isArray(daftarTpsData))throw new Error("Master TPS pusat belum dimuat.");
+  return daftarTpsData;
 }
-function petugasTandaiTPSPernahMemilikiPetugas(tpsId){
+async function petugasTandaiTPSPernahMemilikiPetugas(tpsId){
   const daftar=petugasAmbilDaftarTPS();
-  const index=daftar.findIndex(t=>t.id===tpsId);
-  if(index<0){
-    throw new Error('TPS tidak ditemukan saat menyimpan penanda riwayat.');
-  }
+  const index=daftar.findIndex(t=>String(t.id)===String(tpsId));
+  if(index<0)throw new Error("TPS tidak ditemukan saat menyimpan penanda riwayat.");
   daftar[index].pernahAdaPetugasKPPS=true;
-  localStorage.setItem(
-    'pilkades_daftar_tps_v1',
-    JSON.stringify(daftar)
-  );
+  if(!(await saveDaftarTps()))throw new Error("Penanda riwayat TPS gagal disimpan ke Supabase.");
+  return true;
 }
-function petugasTetapkanPenugasan(tpsId,slotKey,petugasId){
+async function petugasTetapkanPenugasan(tpsId,slotKey,petugasId){
   const jabatan=PETUGAS_KPPS_POSISI[slotKey];
-  if(!jabatan){
-    return Promise.reject(
-      new Error('Posisi KPPS tidak dikenal.')
-    );
+  if(!jabatan)throw new Error("Posisi KPPS tidak dikenal.");
+  if(!tpsId||!petugasId)throw new Error("TPS dan identitas petugas wajib dipilih.");
+  const daftarTPS=petugasAmbilDaftarTPS();
+  if(!daftarTPS.some(t=>String(t.id)===String(tpsId)))throw new Error("TPS tidak ditemukan.");
+  const api=window.PilkadesSupabaseData;
+  const rows=await api.listAll("penugasan_petugas",{pageSize:300});
+  const all=rows.filter(x=>x&&x.data&&x.data.record_type==="penugasan").map(x=>({key:String(x.record_key),version:Number(x.version)||0,data:x.data}));
+  const identities=rows.filter(x=>x&&x.data&&x.data.record_type==="petugas").map(x=>x.data);
+  if(!identities.some(x=>String(x.id)===String(petugasId)))throw new Error("Identitas petugas tidak ditemukan.");
+  const active=all.filter(x=>x.data.status==="Aktif");
+  const other=active.find(x=>String(x.data.petugasId)===String(petugasId)&&!(String(x.data.tpsId)===String(tpsId)&&x.data.slotKey===slotKey));
+  if(other)throw new Error("Petugas ini masih aktif pada posisi lain. Nonaktifkan penugasan lamanya terlebih dahulu.");
+  const occupant=active.find(x=>String(x.data.tpsId)===String(tpsId)&&x.data.slotKey===slotKey);
+  if(occupant&&String(occupant.data.petugasId)===String(petugasId))return {berhasil:true,tidakBerubah:true,pesan:"Petugas sudah menempati posisi ini.",penugasan:occupant.data};
+  await petugasTandaiTPSPernahMemilikiPetugas(tpsId);
+  const now=new Date().toISOString(),writes=[];
+  if(occupant){
+    const ended=Object.assign({},occupant.data,{status:"Nonaktif",selesaiPada:now,diperbaruiPada:now});
+    writes.push({record_key:occupant.key,expected_version:occupant.version,data:ended});
+    const hist={id:petugasBuatId(),petugasId:occupant.data.petugasId,tpsId:tpsId,penugasanId:occupant.data.id,jabatan:jabatan,jenis:"PENGGANTIAN",waktu:now,keterangan:"Penugasan diakhiri karena posisi digantikan petugas lain."};
+    writes.push({record_key:"riwayat:"+hist.id,expected_version:0,data:Object.assign({record_type:"riwayat"},hist)});
   }
-  if(!tpsId || !petugasId){
-    return Promise.reject(
-      new Error('TPS dan identitas petugas wajib dipilih.')
-    );
+  const next={id:petugasBuatId(),petugasId:petugasId,tpsId:tpsId,slotKey:slotKey,jabatan:jabatan,status:"Aktif",mulaiPada:now,selesaiPada:null,dibuatPada:now,diperbaruiPada:now};
+  writes.push({record_key:"penugasan:"+next.id,expected_version:0,data:Object.assign({record_type:"penugasan"},next)});
+  const hist={id:petugasBuatId(),petugasId:petugasId,tpsId:tpsId,penugasanId:next.id,jabatan:jabatan,jenis:"PENUGASAN_BARU",waktu:now,keterangan:"Petugas ditetapkan pada posisi "+jabatan+"."};
+  writes.push({record_key:"riwayat:"+hist.id,expected_version:0,data:Object.assign({record_type:"riwayat"},hist)});
+  for(let i=0;i<writes.length;i+=200){
+    const result=await api.writeBatch("penugasan_petugas",writes.slice(i,i+200));
+    if(result.conflict_count)throw new Error("Data penugasan berubah pada perangkat lain. Muat ulang sebelum mencoba lagi.");
   }
-  let daftarTPS;
-  try{
-    daftarTPS=petugasAmbilDaftarTPS();
-  }catch(e){
-    return Promise.reject(e);
-  }
-  if(!daftarTPS.some(t=>t.id===tpsId)){
-    return Promise.reject(
-      new Error('TPS tidak ditemukan.')
-    );
-  }
-  // Lindungi TPS terlebih dahulu sebelum transaksi penugasan.
-  // Jika penanda gagal disimpan, penugasan tidak boleh dilanjutkan.
-  try{
-    petugasTandaiTPSPernahMemilikiPetugas(tpsId);
-  }catch(e){
-    return Promise.reject(e);
-  }
-  return bukaDatabasePetugasKPPS().then(db=>{
-    return new Promise((resolve,reject)=>{
-      let tx;
-      let hasil=null;
-      let errorAkhir=null;
-      let diproses=false;
-      function batalkan(error){
-        errorAkhir=error;
-        try{tx.abort();}catch(e){}
-      }
-      try{
-        tx=db.transaction(
-          ['petugas','penugasan','riwayat'],
-          'readwrite'
-        );
-      }catch(e){
-        db.close();
-        reject(e);
-        return;
-      }
-      const storePetugas=tx.objectStore('petugas');
-      const storePenugasan=tx.objectStore('penugasan');
-      const storeRiwayat=tx.objectStore('riwayat');
-      let identitas=null;
-      let semuaPenugasan=null;
-      let siap=0;
-      function prosesJikaSiap(){
-        siap++;
-        if(siap!==2 || diproses)return;
-        diproses=true;
-        try{
-          if(!identitas){
-            batalkan(new Error('Identitas petugas tidak ditemukan.'));
-            return;
-          }
-          const aktif=semuaPenugasan.filter(
-            p=>p.status==='Aktif'
-          );
-          const penugasanLain=aktif.find(
-            p=>p.petugasId===petugasId &&
-               !(p.tpsId===tpsId && p.slotKey===slotKey)
-          );
-          if(penugasanLain){
-            batalkan(new Error(
-              'Petugas ini masih aktif pada posisi lain. Nonaktifkan penugasan lamanya terlebih dahulu.'
-            ));
-            return;
-          }
-          const penghuniLama=aktif.find(
-            p=>p.tpsId===tpsId && p.slotKey===slotKey
-          );
-          if(penghuniLama &&
-             penghuniLama.petugasId===petugasId){
-            hasil={
-              berhasil:true,
-              tidakBerubah:true,
-              pesan:'Petugas sudah menempati posisi ini.',
-              penugasan:penghuniLama
-            };
-            return;
-          }
-          const sekarang=new Date().toISOString();
-          if(penghuniLama){
-            penghuniLama.status='Nonaktif';
-            penghuniLama.selesaiPada=sekarang;
-            penghuniLama.diperbaruiPada=sekarang;
-            storePenugasan.put(penghuniLama);
-            storeRiwayat.add({
-              id:petugasBuatId(),
-              petugasId:penghuniLama.petugasId,
-              tpsId:tpsId,
-              penugasanId:penghuniLama.id,
-              jabatan:jabatan,
-              jenis:'PENGGANTIAN',
-              waktu:sekarang,
-              keterangan:'Penugasan diakhiri karena posisi digantikan petugas lain.'
-            });
-          }
-          const penugasanBaru={
-            id:petugasBuatId(),
-            petugasId:petugasId,
-            tpsId:tpsId,
-            slotKey:slotKey,
-            jabatan:jabatan,
-            status:'Aktif',
-            mulaiPada:sekarang,
-            selesaiPada:null,
-            dibuatPada:sekarang,
-            diperbaruiPada:sekarang
-          };
-          storePenugasan.add(penugasanBaru);
-          storeRiwayat.add({
-            id:petugasBuatId(),
-            petugasId:petugasId,
-            tpsId:tpsId,
-            penugasanId:penugasanBaru.id,
-            jabatan:jabatan,
-            jenis:'PENUGASAN_BARU',
-            waktu:sekarang,
-            keterangan:'Petugas ditetapkan pada posisi '+jabatan+'.'
-          });
-          hasil={
-            berhasil:true,
-            tidakBerubah:false,
-            penugasan:penugasanBaru,
-            petugasDigantikan:penghuniLama
-              ? penghuniLama.petugasId
-              : null
-          };
-        }catch(e){
-          batalkan(e);
-        }
-      }
-      const reqPetugas=storePetugas.get(petugasId);
-      const reqPenugasan=storePenugasan.getAll();
-      reqPetugas.onsuccess=()=>{
-        identitas=reqPetugas.result||null;
-        prosesJikaSiap();
-      };
-      reqPetugas.onerror=()=>{
-        batalkan(new Error('Gagal membaca identitas petugas.'));
-      };
-      reqPenugasan.onsuccess=()=>{
-        semuaPenugasan=reqPenugasan.result||[];
-        prosesJikaSiap();
-      };
-      reqPenugasan.onerror=()=>{
-        batalkan(new Error('Gagal membaca data penugasan.'));
-      };
-      tx.oncomplete=()=>{
-        db.close();
-        if(!hasil){
-          reject(new Error('Penugasan tidak menghasilkan data.'));
-          return;
-        }
-        resolve(hasil);
-      };
-      tx.onabort=()=>{
-        db.close();
-        reject(
-          errorAkhir ||
-          tx.error ||
-          new Error('Penetapan petugas dibatalkan.')
-        );
-      };
-      tx.onerror=()=>{
-        errorAkhir=errorAkhir ||
-          tx.error ||
-          new Error('Transaksi penugasan gagal.');
-      };
-    });
-  });
+  return {berhasil:true,tidakBerubah:false,penugasan:next,petugasDigantikan:occupant?occupant.data.petugasId:null};
 }
-function petugasNonaktifkanPenugasan(petugasId){
-  if(!petugasId){
-    return Promise.reject(
-      new Error('Identitas petugas tidak valid.')
-    );
-  }
-  return bukaDatabasePetugasKPPS().then(db=>{
-    return new Promise((resolve,reject)=>{
-      let tx;
-      let hasil=null;
-      let errorAkhir=null;
-      try{
-        tx=db.transaction(
-          ['penugasan','riwayat'],
-          'readwrite'
-        );
-      }catch(e){
-        db.close();
-        reject(e);
-        return;
-      }
-      const store=tx.objectStore('penugasan');
-      const riwayat=tx.objectStore('riwayat');
-      const request=store.getAll();
-      request.onsuccess=()=>{
-        const sekarang=new Date().toISOString();
-        const aktif=(request.result||[]).filter(
-          p=>p.petugasId===petugasId &&
-             p.status==='Aktif'
-        );
-        if(!aktif.length){
-          hasil={
-            berhasil:true,
-            diubah:false,
-            pesan:'Petugas tidak memiliki penugasan aktif.'
-          };
-          return;
-        }
-        aktif.forEach(p=>{
-          p.status='Nonaktif';
-          p.selesaiPada=sekarang;
-          p.diperbaruiPada=sekarang;
-          store.put(p);
-          riwayat.add({
-            id:petugasBuatId(),
-            petugasId:p.petugasId,
-            tpsId:p.tpsId,
-            penugasanId:p.id,
-            jabatan:p.jabatan,
-            jenis:'PENUGASAN_DINONAKTIFKAN',
-            waktu:sekarang,
-            keterangan:'Penugasan petugas dinonaktifkan.'
-          });
-        });
-        hasil={
-          berhasil:true,
-          diubah:true,
-          jumlah:aktif.length
-        };
-      };
-      request.onerror=()=>{
-        errorAkhir=new Error('Gagal membaca penugasan petugas.');
-        try{tx.abort();}catch(e){}
-      };
-      tx.oncomplete=()=>{
-        db.close();
-        resolve(hasil);
-      };
-      tx.onabort=()=>{
-        db.close();
-        reject(
-          errorAkhir ||
-          tx.error ||
-          new Error('Penonaktifan penugasan gagal.')
-        );
-      };
-    });
+async function petugasNonaktifkanPenugasan(petugasId){
+  if(!petugasId)throw new Error("Identitas petugas tidak valid.");
+  const api=window.PilkadesSupabaseData;
+  const rows=await api.listAll("penugasan_petugas",{pageSize:300});
+  const all=rows.filter(x=>x&&x.data&&x.data.record_type==="penugasan"&&String(x.data.petugasId)===String(petugasId)&&x.data.status==="Aktif");
+  if(!all.length)return {berhasil:true,diubah:false,pesan:"Petugas tidak memiliki penugasan aktif."};
+  const now=new Date().toISOString(),writes=[];
+  all.forEach(x=>{
+    const ended=Object.assign({},x.data,{status:"Nonaktif",selesaiPada:now,diperbaruiPada:now});
+    writes.push({record_key:String(x.record_key),expected_version:Number(x.version)||0,data:ended});
+    const hist={id:petugasBuatId(),petugasId:x.data.petugasId,tpsId:x.data.tpsId,penugasanId:x.data.id,jabatan:x.data.jabatan,jenis:"PENUGASAN_DINONAKTIFKAN",waktu:now,keterangan:"Penugasan petugas dinonaktifkan."};
+    writes.push({record_key:"riwayat:"+hist.id,expected_version:0,data:Object.assign({record_type:"riwayat"},hist)});
   });
-}
-function petugasAmbilPenugasanTPS(tpsId){
-  if(!tpsId){
-    return Promise.reject(
-      new Error('ID TPS wajib diisi.')
-    );
+  for(let i=0;i<writes.length;i+=200){
+    const result=await api.writeBatch("penugasan_petugas",writes.slice(i,i+200));
+    if(result.conflict_count)throw new Error("Penonaktifan penugasan mengalami konflik. Muat ulang data.");
   }
-  return petugasTransaksiHasil(
-    'penugasan',
-    'readonly',
-    (store,setHasil)=>{
-      const request=store.index('tpsId').getAll(tpsId);
-      request.onsuccess=()=>{
-        const data=request.result||[];
-        data.sort((a,b)=>
-          String(a.mulaiPada||'').localeCompare(
-            String(b.mulaiPada||'')
-          )
-        );
-        setHasil(data);
-      };
-    }
-  );
+  return {berhasil:true,diubah:true,jumlah:all.length};
+}
+async function petugasAmbilPenugasanTPS(tpsId){
+  if(!tpsId)throw new Error("ID TPS wajib diisi.");
+  const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
+  return rows.filter(x=>x&&x.data&&x.data.record_type==="penugasan"&&String(x.data.tpsId)===String(tpsId))
+    .map(x=>x.data).sort((a,b)=>String(a.mulaiPada||"").localeCompare(String(b.mulaiPada||"")));
 }
 const DPT_DB_NAME = 'PilkadesDataDptDB';
 const DPT_DB_VERSION = 2;
