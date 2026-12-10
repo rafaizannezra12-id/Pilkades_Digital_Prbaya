@@ -1183,7 +1183,7 @@
         const foto = /^(https:\/\/|\.\/|\/)/i.test(fotoRaw) ? fotoRaw : "";
         if (!nama) return null;
         return {
-          id: String(d.id || row.record_key || ("calon-" + nomor)),
+          id: "calon-" + (Number.isFinite(nomor) && nomor > 0 ? nomor : index + 1),
           no: Number.isFinite(nomor) && nomor > 0 ? nomor : index + 1,
           nama,
           kunci: [nama.toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim()],
