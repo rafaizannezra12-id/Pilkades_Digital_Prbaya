@@ -65,8 +65,9 @@
   async function initialize(user) {
     if (ready) return true;
     if (!api) throw new Error("Modul Supabase belum dimuat.");
-    var role = String(user && (user.mode || user.peran) || "").toLowerCase();
-    var isKpps = role === "kpps" || /kpps|petugas tps|quick count/.test(role);
+    var mode = String(user && user.mode || "").toLowerCase();
+    var role = String(user && user.peran || "").trim().toLowerCase();
+    var isKpps = mode === "kpps" || ["kpps", "ketua kpps", "petugas rekap / quick count"].indexOf(role) >= 0;
     var results = await Promise.all([
       isKpps ? Promise.resolve([]) : api.listAll("daftar_tps", { pageSize: 400 }),
       api.listAll("dptb", { pageSize: 400 }),
