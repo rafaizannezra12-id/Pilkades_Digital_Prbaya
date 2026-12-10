@@ -54,19 +54,23 @@
 
   async function listAll(dataset, options) {
     options = options || {};
-    var pageSize = Number(options.pageSize || 200);
+    var pageSize = Number(options.pageSize || 500);
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500) {
       throw new Error("Ukuran halaman tidak valid.");
     }
-    var records = [], offset = 0, total = null;
-    do {
-      var page = await listPage(dataset, { limit: pageSize, offset: offset });
-      var rows = Array.isArray(page.records) ? page.records : [];
-      if (total === null) total = Number(page.total) || 0;
-      records.push.apply(records, rows);
-      offset += rows.length;
-      if (!rows.length) break;
-    } while (offset < total);
+    var first = await listPage(dataset, { limit: pageSize, offset: 0 });
+    var records = Array.isArray(first.records) ? first.records.slice() : [];
+    var total = Number(first.total) || 0;
+    var offsets = [];
+    for (var offset = pageSize; offset < total; offset += pageSize) offsets.push(offset);
+    for (var i = 0; i < offsets.length; i += 5) {
+      var pages = await Promise.all(offsets.slice(i, i + 5).map(function (nextOffset) {
+        return listPage(dataset, { limit: pageSize, offset: nextOffset });
+      }));
+      pages.forEach(function (page) {
+        if (Array.isArray(page.records)) records.push.apply(records, page.records);
+      });
+    }
     return records;
   }
 
