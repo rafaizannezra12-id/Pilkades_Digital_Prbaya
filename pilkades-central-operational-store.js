@@ -35,7 +35,7 @@
   function unpack(rows, dataset) {
     var map = new Map();
     (rows || []).forEach(function (row) {
-      if (!row || row.is_deleted) return;
+      if (!row) return;
       map.set(String(row.record_key), Number(row.version) || 0);
     });
     versions[dataset] = map;
@@ -66,7 +66,8 @@
         cache.set(String(row.record_key), {
           record_key: String(row.record_key),
           data: row.data || next.get(String(row.record_key)),
-          version: Number(row.version) || 1
+          version: Number(row.version) || 1,
+          is_deleted: false
         });
       });
     }
@@ -164,7 +165,7 @@
     dptbRows = unpack(results[1], "dptb");
     dptbMap = new Map((results[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
     if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
-    dptActiveMap = new Map((results[2] || []).filter(function (row) { return row && !row.is_deleted; }).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0 }]; }));
+    dptActiveMap = new Map((results[2] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
     dptArsipRows = unpack(results[3], "dpt_arsip");
     dptRiwayatRows = unpack(results[4], "dpt_riwayat");
     dptJurnalRows = unpack(results[5], "dpt_jurnal");
