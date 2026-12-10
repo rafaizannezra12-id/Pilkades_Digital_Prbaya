@@ -7,6 +7,7 @@
   var ready = false;
   var initializedToken = "";
   var dptbRows = [];
+  var dptbMap = new Map();
   var dptArsipRows = [];
   var dptRiwayatRows = [];
   var dptJurnalRows = [];
@@ -39,27 +40,27 @@
       return row && !row.is_deleted && row.data && typeof row.data === "object";
     }).map(function (row) { return row.data; });
   }
-  async function replaceDptActive(records) {
-    if (!Array.isArray(records)) throw new Error("Format data DPT tidak valid.");
+  async function replaceCachedDataset(dataset, records, cache) {
+    if (!Array.isArray(records)) throw new Error("Format data tidak valid.");
     var next = new Map();
     records.forEach(function (record) {
       var key = keyOf(record);
-      if (!key) throw new Error("Ada data DPT tanpa ID permanen.");
-      if (next.has(key)) throw new Error("ID DPT ganda: " + key);
+      if (!key) throw new Error("Ada data tanpa ID permanen.");
+      if (next.has(key)) throw new Error("ID data ganda: " + key);
       next.set(key, record);
     });
     var writes = [];
     next.forEach(function (record, key) {
-      var prior = dptActiveMap.get(key);
+      var prior = cache.get(key);
       if (!prior || !sameValue(prior.data, record)) {
         writes.push({ record_key: key, expected_version: prior ? Number(prior.version) : 0, data: record });
       }
     });
     for (var i = 0; i < writes.length; i += 200) {
-      var result = await api.writeBatch("dpt_aktif", writes.slice(i, i + 200));
-      if (result.conflict_count) throw new Error("Konflik penyimpanan DPT. Muat ulang data sebelum mencoba lagi.");
+      var result = await api.writeBatch(dataset, writes.slice(i, i + 200));
+      if (result.conflict_count) throw new Error("Konflik penyimpanan " + dataset + ". Muat ulang data sebelum mencoba lagi.");
       (result.saved || []).forEach(function (row) {
-        dptActiveMap.set(String(row.record_key), {
+        cache.set(String(row.record_key), {
           record_key: String(row.record_key),
           data: row.data || next.get(String(row.record_key)),
           version: Number(row.version) || 1
@@ -67,22 +68,23 @@
       });
     }
     var removals = [];
-    dptActiveMap.forEach(function (prior, key) {
+    cache.forEach(function (prior, key) {
       if (!next.has(key)) removals.push({ record_key: key, expected_version: Number(prior.version) || 0 });
     });
     for (var j = 0; j < removals.length; j += 200) {
-      var deleted = await api.request({ action: "delete", dataset: "dpt_aktif", records: removals.slice(j, j + 200) });
-      if (deleted.conflict_count) throw new Error("Konflik penghapusan DPT.");
-      removals.slice(j, j + 200).forEach(function (item) { dptActiveMap.delete(String(item.record_key)); });
+      var deleted = await api.request({ action: "delete", dataset: dataset, records: removals.slice(j, j + 200) });
+      if (deleted.conflict_count) throw new Error("Konflik penghapusan " + dataset + ".");
+      removals.slice(j, j + 200).forEach(function (item) { cache.delete(String(item.record_key)); });
     }
     next.forEach(function (record, key) {
-      if (!dptActiveMap.has(key)) dptActiveMap.set(key, { record_key: key, data: record, version: 1 });
+      if (!cache.has(key)) cache.set(key, { record_key: key, data: record, version: 1 });
     });
     return true;
   }
   async function replace(dataset, records) {
     if (!ready) throw new Error("Penyimpanan pusat belum siap.");
-    if (dataset === "dpt_aktif") return replaceDptActive(records);
+    if (dataset === "dpt_aktif") return replaceCachedDataset(dataset, records, dptActiveMap);
+    if (dataset === "dptb") return replaceCachedDataset(dataset, records, dptbMap);
     if (!Array.isArray(records)) throw new Error("Format data tidak valid.");
     var oldRows = await api.listAll(dataset, { pageSize: 400 });
     var old = new Map();
@@ -140,6 +142,7 @@
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
     dptbRows = unpack(results[1], "dptb");
+    dptbMap = new Map((results[1] || []).filter(function (row) { return row && !row.is_deleted; }).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0 }]; }));
     if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
     dptActiveMap = new Map((results[2] || []).filter(function (row) { return row && !row.is_deleted; }).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0 }]; }));
     dptArsipRows = unpack(results[3], "dpt_arsip");
@@ -211,6 +214,7 @@
     ready = false;
     initializedToken = "";
     dptbRows = [];
+    dptbMap = new Map();
     dptArsipRows = [];
     dptRiwayatRows = [];
     dptJurnalRows = [];
