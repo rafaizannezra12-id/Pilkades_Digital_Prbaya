@@ -9370,7 +9370,6 @@ async function handlePageSave(pageKey, shouldClose){
       }
       sessionStorage.setItem("pilkades_session_token", hasilLogin.token);
       if (window.PilkadesCentralOperationalStore) await window.PilkadesCentralOperationalStore.initialize(hasilLogin.petugas);
-      window.dispatchEvent(new Event("pilkadesSessionReady"));
       const profil = hasilLogin.petugas;
       const akun = Object.assign({}, profil, {
         mode: String(profil.mode || "").toLowerCase() === "kpps" ||
@@ -9378,6 +9377,7 @@ async function handlePageSave(pageKey, shouldClose){
       });
       if (errBox) errBox.style.display = "none";
       applySessionAndEnter(akun, akun.mode, form);
+      window.dispatchEvent(new Event("pilkadesSessionReady"));
     } catch (err) {
       console.error("Login username:", err);
       sessionStorage.removeItem("pilkades_session_token");
