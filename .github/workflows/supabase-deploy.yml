@@ -1,6 +1,11 @@
 name: Supabase Deploy
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/pilkades-public-data/**"
+      - ".github/workflows/supabase-deploy.yml"
   workflow_dispatch:
     inputs:
       apply_migrations:
@@ -100,8 +105,15 @@ jobs:
         run: supabase functions deploy pilkades-data-sync --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
 
 
-      - name: Deploy public data function (explicit opt-in)
-        if: ${{ inputs.deploy_public_data_function }}
+      - name: Deploy public data function after merge to main
+        if: ${{ github.event_name == 'push' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pilkades-public-data --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+
+      - name: Deploy public data function (manual opt-in)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_public_data_function }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
