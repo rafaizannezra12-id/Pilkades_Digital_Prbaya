@@ -9916,6 +9916,9 @@ async function handlePageSave(pageKey, shouldClose){
     window.__pilkadesAkunPetugas = accountCache;
     return accountCache;
   }
+  function isKelolaAkunSelected() {
+    return String(page || "") === "Kelola Akun Petugas";
+  }
   function drawKelolaAkun(forceFocusId) {
     if (isRendering) return;
     const c = document.getElementById("content");
