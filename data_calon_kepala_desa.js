@@ -23,7 +23,7 @@ async function calonAmbilSemua() {
   const api=window.PilkadesSupabaseData;
   if(!api)throw new Error("API Supabase belum dimuat.");
   const rows=await api.listAll("data_calon",{pageSize:100});
-  return rows.filter(x=>x&&x.data).map(x=>x.data).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  return rows.filter(x=>x&&!x.is_deleted&&x.data).map(x=>x.data).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
 }
 
 async function calonAmbilMedia(key) {
@@ -31,7 +31,7 @@ async function calonAmbilMedia(key) {
   const id=parts[0], kind=parts[1]==="foto"?"foto":"visiMisi";
   const api=window.PilkadesSupabaseData, media=window.PilkadesSupabaseMedia;
   const row=await api.get("data_calon",id);
-  const meta=row&&row.data&&row.data.media&&row.data.media[kind];
+  const meta=row&&!row.is_deleted&&row.data&&row.data.media&&row.data.media[kind];
   if(!meta||!meta.path)return null;
   const blob=await media.download(meta.path);
   return {blob:blob,name:meta.name||kind,type:meta.type||blob.type,path:meta.path};
