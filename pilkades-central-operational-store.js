@@ -4,6 +4,7 @@
   var api = w.PilkadesSupabaseData;
   var versions = { daftar_tps: new Map(), dptb: new Map(), dpt_aktif: new Map() };
   var ready = false;
+  var initializedToken = "";
   var dptbRows = [];
   var dptArsipRows = [];
   var dptRiwayatRows = [];
@@ -64,7 +65,10 @@
     return true;
   }
   async function initialize(user) {
-    if (ready) return true;
+    var tokenNow = "";
+    try { tokenNow = sessionStorage.getItem("pilkades_session_token") || ""; } catch (_) {}
+    if (ready && initializedToken === tokenNow && tokenNow) return true;
+    if (ready && initializedToken !== tokenNow) reset();
     if (!api) throw new Error("Modul Supabase belum dimuat.");
     var mode = String(user && user.mode || "").toLowerCase();
     var role = String(user && user.peran || "").trim().toLowerCase();
@@ -95,6 +99,7 @@
     });
     if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
     ready = true;
+    initializedToken = tokenNow;
     if (typeof w.render === "function") w.render();
     return true;
   }
@@ -145,6 +150,20 @@
       quickCountMap[key] = { hasil: next.hasil, jadwal: next.jadwal };
     }
     return true;
+  }
+  function reset() {
+    ready = false;
+    initializedToken = "";
+    dptbRows = [];
+    dptArsipRows = [];
+    dptRiwayatRows = [];
+    dptJurnalRows = [];
+    dptCorrectionsRows = [];
+    quickCountMap = {};
+    if (typeof daftarTpsData !== "undefined") daftarTpsData = [];
+    if (typeof daftarDptData !== "undefined") daftarDptData = [];
+    if (typeof dptDataSiap !== "undefined") dptDataSiap = false;
+    w.__publikasiConfigCache = null;
   }
   function install() {
     w.loadDaftarTps = function () { return typeof daftarTpsData !== "undefined" ? daftarTpsData : []; };
@@ -253,6 +272,7 @@
     };
     w.PilkadesCentralOperationalStore = Object.freeze({
       initialize: initialize,
+      reset: reset,
       replace: replace,
       isReady: function () { return ready; },
       saveQuickCount: saveQuickCount,
