@@ -54,6 +54,38 @@ Deno.serve(async (req: Request) => {
       }
       if (COUNT_ONLY.has(dataset)) {
         output[dataset] = { total_record: count || 0 };
+      } else if (dataset === "quick_count") {
+        const flattened: Record<string, unknown>[] = [];
+        for (const row of data || []) {
+          const value = isObject(row.data) ? row.data : {};
+          const hasil = isObject(value.hasil) ? value.hasil : {};
+          for (const [nomor, suara] of Object.entries(hasil)) {
+            const countValue = Number(suara);
+            if (!Number.isFinite(countValue) || countValue < 0) continue;
+            flattened.push({
+              tps_id: value.tpsId,
+              calon_nomor: nomor,
+              suara: countValue,
+              updated_at: row.updated_at,
+            });
+          }
+        }
+        output[dataset] = flattened;
+      } else if (dataset === "data_calon") {
+        const candidates = [];
+        for (const row of data || []) {
+          const value = isObject(row.data) ? row.data : {};
+          const safe = sanitize(dataset, value);
+          const media = isObject(value.media) ? value.media : {};
+          const foto = isObject(media.foto) ? media.foto : {};
+          const path = String(foto.path || "");
+          if (path) {
+            const { data: signed } = await db.storage.from("pilkades-media").createSignedUrl(path, 3600);
+            if (signed?.signedUrl) safe.foto = signed.signedUrl;
+          }
+          candidates.push({ record_key: row.record_key, data: safe, updated_at: row.updated_at });
+        }
+        output[dataset] = candidates;
       } else {
         output[dataset] = (data || []).map((row) => ({
           record_key: row.record_key,
