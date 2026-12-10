@@ -1,0 +1,229 @@
+(function () {
+  "use strict";
+  if (window.__pilkadesCentralSyncV1) return;
+  window.__pilkadesCentralSyncV1 = true;
+
+  var API = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-data-sync";
+  var KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
+  var BASELINE_KEY = "PILKADES_CENTRAL_SYNC_BASELINE_V1";
+  var BUSY = false;
+  var timer = null;
+
+  function token() { try { return sessionStorage.getItem("pilkades_session_token") || ""; } catch (_) { return ""; } }
+  function user() {
+    try { return window.currentUser || window.activeUser || window.__pilkadesActiveUser ||
+      JSON.parse(localStorage.getItem("pilkades_active_user") || localStorage.getItem("pilkades_session_user") || "null"); }
+    catch (_) { return null; }
+  }
+  function isOfficeAdmin() {
+    var u = user(), role = String(u && (u.peran || u.role) || "").trim().toLowerCase().replace(/\s+/g, " ");
+    return !!token() && /^(admin|panitia|admin panitia|administrator panitia|panitia admin|admin\/panitia|panitia\/admin)$/.test(role);
+  }
+  function readBaseline() { try { return JSON.parse(localStorage.getItem(BASELINE_KEY) || "{}") || {}; } catch (_) { return {}; } }
+  function saveBaseline(v) { localStorage.setItem(BASELINE_KEY, JSON.stringify(v)); }
+  function hash(v) { return JSON.stringify(v); }
+  function setStatus(message, bad) {
+    var el = document.getElementById("pilkadesCentralSyncStatus");
+    if (el) { el.textContent = message; el.style.color = bad ? "#b42318" : "#176b4d"; }
+  }
+  async function call(payload) {
+    var response = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": KEY, "Authorization": "Bearer " + token() },
+      body: JSON.stringify(payload)
+    });
+    var data = await response.json().catch(function () { return {}; });
+    if (!response.ok || data.error) throw new Error(data.error || ("Sinkronisasi gagal (HTTP " + response.status + ")."));
+    return data;
+  }
+  function idbOpen(name, version) {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open(name, version);
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error("Database lokal gagal dibuka.")); };
+    });
+  }
+  function idbGet(db, store, key) {
+    return new Promise(function (resolve, reject) {
+      var req = db.transaction([store], "readonly").objectStore(store).get(key);
+      req.onsuccess = function () { resolve(req.result == null ? null : req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function idbAll(db, store) {
+    return new Promise(function (resolve, reject) {
+      var req = db.transaction([store], "readonly").objectStore(store).getAll();
+      req.onsuccess = function () { resolve(req.result || []); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function idbPut(db, store, value) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction([store], "readwrite");
+      tx.objectStore(store).put(value);
+      tx.oncomplete = function () { resolve(true); };
+      tx.onerror = function () { reject(tx.error); };
+      tx.onabort = function () { reject(tx.error || new Error("Simpan lokal dibatalkan.")); };
+    });
+  }
+  function idbKey(value, fallback) { return String(value && (value.id || value.key) || fallback || ""); }
+
+  async function readDataset(dataset) {
+    var out = [];
+    if (dataset === "dps") {
+      var db = await idbOpen("PILKADES_DATABASE_DPS_V1", 1);
+      try {
+        var value = await idbGet(db, "data", "current");
+        if (value) out.push({ record_key: "current", data: value });
+      } finally { db.close(); }
+    } else if (dataset === "hasil_pendataan") {
+      ["PILKADES_DB_DPS_3TAB_V1", "PILKADES_HASIL_PENDATAAN_V1", "PILKADES_DP4_BARU_V1"].forEach(function (k) {
+        var raw = localStorage.getItem(k);
+        if (raw !== null) { try { out.push({ record_key: k, data: { storage_key: k, value: JSON.parse(raw) } }); } catch (_) {} }
+      });
+    } else if (dataset === "daftar_tps") {
+      var tps = JSON.parse(localStorage.getItem("pilkades_daftar_tps_v1") || "[]");
+      if (Array.isArray(tps)) tps.forEach(function (v, i) {
+        var k = idbKey(v, "tps-" + i);
+        if (k) out.push({ record_key: k, data: v });
+      });
+    } else if (dataset === "penugasan_petugas") {
+      var asg = JSON.parse(localStorage.getItem("PILKADES_PETUGAS_ASSIGN_V1") || "null");
+      if (asg && Array.isArray(asg.officers)) asg.officers.forEach(function (v, i) {
+        var k = idbKey(v, "officer-" + i);
+        if (k) out.push({ record_key: k, data: v });
+      });
+    } else if (/^dpt_(aktif|arsip|riwayat|jurnal)$/.test(dataset)) {
+      var store = dataset.slice(4);
+      var dbDpt = await idbOpen("PilkadesDataDptDB", 2);
+      try {
+        var rows = await idbAll(dbDpt, store);
+        rows.forEach(function (v, i) {
+          var k = idbKey(v, store === "jurnal" ? "jurnal-" + i : "");
+          if (k) out.push({ record_key: k, data: v });
+        });
+      } finally { dbDpt.close(); }
+    }
+    return out;
+  }
+
+  async function writeRecord(dataset, key, data) {
+    if (dataset === "dps" && key === "current") {
+      var db = await idbOpen("PILKADES_DATABASE_DPS_V1", 1);
+      try { await idbPut(db, "data", data); } finally { db.close(); }
+    } else if (dataset === "hasil_pendataan") {
+      var storageKey = String(data && data.storage_key || key);
+      if (!/^PILKADES_(DB_DPS_3TAB_V1|HASIL_PENDATAAN_V1|DP4_BARU_V1)$/.test(storageKey)) throw new Error("Kunci hasil pendataan tidak diizinkan.");
+      localStorage.setItem(storageKey, JSON.stringify(data.value));
+      window.dispatchEvent(new Event("storage"));
+    } else if (dataset === "daftar_tps") {
+      var tps = JSON.parse(localStorage.getItem("pilkades_daftar_tps_v1") || "[]");
+      if (!Array.isArray(tps)) tps = [];
+      var ti = tps.findIndex(function (v) { return idbKey(v) === key; });
+      if (ti < 0) tps.push(data); else tps[ti] = data;
+      localStorage.setItem("pilkades_daftar_tps_v1", JSON.stringify(tps));
+    } else if (dataset === "penugasan_petugas") {
+      var asg = JSON.parse(localStorage.getItem("PILKADES_PETUGAS_ASSIGN_V1") || "null") || {};
+      if (!Array.isArray(asg.officers)) asg.officers = [];
+      var ai = asg.officers.findIndex(function (v) { return idbKey(v) === key; });
+      if (ai < 0) asg.officers.push(data); else asg.officers[ai] = data;
+      localStorage.setItem("PILKADES_PETUGAS_ASSIGN_V1", JSON.stringify(asg));
+    } else if (/^dpt_(aktif|arsip|riwayat|jurnal)$/.test(dataset)) {
+      var store = dataset.slice(4), dbDpt = await idbOpen("PilkadesDataDptDB", 2);
+      try { await idbPut(dbDpt, store, data); } finally { dbDpt.close(); }
+    }
+  }
+
+  async function listRemote(dataset) {
+    var all = [], offset = 0, page;
+    do {
+      page = await call({ action: "list", dataset: dataset, limit: 500, offset: offset });
+      all = all.concat(page.records || []);
+      offset += 500;
+    } while (offset < Number(page.total || 0));
+    return all;
+  }
+  async function writeBatches(dataset, items) {
+    for (var i = 0; i < items.length; i += 200) {
+      var result = await call({ action: "upsert", dataset: dataset, records: items.slice(i, i + 200) });
+      if (Number(result.conflict_count || 0)) {
+        throw new Error(dataset + ": " + result.conflict_count + " konflik versi. Data yang bertabrakan tidak ditimpa.");
+      }
+    }
+  }
+
+  async function syncDataset(dataset) {
+    var local = await readDataset(dataset), remote = await listRemote(dataset);
+    var lm = new Map(local.map(function (x) { return [x.record_key, x.data]; }));
+    var rm = new Map(remote.map(function (x) { return [x.record_key, x]; }));
+    var baseline = readBaseline(), prefix = dataset + "::", writes = [], pulls = [];
+    local.forEach(function (item) {
+      var key = item.record_key, server = rm.get(key), prior = baseline[prefix + key], localHash = hash(item.data);
+      if (!server) {
+        writes.push({ record_key: key, expected_version: 0, data: item.data });
+      } else if (hash(server.data) !== localHash) {
+        if (prior && Number(prior.version) === Number(server.version) && prior.hash === hash(server.data)) {
+          writes.push({ record_key: key, expected_version: Number(server.version), data: item.data });
+        } else {
+          throw new Error(dataset + ": konflik pada " + key + ". Tidak ada data yang ditimpa.");
+        }
+      }
+    });
+    if (writes.length) await writeBatches(dataset, writes);
+    remote = await listRemote(dataset);
+    rm = new Map(remote.map(function (x) { return [x.record_key, x]; }));
+    for (var j = 0; j < remote.length; j++) {
+      var rec = remote[j], localValue = lm.get(rec.record_key), prior2 = baseline[prefix + rec.record_key];
+      if (localValue === undefined) pulls.push(rec);
+      else if (hash(localValue) !== hash(rec.data) && prior2 && Number(prior2.version) === Number(rec.version) && prior2.hash === hash(localValue)) pulls.push(rec);
+    }
+    for (var p = 0; p < pulls.length; p++) await writeRecord(dataset, pulls[p].record_key, pulls[p].data);
+    var fresh = await listRemote(dataset);
+    fresh.forEach(function (rec) { baseline[prefix + rec.record_key] = { version: Number(rec.version), hash: hash(rec.data) }; });
+    saveBaseline(baseline);
+    return { pushed: writes.length, pulled: pulls.length, total: fresh.length };
+  }
+
+  async function runSync() {
+    if (BUSY) return;
+    if (!isOfficeAdmin()) { setStatus("Login Admin/Panitia diperlukan", true); return; }
+    BUSY = true; setStatus("Menyinkronkan data…", false);
+    try {
+      var names = ["dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat", "dpt_jurnal", "daftar_tps", "penugasan_petugas"];
+      var summary = [];
+      for (var i = 0; i < names.length; i++) {
+        var result = await syncDataset(names[i]);
+        summary.push(result.pushed + "↑ " + result.pulled + "↓");
+      }
+      setStatus("Sinkron selesai · " + summary.join(" | "), false);
+    } catch (err) {
+      setStatus(err.message || "Sinkronisasi gagal.", true);
+      console.error("Pilkades central sync:", err);
+    } finally { BUSY = false; }
+  }
+
+  function installUi() {
+    if (!isOfficeAdmin() || document.getElementById("pilkadesCentralSyncButton")) return;
+    var wrap = document.createElement("div");
+    wrap.id = "pilkadesCentralSyncUi";
+    wrap.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:99999;background:#fff;border:1px solid #d7e2ef;border-radius:10px;box-shadow:0 5px 22px #17345422;padding:9px 11px;display:flex;align-items:center;gap:9px;max-width:min(94vw,560px);font:12px Segoe UI,Arial";
+    var button = document.createElement("button");
+    button.id = "pilkadesCentralSyncButton"; button.type = "button"; button.textContent = "Sinkronkan";
+    button.style.cssText = "border:0;border-radius:7px;background:#245fb5;color:#fff;padding:8px 11px;font-weight:700;cursor:pointer";
+    button.addEventListener("click", runSync);
+    var status = document.createElement("span"); status.id = "pilkadesCentralSyncStatus"; status.textContent = "Sinkronisasi pusat siap";
+    wrap.appendChild(button); wrap.appendChild(status); document.body.appendChild(wrap);
+    runSync();
+    if (!timer) timer = setInterval(runSync, 30000);
+  }
+  function boot() {
+    installUi();
+    if (!window.__pilkadesSyncObserver && document.body) {
+      window.__pilkadesSyncObserver = new MutationObserver(function () { installUi(); });
+      window.__pilkadesSyncObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+  window.addEventListener("storage", function () { if (!BUSY) setTimeout(runSync, 1200); });
+})();
