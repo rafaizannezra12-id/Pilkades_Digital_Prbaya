@@ -86,7 +86,7 @@
     var role = String(user && user.peran || "").trim().toLowerCase();
     var isKpps = mode === "kpps" || ["kpps", "ketua kpps", "petugas rekap / quick count"].indexOf(role) >= 0;
     var results = await Promise.all([
-      isKpps ? Promise.resolve([]) : api.listAll("daftar_tps", { pageSize: 400 }),
+      api.listAll("daftar_tps", { pageSize: 400 }),
       api.listAll("dptb", { pageSize: 400 }),
       api.listAll("dpt_aktif", { pageSize: 400 }),
       isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 400 }),
