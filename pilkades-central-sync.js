@@ -100,6 +100,22 @@
         var raw = localStorage.getItem(k);
         if (raw !== null) { try { out.push({ record_key: k, data: { storage_key: k, value: JSON.parse(raw) } }); } catch (_) {} }
       });
+    } else if (dataset === "quick_count") {
+      var quick = JSON.parse(localStorage.getItem("pilkades_hasil_suara_tps_v1") || "{}");
+      if (quick && typeof quick === "object" && !Array.isArray(quick)) {
+        Object.keys(quick).forEach(function (tpsId) {
+          var votes = quick[tpsId];
+          if (!votes || typeof votes !== "object" || Array.isArray(votes)) return;
+          Object.keys(votes).forEach(function (candidateNo) {
+            var count = Number(votes[candidateNo]);
+            if (!Number.isSafeInteger(count) || count < 0) return;
+            out.push({
+              record_key: String(tpsId) + ":" + String(candidateNo),
+              data: { tps_id: String(tpsId), calon_nomor: String(candidateNo), suara: count }
+            });
+          });
+        });
+      }
     } else if (dataset === "data_calon") {
       var dbCalon = await idbOpen("PilkadesDataCalonDB", 1);
       try {
@@ -152,6 +168,18 @@
         }
         await idbPut(db, "data", current);
       } finally { db.close(); }
+    } else if (dataset === "quick_count") {
+      if (!data || String(data.tps_id || "") + ":" + String(data.calon_nomor || "") !== key) {
+        throw new Error("Kunci hasil Quick Count tidak cocok.");
+      }
+      var quickAll = JSON.parse(localStorage.getItem("pilkades_hasil_suara_tps_v1") || "{}");
+      if (!quickAll || typeof quickAll !== "object" || Array.isArray(quickAll)) quickAll = {};
+      var quickTps = String(data.tps_id);
+      if (!quickAll[quickTps] || typeof quickAll[quickTps] !== "object" || Array.isArray(quickAll[quickTps])) quickAll[quickTps] = {};
+      var quickCount = Number(data.suara);
+      if (!Number.isSafeInteger(quickCount) || quickCount < 0) throw new Error("Jumlah suara Quick Count tidak valid.");
+      quickAll[quickTps][String(data.calon_nomor)] = quickCount;
+      localStorage.setItem("pilkades_hasil_suara_tps_v1", JSON.stringify(quickAll));
     } else if (dataset === "hasil_pendataan") {
       var storageKey = String(data && data.storage_key || key);
       if (!/^PILKADES_(DB_DPS_3TAB_V1|HASIL_PENDATAAN_V1|DP4_BARU_V1)$/.test(storageKey)) throw new Error("Kunci hasil pendataan tidak diizinkan.");
@@ -259,7 +287,7 @@
     if (!isOfficeAdmin()) { setStatus("Login Admin/Panitia diperlukan", true); return; }
     BUSY = true; setStatus("Menyinkronkan data…", false);
     try {
-      var names = ["dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat", "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon"];
+      var names = ["dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat", "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count"];
       var summary = [];
       for (var i = 0; i < names.length; i++) {
         var result = await syncDataset(names[i]);

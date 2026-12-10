@@ -8,7 +8,7 @@ const corsHeaders = {
 const PUBLIC_FIELDS: Record<string, string[]> = {
   data_calon: ["id", "no", "nomor", "nomor_urut", "nama", "foto", "visi", "misi", "program", "status"],
   daftar_tps: ["id", "nomor", "no", "nama", "dusun", "alamat", "status", "jumlah_pemilih", "total_pemilih"],
-  quick_count: ["tps_id", "tps", "nomor_tps", "calon_id", "calon_nama", "suara", "jumlah_suara", "suara_sah", "suara_tidak_sah", "total_suara", "updated_at"],
+  quick_count: ["tps_id", "tps", "nomor_tps", "calon_id", "calon_nama", "calon_nomor", "suara", "jumlah_suara", "suara_sah", "suara_tidak_sah", "total_suara", "updated_at"],
 };
 const COUNT_ONLY = new Set(["dps", "hasil_pendataan", "dpt_aktif"]);
 
