@@ -10012,7 +10012,16 @@ async function handlePageSave(pageKey, shouldClose){
     const c = document.getElementById("content");
     if (c && c.querySelector("[data-akun-v17]")) return;
     clearTimeout(pendingTimer);
-    pendingTimer = setTimeout(function () { drawKelolaAkun(); }, 80);
+    pendingTimer = setTimeout(async function () {
+      if (!isKelolaAkunSelected()) return;
+      try {
+        await refreshAcc();
+        infoMsg = "";
+      } catch (error) {
+        infoMsg = "Tidak dapat memuat akun dari Supabase: " + (error.message || "Periksa sesi login.");
+      }
+      drawKelolaAkun();
+    }, 80);
   }
   document.addEventListener("click", async function (ev) {
     const b = ev.target && ev.target.closest ? ev.target.closest("[data-ptg]") : null;
