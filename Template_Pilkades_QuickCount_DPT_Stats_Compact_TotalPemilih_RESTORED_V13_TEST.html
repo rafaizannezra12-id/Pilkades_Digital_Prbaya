@@ -1100,23 +1100,27 @@ function officeDash(){return heading('Dashboard Monitoring','Ringkasan pelaksana
 <div>${panel('Aktivitas Terbaru',table(['Waktu','TPS','Aktivitas','Status'],[['08:15','TPS 001','Login Ketua KPPS','<span class="state ok">Berhasil</span>'],['08:12','TPS 003','Sinkronisasi data','<span class="state wait">Proses</span>'],['08:02','TPS 002','Pembaruan kehadiran','<span class="state ok">Tersimpan</span>']]),'Aktivitas lintas TPS · data ilustrasi')}</div>
 </div>`}
 function kppsDash(){
+  const penugasan=kppsTPSAktif();
+  const label=penugasan?penugasan.label:'TPS belum ditetapkan';
+  const dataDpt=penugasan&&loadDptData()?daftarDptData.filter(x=>String(x.tpsId)===String(penugasan.tps.id)):[];
+  const dataDptb=penugasan?dptbAmbil().filter(x=>String(x.tpsId)===String(penugasan.tps.id)):[];
   return heading(
     'Dashboard KPPS',
-    'Pusat kendali kegiatan pemungutan suara untuk wilayah kerja TPS 001.',
-    '<button class="btn">TPS 001 · Pringgabaya</button>'+
+    'Pusat kendali kegiatan pemungutan suara untuk wilayah kerja '+label+'.',
+    '<button class="btn">'+label+' · Pringgabaya</button>'+
     '<button class="btn primary" onclick="kameraMulaiPairing()">◉ Hubungkan Live Kamera</button>'+
     '<button class="btn" onclick="toast(&#39;Sinkronisasi dimulai (simulasi)&#39;)">↻ Sinkronisasi</button>'
   )+
   `<div class="notice" style="margin-bottom:15px">
-    <b>Selamat bertugas.</b> Anda masuk sebagai Ketua KPPS TPS 001.
+    <b>Selamat bertugas.</b> Anda masuk sebagai petugas KPPS '+label+'.
     Akses data dibatasi otomatis berdasarkan penugasan TPS pada akun ini.
   </div>
   <div id="kameraPairingBox"></div>
   <div class="kpis">
-    ${stat('Jumlah DPT','450','Data pemilih tetap TPS 001','♙')}
+    ${stat('Jumlah DPT',dataDpt.length.toLocaleString('id-ID'),'Data pemilih tetap '+label,'♙')}
     ${stat('Sudah Hadir','—','Menunggu pencatatan kehadiran','✓')}
     ${stat('Belum Hadir','—','Menunggu proses pemeriksaan','◷')}
-    ${stat('Pemilih Tambahan','0','Dicatat terpisah dari DPT','+')}
+    ${stat('Pemilih Tambahan',dataDptb.length.toLocaleString('id-ID'),'Dicatat terpisah dari DPT','+')}
   </div>
   <div class="cols">
     <div>${panel('Tahapan Kegiatan TPS',`<div class="pb">${[
@@ -1187,6 +1191,21 @@ function loadDaftarTps(){
   }catch(e){
     daftarTpsData=[];
   }
+}
+function kppsTPSAktif(){
+  loadDaftarTps();
+  let akun=null;
+  try{
+    akun=JSON.parse(localStorage.getItem('pilkades_active_user')||localStorage.getItem('pilkades_session_user')||sessionStorage.getItem('pilkades_active_user')||'null');
+  }catch(e){akun=null;}
+  const wilayah=String((akun&&(akun.wilayah||akun.tps))||sessionStorage.getItem('pilkades_petugas_tps')||'').trim();
+  const cocok=wilayah.match(/TPS\s*0*(\d+)/i);
+  if(!cocok)return null;
+  const nomor=Number(cocok[1]);
+  if(!Number.isInteger(nomor)||nomor<1)return null;
+  const tps=daftarTpsData[nomor-1]||null;
+  if(!tps)return null;
+  return {tps,nomor,label:'TPS '+String(nomor).padStart(3,'0')};
 }
 function saveDaftarTps(){
   try{
@@ -1896,10 +1915,10 @@ async function kameraMulaiPairing(){
     toast('Daftar TPS belum tersedia.');
     return;
   }
-  // Dashboard KPPS prototipe saat ini menggunakan TPS pertama.
-  const tps = daftarTpsData[0];
-  const nomor = 'TPS ' + String(1).padStart(3,'0');
-  const tpsLabel = nomor + (tps.wilayah ? ' - ' + tps.wilayah : '');
+  const penugasan=kppsTPSAktif();
+  if(!penugasan){toast('Penugasan TPS akun KPPS belum terbaca. Hubungi Panitia.');return;}
+  const tps=penugasan.tps;
+  const tpsLabel=penugasan.label+(tps.wilayah?' - '+tps.wilayah:'');
   const box = document.getElementById('kameraPairingBox');
   if(!box) return;
   box.innerHTML = '<div class="notice">Sedang membuat QR Code pairing...</div>';
@@ -2709,7 +2728,10 @@ function tampilkanRekapDaftarHadirPemilih(semuaTPS=false){
       '<div class="pb"><div class="notice">Data DPT belum siap dimuat.</div></div>');
   }
   loadDaftarTps();
-  const tps=daftarTpsData[0];
+  const penugasan=mode==='kpps'?kppsTPSAktif():null;
+  const tps=mode==='kpps'?(penugasan&&penugasan.tps):daftarTpsData[0];
+  if(mode==='kpps'&&!tps)return panel(judulHalaman,'<div class="pb"><div class="notice">Penugasan TPS akun KPPS belum terbaca. Data tidak ditampilkan.</div></div>');
+  if(mode==='kpps')semuaTPS=false;
   const dataDpt=Array.isArray(daftarDptData)?daftarDptData:[];
   const dataDptb=typeof dptbAmbil==='function'?dptbAmbil():[];
   const recordsDpt=semuaTPS
@@ -3680,7 +3702,9 @@ function dptLihatUsulan(id){const k=dptAmbilKoreksi().find(x=>x.id===id);const b
 function tampilkanDPTKpps(){
   loadDptData();
   loadDaftarTps();
-  const tps=daftarTpsData[0];
+  const penugasan=kppsTPSAktif();
+  const tps=penugasan&&penugasan.tps;
+  if(!tps)return '<div class="notice">Penugasan TPS akun KPPS belum terbaca. Data tidak ditampilkan.</div>';
   const recordsDpt=tps
     ?daftarDptData.filter(x=>String(x.tpsId)===String(tps.id))
     :[];
@@ -3718,8 +3742,8 @@ function tampilkanDPTKpps(){
       </div>
     </div>`;
   return `
-  ${panel('Semua Daftar Hadir — '+(tps?'TPS 001':'TPS belum tersedia'),`<div class="ph"><div><div class="pt">${records.length.toLocaleString('id-ID')} pemilih</div><div class="ps">Gabungan data DPT dan DPTb · hanya dapat mengajukan koreksi</div></div>${ringkasanGender}<div class="tools"><input placeholder="Cari NIK atau nama..." oninput="filterRows(this,this.value)"></div></div>${dptTabelHTML(records,true,true)}`)}
-  ${panel('Pemilih Tambahan (DPTb) — '+(tps?'TPS 001':'TPS belum tersedia'),`<div class="ph"><div><div class="pt">${recordsDptb.length.toLocaleString('id-ID')} pemilih tambahan</div><div class="ps">Data tambahan yang dicatat Panitia dan tersedia untuk KPPS</div></div></div>${dptbTabel(recordsDptb,false)}`)}
+  ${panel('Semua Daftar Hadir — '+penugasan.label,`<div class="ph"><div><div class="pt">${records.length.toLocaleString('id-ID')} pemilih</div><div class="ps">Gabungan data DPT dan DPTb · hanya dapat mengajukan koreksi</div></div>${ringkasanGender}<div class="tools"><input placeholder="Cari NIK atau nama..." oninput="filterRows(this,this.value)"></div></div>${dptTabelHTML(records,true,true)}`)}
+  ${panel('Pemilih Tambahan (DPTb) — '+penugasan.label,`<div class="ph"><div><div class="pt">${recordsDptb.length.toLocaleString('id-ID')} pemilih tambahan</div><div class="ps">Data tambahan yang dicatat Panitia dan tersedia untuk KPPS</div></div></div>${dptbTabel(recordsDptb,false)}`)}
   <div id="dptKoreksiForm"></div>`;
 }function petugasKPPSBukaForm(){
   const modal=document.getElementById('petugasKPPSModal');
