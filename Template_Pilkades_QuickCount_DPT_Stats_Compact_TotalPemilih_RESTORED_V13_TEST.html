@@ -9951,8 +9951,14 @@ async function handlePageSave(pageKey, shouldClose){
     window.__pilkadesAkunPetugas = norm;
   }
   async function akunCloud(action, payload) {
+    if (!window.__pilkadesSupabase) {
+      if (!window.supabase || !window.supabase.createClient) throw new Error("Pustaka Supabase belum termuat. Muat ulang halaman.");
+      window.__pilkadesSupabase = window.supabase.createClient(
+        "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
+        "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+      );
+    }
     const client = window.__pilkadesSupabase;
-    if (!client) throw new Error("Koneksi Supabase belum tersedia. Silakan login ulang sebagai Panitia.");
     const { data, error } = await client.functions.invoke("kelola-akun-petugas", { body: Object.assign({ action: action }, payload || {}) });
     if (error) {
       let detail = error.message || "Gagal menghubungi layanan akun petugas.";
