@@ -1218,7 +1218,22 @@ function kppsDash(){
     <div>${panel('Informasi Sistem',`<div class="pb"><div class="notice"><b>Status aplikasi:</b> Pratinjau antarmuka<br><b>Sinkronisasi:</b> Server belum dihubungkan<br><b>Identitas penugasan:</b> TPS 001</div></div>`,'Informasi perangkat dan koneksi')}</div>
     <div>${panel('Pengingat Petugas',`<div class="pb"><div class="notice"><b>Periksa data dengan teliti.</b><br>Hindari pencatatan ganda. Pemilih tambahan harus melalui pemeriksaan dan persetujuan sesuai ketentuan yang berlaku.</div></div>`,'Catatan penting')}</div>
   </div>`
-}const TPS_STORAGE_KEY='pilkades_daftar_tps_v1';
+}
+/* Supabase central sync (Admin/Panitia session only). */
+const PILKADES_SYNC_URL='https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-data-sync';
+const PILKADES_SYNC_KEY='sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE';
+const pilkadesSyncVersions={daftar_tps:new Map(),dpt_aktif:new Map()};
+const pilkadesSyncBlocked=new Set();
+let pilkadesSyncReady=false,pilkadesSyncBusy=false,pilkadesSyncTimer=null;
+function pilkadesSyncToken(){try{return sessionStorage.getItem('pilkades_session_token')||'';}catch(e){return '';}}
+async function pilkadesSyncRequest(payload){const token=pilkadesSyncToken();if(!token)throw new Error('Sesi Admin/Panitia belum tersedia.');const r=await fetch(PILKADES_SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':PILKADES_SYNC_KEY,'Authorization':'Bearer '+token},body:JSON.stringify(payload)});let d={};try{d=await r.json();}catch(e){}if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));return d;}
+async function pilkadesSyncList(dataset){const all=[];let offset=0,total=0;do{const p=await pilkadesSyncRequest({action:'list',dataset,limit:500,offset});const rows=Array.isArray(p.records)?p.records:[];all.push(...rows);total=Number(p.total)||0;offset+=rows.length;if(!rows.length)break;}while(offset<total);return all;}
+function pilkadesSyncId(x){return String(x&&x.id!==undefined?x.id:'').trim();}
+async function pilkadesSyncBootstrap(dataset,local,apply){const remote=await pilkadesSyncList(dataset);pilkadesSyncVersions[dataset]=new Map(remote.map(x=>[String(x.record_key),Number(x.version)||0]));if(!remote.length&&local.length){for(let i=0;i<local.length;i+=100){const batch=local.slice(i,i+100).map(x=>({record_key:pilkadesSyncId(x),expected_version:0,data:x})).filter(x=>x.record_key);if(!batch.length)continue;const out=await pilkadesSyncRequest({action:'upsert',dataset,records:batch});for(const x of(out.saved||[]))pilkadesSyncVersions[dataset].set(String(x.record_key),Number(x.version)||1);if(out.conflict_count)throw new Error('Konflik bootstrap '+dataset);}return;}if(!local.length&&remote.length){apply(remote.filter(x=>!x.is_deleted).map(x=>x.data));return;}if(local.length&&remote.length){pilkadesSyncBlocked.add(dataset);console.warn('Sinkronisasi '+dataset+' ditahan: data lokal dan pusat sama-sama berisi.');}}
+async function pilkadesSinkronisasiAwal(){if(pilkadesSyncBusy||!pilkadesSyncToken())return;pilkadesSyncBusy=true;try{loadDaftarTps();await pilkadesSyncBootstrap('daftar_tps',daftarTpsData,rows=>{daftarTpsData=rows;saveDaftarTps();});if(loadDptData())await pilkadesSyncBootstrap('dpt_aktif',daftarDptData,rows=>{daftarDptData=rows;dptDataSiap=true;return saveDptData();});pilkadesSyncReady=true;console.info('Bootstrap sinkronisasi Supabase selesai.');}catch(e){console.warn('Bootstrap sinkronisasi Supabase:',e.message);}finally{pilkadesSyncBusy=false;}}
+function pilkadesJadwalkanSinkronisasi(dataset,rows){clearTimeout(pilkadesSyncTimer);pilkadesSyncTimer=setTimeout(async()=>{if(!pilkadesSyncReady||pilkadesSyncBusy||!pilkadesSyncToken()||pilkadesSyncBlocked.has(dataset))return;pilkadesSyncBusy=true;try{const remote=await pilkadesSyncList(dataset),byKey=new Map(remote.map(x=>[String(x.record_key),x])),batch=[];for(const row of(Array.isArray(rows)?rows:[])){const key=pilkadesSyncId(row);if(!key)continue;const old=byKey.get(key);if(!old)batch.push({record_key:key,expected_version:0,data:row});else if(pilkadesSyncVersions[dataset].get(key)===Number(old.version)&&JSON.stringify(old.data)!==JSON.stringify(row))batch.push({record_key:key,expected_version:Number(old.version),data:row});}for(let i=0;i<batch.length;i+=100){const out=await pilkadesSyncRequest({action:'upsert',dataset,records:batch.slice(i,i+100)});for(const x of(out.saved||[]))pilkadesSyncVersions[dataset].set(String(x.record_key),Number(x.version));if(out.conflict_count)console.warn('Konflik sinkronisasi',dataset,out.conflicts);}}catch(e){console.warn('Sinkronisasi '+dataset+' tertunda:',e.message);}finally{pilkadesSyncBusy=false;}},1000);}
+
+const TPS_STORAGE_KEY='pilkades_daftar_tps_v1';
 let daftarTpsData=[];
 const DPT_STORAGE_KEY='pilkades_dpt_v1';
 let daftarDptData=[];
@@ -1231,6 +1246,7 @@ async function saveDptData(){
   try{
     db=await bukaDatabaseDPT();
     await dptSimpanSemuaAktif(db,daftarDptData);
+    if(pilkadesSyncReady) pilkadesJadwalkanSinkronisasi('dpt_aktif',daftarDptData);
     return true;
   }catch(e){
     console.error('Penyimpanan DPT IndexedDB:',e);
@@ -1287,6 +1303,7 @@ function saveDaftarTps(){
       TPS_STORAGE_KEY,
       JSON.stringify(daftarTpsData)
     );
+    if(pilkadesSyncReady) pilkadesJadwalkanSinkronisasi('daftar_tps',daftarTpsData);
   }catch(e){
     alert('Data TPS gagal disimpan di browser.');
   }
@@ -7493,6 +7510,7 @@ async function inisialisasiAplikasiDPT(){
     }
     if(siap){
       setMode('office');
+      setTimeout(()=>pilkadesSinkronisasiAwal(),1800);
     }
   }
 }
