@@ -26,6 +26,7 @@ Modul yang pada branch kerja sudah diarahkan ke Supabase:
 - DPS 13 kolom.
 - Data calon kepala desa; foto dan dokumen disimpan pada bucket privat `pilkades-media`.
 - Hasil Quick Count dan jadwal monitoring per TPS.
+- Pengajuan koreksi DPT dan konfigurasi publikasi aplikasi.
 - KPPS dibatasi oleh Edge Function pada data TPS penugasannya; Admin/Panitia memiliki akses operasional penuh.
 
 API membaca data per halaman (maksimal 500 record per permintaan) dan menulis batch (maksimal 200 record). UI besar yang masih memerlukan pemuatan dataset lengkap tetap perlu pengujian beban dan penyempurnaan pagination sebelum dinyatakan optimal.
@@ -34,6 +35,8 @@ API membaca data per halaman (maksimal 500 record per permintaan) dan menulis ba
 Migrasi tambahan:
 - `20261211200000_optimize_operational_data_indexes.sql`
 - `20261211210000_create_private_pilkades_media_bucket.sql`
+- `20261211220000_add_app_config_dataset.sql`
+- `20261211230000_add_dpt_koreksi_dataset.sql`
 
 Edge Function:
 - `pilkades-data-sync`
