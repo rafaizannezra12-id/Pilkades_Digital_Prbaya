@@ -108,14 +108,4 @@
     });
   }
   install();
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      initialize().catch(function (err) {
-        console.error("Pemuatan data pusat gagal:", err);
-        if (typeof toast === "function") toast("Data pusat belum dapat dimuat: " + err.message);
-      });
-    }, { once: true });
-  } else {
-    initialize().catch(function (err) { console.error("Pemuatan data pusat gagal:", err); });
-  }
 })(window);
