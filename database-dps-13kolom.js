@@ -32,6 +32,7 @@
   };
 
   var persistenceReady = false;
+  var dpsRemoteRows = new Map();
 
   var store = {
     main: [],
@@ -58,33 +59,42 @@
     return out;
   }
 
-  function savePersisted(nextStore) {
-    if (!window.PilkadesSupabaseData) return Promise.reject(new Error("API Supabase belum tersedia."));
-    return window.PilkadesSupabaseData.listAll("dps", { pageSize: 500 }).then(async function(oldRows) {
-      var old = new Map((oldRows || []).filter(function(row){ return row && !row.is_deleted; }).map(function(row){ return [String(row.record_key), row]; }));
-      var next = dpsRowsFromStore(nextStore);
-      var nextKeys = new Set(next.map(function(row){ return row.record_key; }));
-      var writes = next.filter(function(item) {
-        var prior = old.get(item.record_key);
-        return !prior || JSON.stringify(prior.data) !== JSON.stringify(item.data);
-      }).map(function(item) {
-        var prior = old.get(item.record_key);
-        return { record_key: item.record_key, expected_version: prior ? Number(prior.version) : 0, data: item.data };
-      });
-      for (var i = 0; i < writes.length; i += 200) {
-        var result = await window.PilkadesSupabaseData.writeBatch("dps", writes.slice(i, i + 200));
-        if (result.conflict_count) throw new Error("Konflik saat menyimpan batch Database DPS.");
+  async function savePersisted(nextStore) {
+    if (!window.PilkadesSupabaseData) throw new Error("API Supabase belum tersedia.");
+    if (!persistenceReady) throw new Error("Database DPS pusat belum siap.");
+    var next = dpsRowsFromStore(nextStore);
+    var nextMap = new Map(next.map(function(row){ return [String(row.record_key), row]; }));
+    var writes = [];
+    next.forEach(function(item) {
+      var prior = dpsRemoteRows.get(String(item.record_key));
+      if (!prior || JSON.stringify(prior.data) !== JSON.stringify(item.data)) {
+        writes.push({
+          record_key: item.record_key,
+          expected_version: prior ? Number(prior.version) : 0,
+          data: item.data
+        });
       }
-      var removals = [];
-      old.forEach(function(prior, key) {
-        if (!nextKeys.has(key)) removals.push({ record_key: key, expected_version: Number(prior.version) });
-      });
-      for (var j = 0; j < removals.length; j += 200) {
-        var resultDelete = await window.PilkadesSupabaseData.request({ action: "delete", dataset: "dps", records: removals.slice(j, j + 200) });
-        if (resultDelete.conflict_count) throw new Error("Konflik saat menghapus baris DPS lama.");
-      }
-      return true;
     });
+    for (var i = 0; i < writes.length; i += 200) {
+      var result = await window.PilkadesSupabaseData.writeBatch("dps", writes.slice(i, i + 200));
+      if (result.conflict_count) throw new Error("Konflik saat menyimpan batch Database DPS.");
+      (result.saved || []).forEach(function(row) {
+        var key = String(row.record_key);
+        var item = nextMap.get(key);
+        dpsRemoteRows.set(key, { record_key: key, data: item ? item.data : null, version: Number(row.version) || 1 });
+      });
+    }
+    var removals = [];
+    dpsRemoteRows.forEach(function(prior, key) {
+      if (!nextMap.has(key)) removals.push({ record_key: key, expected_version: Number(prior.version) || 0 });
+    });
+    for (var j = 0; j < removals.length; j += 200) {
+      var batch = removals.slice(j, j + 200);
+      var deleted = await window.PilkadesSupabaseData.request({ action: "delete", dataset: "dps", records: batch });
+      if (deleted.conflict_count) throw new Error("Konflik saat menghapus baris DPS lama.");
+      batch.forEach(function(item){ dpsRemoteRows.delete(String(item.record_key)); });
+    }
+    return true;
   }
 
   async function initializeDpsPersistence() {
@@ -92,6 +102,7 @@
       if (!window.PilkadesSupabaseData ||
           !sessionStorage.getItem("pilkades_session_token")) return false;
       var savedRows = await window.PilkadesSupabaseData.listAll("dps", { pageSize: 500 });
+      dpsRemoteRows = new Map((savedRows || []).filter(function(row){ return row && !row.is_deleted; }).map(function(row){ return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0 }]; }));
       var legacy = savedRows.find(function(row){ return row && row.record_key === "current" && row.data; });
       if (legacy && Array.isArray(legacy.data.main)) {
         store = {
