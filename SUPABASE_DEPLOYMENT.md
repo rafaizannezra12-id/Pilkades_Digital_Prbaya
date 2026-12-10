@@ -4,7 +4,7 @@ Repository ini menyiapkan jalur deployment Supabase agar migrasi dan Edge Functi
 
 ## Pengamanan deployment
 
-- Workflow hanya berjalan saat diminta melalui GitHub Actions.
+- Workflow hanya berjalan saat diminta melalui GitHub Actions dan job produksi menolak eksekusi dari branch selain `main`.
 - Job memakai GitHub Environment bernama `supabase-production`; aktifkan required reviewers agar deployment menunggu persetujuan.
 - Tahap awal selalu menjalankan `supabase db push --dry-run`.
 - Migrasi database dan deployment Edge Function default-nya NONAKTIF. Aktifkan hanya setelah rencana migrasi dan kode ditinjau.
