@@ -1550,7 +1550,7 @@ function rekapKehadiranCetak(){
           var off = window.asg.officers.find(function(o){ return String(o.id) === String(id); });
           if (off && off.role !== "ADMIN" && off.id !== "ALL" && !normTps(off.tps)) {
             off.tps = activeTps;
-            localStorage.setItem("PILKADES_PETUGAS_ASSIGN_V1", JSON.stringify(window.asg));
+            if (window.PilkadesCentralOperationalStore && window.PilkadesCentralOperationalStore.isReady()) window.PilkadesCentralOperationalStore.saveAssignmentState(window.asg).catch(function(err){ console.error(err); });
           }
         }
       } catch(e){}
