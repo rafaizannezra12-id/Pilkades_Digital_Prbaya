@@ -23,9 +23,17 @@ Deno.serve(async (req: Request) => {
       const body=await req.json().catch(()=>null);
       const candidateId=String(body?.candidateId||"").trim();
       if(!candidateId||candidateId.length>128)return reply({error:"Pilihan calon tidak valid."},400);
-      const {data:candidate,error:ce}=await db.from("pilkades_operational_data")
-        .select("record_key").eq("dataset_key","data_calon").eq("record_key",candidateId).eq("is_deleted",false).maybeSingle();
-      if(ce||!candidate)return reply({error:"Calon tidak ditemukan pada data pusat."},404);
+      const {data:candidates,error:ce}=await db.from("pilkades_operational_data")
+        .select("record_key,data").eq("dataset_key","data_calon").eq("is_deleted",false)
+        .order("record_key",{ascending:true});
+      if(ce)return reply({error:"Gagal memverifikasi daftar calon."},500);
+      const targetNo=Number(candidateId.replace(/^calon-/i,""));
+      const candidate=(candidates||[]).find((row,index)=>{
+        const value=row.data&&typeof row.data==="object"?row.data:{};
+        const number=Number(value.no||value.nomor||value.nomor_urut||index+1);
+        return Number.isFinite(targetNo)&&number===targetNo;
+      });
+      if(!candidate)return reply({error:"Calon tidak ditemukan pada data pusat."},404);
       const forwarded=req.headers.get("x-forwarded-for")||"";
       const ip=forwarded.split(",")[0].trim()||"unknown";
       const ua=req.headers.get("user-agent")||"";
