@@ -10313,7 +10313,27 @@ async function handlePageSave(pageKey, shouldClose){
     c.__pilkadesObservedV17 = true;
     new MutationObserver(scheduleDraw).observe(c, { childList: true, subtree: true });
   }
+  function pulihkanSesiPortal() {
+    try {
+      const raw = localStorage.getItem("pilkades_active_user") || localStorage.getItem("pilkades_session_user");
+      if (!raw) return;
+      const acc = JSON.parse(raw);
+      if (!acc || typeof acc !== "object" || !acc.username) return;
+      const peranText = String(acc.peran || "");
+      const activeMode = String(acc.mode || "").toLowerCase() === "kpps" || /kpps|quick count|petugas tps/i.test(peranText) ? "kpps" : "office";
+      acc.mode = activeMode;
+      window.currentUser = acc;
+      window.activeUser = acc;
+      window.__pilkadesActiveUser = acc;
+      if (typeof window.setMode === "function") window.setMode(activeMode);
+      const halamanAwal = activeMode === "kpps" ? "Daftar Hadir Pemilih" : "Daftar Hadir Pemilih (All)";
+      if (typeof window.go === "function") window.go(halamanAwal);
+    } catch (err) {
+      console.error("Pemulihan sesi akun petugas:", err);
+    }
+  }
   function bootAkun() {
+    pulihkanSesiPortal();
     attachContentObserver();
     drawKelolaAkun();
   }
