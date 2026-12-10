@@ -1650,7 +1650,7 @@
     }
   }
 
-  async function muatRekapJSONP() {
+  async function muatRekapPollingPusat() {
     const response = await fetch(PUBLIC_VOTE_API, {
       method: "GET",
       headers: { "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE", "Accept": "application/json" },
@@ -1661,14 +1661,14 @@
   }
 
   async function sinkronkanRekap() {
-    const data = await muatRekapJSONP();
+    const data = await muatRekapPollingPusat();
     if (data && data.ok) {
       dataRekapTerakhir = data;
       terapkanRekap(dataRekapTerakhir);
     }
   }
 
-  async function kirimSuaraKeSheets(calon) {
+  async function kirimSuaraKeSupabase(calon) {
     const response = await fetch(PUBLIC_VOTE_API, {
       method: "POST",
       headers: {
@@ -1695,7 +1695,7 @@
       if (ambilPilihanLokal()) return;
       btn.disabled = true;
       try {
-        await kirimSuaraKeSheets(calon);
+        await kirimSuaraKeSupabase(calon);
         simpanPilihanLokal(calon.id);
         terapkanRekap(dataRekapTerakhir || { ok: true, counts: {} });
       } catch (error) {
