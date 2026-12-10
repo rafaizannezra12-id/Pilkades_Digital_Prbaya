@@ -46,7 +46,8 @@ async function calonSimpanRecord(record, foto, dokumen) {
   async function saveMedia(kind,file){
     if(!file)return;
     const ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"");
-    const path="calon/"+record.id+"/"+kind+"."+ext;
+    const stamp=Date.now()+"-"+Math.random().toString(36).slice(2,8);
+    const path="calon/"+record.id+"/"+kind+"-"+stamp+"."+ext;
     await mediaApi.upload(path,file);
     uploaded.push(path);
     metadata[kind]={path:path,name:file.name,type:file.type};
