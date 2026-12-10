@@ -8,6 +8,7 @@
   var dptArsipRows = [];
   var dptRiwayatRows = [];
   var dptJurnalRows = [];
+  var dptCorrectionsRows = [];
   var quickCountMap = {};
 
   function keyOf(row) {
@@ -75,7 +76,8 @@
       isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 400 }),
       isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 400 }),
       isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 400 }),
-      api.listAll("quick_count", { pageSize: 400 })
+      api.listAll("quick_count", { pageSize: 400 }),
+      api.listAll("dpt_koreksi", { pageSize: 400 })
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
     dptbRows = unpack(results[1], "dptb");
@@ -83,6 +85,7 @@
     dptArsipRows = unpack(results[3], "dpt_arsip");
     dptRiwayatRows = unpack(results[4], "dpt_riwayat");
     dptJurnalRows = unpack(results[5], "dpt_jurnal");
+    dptCorrectionsRows = unpack(results[7], "dpt_koreksi");
     quickCountMap = {};
     unpack(results[6], "quick_count").forEach(function (row) {
       if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = {
