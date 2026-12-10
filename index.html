@@ -1908,26 +1908,25 @@
     if (!username || !password) { showError("Username dan password wajib diisi."); return; }
 
     try {
-      if (!window.supabase || !window.supabase.createClient) throw new Error("Layanan Supabase belum termuat. Muat ulang halaman.");
-      if (!window.__pilkadesSupabase) {
-        window.__pilkadesSupabase = window.supabase.createClient(
-          "https://ynvxmbxkxqsrwtnrdyhp.supabase.co",
-          "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
-        );
-      }
-      const { data: hasilLogin, error: errorLogin } = await window.__pilkadesSupabase.functions.invoke("login-username", {
-        body: { action: "login", username: username, password: password }
+      const response = await fetch("https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+        },
+        body: JSON.stringify({ action: "login", username: username, password: password })
       });
-      if (errorLogin) {
-        let detail = errorLogin.message || "Login gagal.";
-        try { if (errorLogin.context && typeof errorLogin.context.json === "function") { const j = await errorLogin.context.json(); detail = j.error || detail; } } catch (_) {}
-        throw new Error(detail);
+      let hasilLogin = {};
+      try { hasilLogin = await response.json(); }
+      catch (_) { throw new Error("Respons server tidak dapat dibaca."); }
+      if (!response.ok || hasilLogin.error) {
+        throw new Error(hasilLogin.error || ("Login gagal. HTTP " + response.status));
       }
-      if (!hasilLogin || hasilLogin.error || !hasilLogin.session || !hasilLogin.petugas) {
-        throw new Error((hasilLogin && hasilLogin.error) || "Username atau password tidak sesuai.");
+      if (!hasilLogin.token || !hasilLogin.petugas) {
+        throw new Error("Server tidak mengembalikan token sesi petugas.");
       }
-      const { error: sessionError } = await window.__pilkadesSupabase.auth.setSession(hasilLogin.session);
-      if (sessionError) throw new Error("Sesi login gagal disimpan: " + sessionError.message);
+
+      sessionStorage.setItem("pilkades_session_token", hasilLogin.token);
       const profile = hasilLogin.petugas;
       const mode = String(profile.mode || "").toLowerCase() === "kpps" || /kpps|quick count|petugas tps/i.test(String(profile.peran || ""))
         ? "kpps" : "office";
@@ -1935,7 +1934,8 @@
       if (errBox) errBox.style.display = "none";
       lanjutKeAplikasiPetugas(account, mode);
     } catch (error) {
-      console.error("Login petugas Supabase:", error);
+      console.error("Login petugas username:", error);
+      sessionStorage.removeItem("pilkades_session_token");
       showError(error.message || "Login gagal. Periksa koneksi dan coba kembali.");
     }
   }, true);
