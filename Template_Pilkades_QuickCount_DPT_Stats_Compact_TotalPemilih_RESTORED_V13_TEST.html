@@ -7543,7 +7543,7 @@ async function inisialisasiAplikasiDPT(){
     }
     if(siap){
       setMode('office');
-      setTimeout(()=>pilkadesSinkronisasiAwal(),1800);
+      // Sinkronisasi pusat tunggal dijalankan oleh pilkades-central-sync.js.
     }
   }
 }
@@ -10542,4 +10542,4 @@ async function handlePageSave(pageKey, shouldClose){
   }
 })();
 </script>
-
+<script src="pilkades-central-sync.js?v=20261210-mobile-fix1" defer></script>
