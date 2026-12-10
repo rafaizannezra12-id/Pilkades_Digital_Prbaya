@@ -1007,7 +1007,7 @@
   if (window.__PILKADES_SYNC_INITIALIZED__) return;
   window.__PILKADES_SYNC_INITIALIZED__ = true;
 
-  const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
+  const PUBLIC_VOTE_API = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-public-vote";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
   const TEMPLATE_APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html?v=20261210-central-sync1";
 
@@ -1650,22 +1650,14 @@
     }
   }
 
-  function muatRekapJSONP() {
-    return new Promise((resolve) => {
-      const cbName = "__pilkadesRekapCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-      const script = document.createElement("script");
-      const timer = setTimeout(() => { cleanup(); resolve(null); }, 7000);
-      function cleanup() {
-        clearTimeout(timer);
-        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-      }
-      window[cbName] = function (payload) { cleanup(); resolve(payload); };
-      script.src = `${POLL_ENDPOINT}?callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
-      script.async = true;
-      script.onerror = () => { cleanup(); resolve(null); };
-      document.body.appendChild(script);
+  async function muatRekapJSONP() {
+    const response = await fetch(PUBLIC_VOTE_API, {
+      method: "GET",
+      headers: { "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE", "Accept": "application/json" },
+      cache: "no-store"
     });
+    if (!response.ok) throw new Error("Gagal membaca polling pusat. HTTP " + response.status);
+    return response.json();
   }
 
   async function sinkronkanRekap() {
@@ -1677,21 +1669,21 @@
   }
 
   async function kirimSuaraKeSheets(calon) {
-    try {
-      await fetch(POLL_ENDPOINT, {
-        method: "POST",
-        mode: "no-cors",
-        redirect: "follow",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          calonId: calon.id,
-          calonNama: calon.nama,
-          src: "web-polling",
-          ua: navigator.userAgent
-        })
-      });
-    } catch (err) { console.error("Gagal mengirim suara:", err); }
-    setTimeout(sinkronkanRekap, 1000);
+    const response = await fetch(PUBLIC_VOTE_API, {
+      method: "POST",
+      headers: {
+        "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE",
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify({ candidateId: calon.id }),
+      cache: "no-store"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) throw new Error(result.error || "Pilihan belum berhasil disimpan.");
+    dataRekapTerakhir = result;
+    terapkanRekap(dataRekapTerakhir);
+    return true;
   }
 
   function pasangEventKlikCalon() {
@@ -1701,9 +1693,15 @@
       const calon = temukanCalonUntukElemen(btn);
       if (!calon) return;
       if (ambilPilihanLokal()) return;
-      simpanPilihanLokal(calon.id);
-      terapkanRekap(dataRekapTerakhir || { ok: true, counts: {} });
-      await kirimSuaraKeSheets(calon);
+      btn.disabled = true;
+      try {
+        await kirimSuaraKeSheets(calon);
+        simpanPilihanLokal(calon.id);
+        terapkanRekap(dataRekapTerakhir || { ok: true, counts: {} });
+      } catch (error) {
+        btn.disabled = false;
+        alert(error.message || "Pilihan belum berhasil disimpan.");
+      }
     }, false);
   }
 
