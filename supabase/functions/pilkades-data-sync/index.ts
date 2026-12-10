@@ -141,7 +141,10 @@ Deno.serve(async (req: Request) => {
       let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at")
         .eq("dataset_key", dataset).eq("record_key", key);
-      if (isKpps && assignedTpsId) query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
+      if (isKpps && assignedTpsId) {
+        query = query.eq("is_deleted", false);
+        query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
+      }
       const { data, error } = await query.maybeSingle();
       if (error) return reply({ error: "Gagal membaca data." }, 500);
       return reply({ record: data || null });
@@ -176,7 +179,7 @@ Deno.serve(async (req: Request) => {
           }
           const { data: existing, error: existingError } = await db.from("pilkades_operational_data")
             .select("record_key").eq("dataset_key", dataset).eq("record_key", key)
-            .eq("is_deleted", false).maybeSingle();
+            .maybeSingle();
           if (existingError) return reply({ error: "Gagal memverifikasi pengajuan koreksi." }, 500);
           if (existing) return reply({ error: "KPPS tidak berwenang mengubah pengajuan koreksi yang sudah ada." }, 403);
         }
@@ -186,9 +189,12 @@ Deno.serve(async (req: Request) => {
         for (const item of records as Record<string, unknown>[]) {
           const key = String(item.record_key || "").trim();
           const { data: existing, error: existingError } = await db.from("pilkades_operational_data")
-            .select("data").eq("dataset_key", dataset).eq("record_key", key)
-            .eq("is_deleted", false).maybeSingle();
+            .select("data,is_deleted").eq("dataset_key", dataset).eq("record_key", key)
+            .maybeSingle();
           if (existingError) return reply({ error: "Gagal memverifikasi kepemilikan data." }, 500);
+          if (existing && existing.is_deleted) {
+            return reply({ error: "KPPS tidak berwenang mengaktifkan kembali record yang sudah dihapus." }, 403);
+          }
           if (action === "upsert") {
             const nextData = item.data;
             if (!isObject(nextData) || String(nextData.tpsId ?? "").trim() !== assignedTpsId) {
