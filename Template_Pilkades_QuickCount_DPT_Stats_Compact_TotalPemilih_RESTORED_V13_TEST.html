@@ -6009,7 +6009,7 @@ function monitoringStatusHitung(tps,labelLama){
   }
   return {status:'siap',pesan:'Waktu penghitungan telah dibuka.',bolehMulai:true,aktif:false};
 }
-function monitoringMulaiPenghitungan(tps){
+async function monitoringMulaiPenghitungan(tps){
   const status=monitoringStatusHitung(tps);
   if(!status.bolehMulai){
     toast(status.pesan);
@@ -6023,7 +6023,7 @@ function monitoringMulaiPenghitungan(tps){
   toast('Penghitungan dibuka untuk '+tps);
   render();
 }
-function monitoringSimpanJadwal(index){
+async function monitoringSimpanJadwal(index){
   const daftar=monitoringDaftarTps();
   const tps=daftar[index];
   if(!tps){
