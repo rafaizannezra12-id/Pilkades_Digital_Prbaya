@@ -1065,6 +1065,10 @@ function go(p){
   try {
     nav();
     render();
+    // Render ulang langsung setiap kali menu Kelola Akun Petugas dipilih.
+    if (p === 'Kelola Akun Petugas') {
+      window.dispatchEvent(new Event('pilkades:render-kelola-akun'));
+    }
       if (typeof window.__pilkadesPdPageChanged === 'function') {
         window.__pilkadesPdPageChanged(p);
       }
@@ -10261,6 +10265,10 @@ async function handlePageSave(pageKey, shouldClose){
     if (!el) return;
     flt[el.getAttribute("data-ptgflt")] = el.value;
     drawKelolaAkun();
+  });
+  // Jalur render eksplisit dari navigasi utama; tidak bergantung pada MutationObserver.
+  window.addEventListener("pilkades:render-kelola-akun", function () {
+    if (page === "Kelola Akun Petugas") drawKelolaAkun();
   });
   function attachContentObserver() {
     const c = document.getElementById("content");
