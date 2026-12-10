@@ -23,6 +23,11 @@ on:
         required: true
         type: boolean
         default: false
+      deploy_public_data_function:
+        description: "Deploy Edge Function pilkades-public-data (hanya data publik yang disaring)"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -93,3 +98,11 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: supabase functions deploy pilkades-data-sync --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+
+
+      - name: Deploy public data function (explicit opt-in)
+        if: ${{ inputs.deploy_public_data_function }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pilkades-public-data --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
