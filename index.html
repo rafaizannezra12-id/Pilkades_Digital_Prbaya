@@ -1163,6 +1163,67 @@
     }[ch]));
   }
 
+  function renderQuickCountPublik(quickRows, tpsRows) {
+    const grid = document.getElementById("calonPollingGrid");
+    if (!grid) return;
+    let panel = document.getElementById("pilkades-public-quick-count");
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = "pilkades-public-quick-count";
+      panel.style.cssText = "max-width:1140px;margin:24px auto 0;padding:20px;background:rgba(8,24,43,.72);border:1px solid rgba(255,255,255,.18);border-radius:16px;color:#fff;";
+      grid.parentNode.insertBefore(panel, grid.nextSibling);
+    }
+    const tps = Array.isArray(tpsRows) ? tpsRows : [];
+    const tpsNames = new Map(tps.map((item, index) => [
+      String(item && item.id || ""),
+      String(item && (item.nama || item.label) || ("TPS " + String(item && (item.nomor || item.no) || index + 1).padStart(3, "0")))
+    ]));
+    const records = (Array.isArray(quickRows) ? quickRows : []).map((row) => row && row.data ? row.data : {})
+      .filter((d) => d && d.tps_id != null && d.calon_nomor != null &&
+        Number.isSafeInteger(Number(d.suara)) && Number(d.suara) >= 0);
+    if (!records.length) {
+      panel.innerHTML = '<h2 style="margin:0 0 8px;font-size:1.25rem">Rekapitulasi Quick Count</h2><p style="margin:0;color:rgba(255,255,255,.78)">Belum ada hasil penghitungan suara aktual yang tersimpan di pusat.</p>';
+      return;
+    }
+    const totalCalon = new Map();
+    records.forEach((d) => {
+      const no = String(d.calon_nomor);
+      totalCalon.set(no, (totalCalon.get(no) || 0) + Number(d.suara));
+    });
+    const calonRows = Array.from(totalCalon.entries()).sort((a, b) => {
+      if (a[0] === "TIDAK_SAH") return 1;
+      if (b[0] === "TIDAK_SAH") return -1;
+      return Number(a[0]) - Number(b[0]);
+    });
+    const namaCalon = (no) => {
+      if (no === "TIDAK_SAH") return "Suara tidak sah";
+      const calon = (Array.isArray(DAFTAR_CALON) ? DAFTAR_CALON : []).find((item) => String(item.no) === no);
+      return calon ? calon.nama : "Calon nomor " + no;
+    };
+    const totalSuara = records.reduce((sum, d) => sum + Number(d.suara), 0);
+    const ringkasan = calonRows.map(([no, suara]) =>
+      '<tr><td style="padding:9px;border-bottom:1px solid rgba(255,255,255,.12)">' + escapePublicText(no === "TIDAK_SAH" ? "—" : no) +
+      '</td><td style="padding:9px;border-bottom:1px solid rgba(255,255,255,.12)">' + escapePublicText(namaCalon(no)) +
+      '</td><td style="padding:9px;text-align:right;border-bottom:1px solid rgba(255,255,255,.12);font-weight:700">' + suara.toLocaleString("id-ID") + '</td></tr>'
+    ).join("");
+    const detail = records.slice().sort((a, b) =>
+      String(a.tps_id).localeCompare(String(b.tps_id), "id", { numeric: true }) ||
+      String(a.calon_nomor).localeCompare(String(b.calon_nomor), "id", { numeric: true })
+    ).map((d) => {
+      const tpsLabel = tpsNames.get(String(d.tps_id)) || ("TPS " + String(d.tps_id));
+      return '<tr><td style="padding:8px;border-bottom:1px solid rgba(255,255,255,.1)">' + escapePublicText(tpsLabel) +
+        '</td><td style="padding:8px;border-bottom:1px solid rgba(255,255,255,.1)">' + escapePublicText(namaCalon(String(d.calon_nomor))) +
+        '</td><td style="padding:8px;text-align:right;border-bottom:1px solid rgba(255,255,255,.1)">' + Number(d.suara).toLocaleString("id-ID") + '</td></tr>';
+    }).join("");
+    panel.innerHTML =
+      '<h2 style="margin:0 0 6px;font-size:1.25rem">Rekapitulasi Quick Count</h2>' +
+      '<p style="margin:0 0 14px;color:rgba(255,255,255,.78);font-size:.9rem">Hasil penghitungan aktual yang telah tersinkron ke pusat · Total suara tercatat: <b>' + totalSuara.toLocaleString("id-ID") + '</b></p>' +
+      '<h3 style="font-size:1rem;margin:14px 0 6px">Total per Calon</h3>' +
+      '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th style="padding:9px">No.</th><th style="padding:9px">Calon</th><th style="padding:9px;text-align:right">Suara</th></tr></thead><tbody>' + ringkasan + '</tbody></table></div>' +
+      '<h3 style="font-size:1rem;margin:18px 0 6px">Rincian per TPS</h3>' +
+      '<div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th style="padding:8px">TPS</th><th style="padding:8px">Calon</th><th style="padding:8px;text-align:right">Suara</th></tr></thead><tbody>' + detail + '</tbody></table></div>';
+  }
+
   async function muatDataPublikSupabase() {
     try {
       const response = await fetch(PILKADES_PUBLIC_API, {
@@ -1191,6 +1252,7 @@
         };
       }).filter(Boolean);
       if (calonBaru.length) DAFTAR_CALON = calonBaru;
+      renderQuickCountPublik(payload.data.quick_count, payload.data.daftar_tps);
 
       const oldGrid = document.getElementById("pilkades-calon-grid-fallback");
       if (oldGrid) oldGrid.remove();
