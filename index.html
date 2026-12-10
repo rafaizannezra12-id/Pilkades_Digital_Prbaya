@@ -1061,6 +1061,9 @@
     location.href = TEMPLATE_APP_URL;
   }
 
+  // Expose the transition function for the login handler in the next script block.
+  window.lanjutKeAplikasiPetugas = lanjutKeAplikasiPetugas;
+
   function tampilkanModalLoginPetugas() {
     tutupModalLoginPetugas();
 
@@ -1932,7 +1935,10 @@
         ? "kpps" : "office";
       const account = Object.assign({}, profile, { mode: mode });
       if (errBox) errBox.style.display = "none";
-      lanjutKeAplikasiPetugas(account, mode);
+      if (typeof window.lanjutKeAplikasiPetugas !== "function") {
+        throw new Error("Fungsi perpindahan ke aplikasi belum tersedia. Muat ulang halaman.");
+      }
+      window.lanjutKeAplikasiPetugas(account, mode);
     } catch (error) {
       console.error("Login petugas username:", error);
       sessionStorage.removeItem("pilkades_session_token");
