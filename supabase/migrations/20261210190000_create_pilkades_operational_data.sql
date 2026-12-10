@@ -47,9 +47,12 @@ alter table public.pilkades_operational_data_audit force row level security;
 
 revoke all on table public.pilkades_operational_data from anon, authenticated;
 revoke all on table public.pilkades_operational_data_audit from anon, authenticated;
-grant all on table public.pilkades_operational_data to service_role;
-grant all on table public.pilkades_operational_data_audit to service_role;
-grant usage, select on sequence public.pilkades_operational_data_audit_id_seq to service_role;
+-- Edge Function hanya perlu membaca tabel data; seluruh penulisan melalui RPC.
+revoke all on table public.pilkades_operational_data from service_role;
+grant select on table public.pilkades_operational_data to service_role;
+-- Audit bersifat append-only bagi aplikasi: service_role hanya boleh membaca.
+revoke all on table public.pilkades_operational_data_audit from service_role;
+grant select on table public.pilkades_operational_data_audit to service_role;
 
 -- Semua penulisan dilakukan atomik di database. expected_version wajib dikirim
 -- oleh klien; nilai 0 hanya untuk record yang belum pernah dibuat.
