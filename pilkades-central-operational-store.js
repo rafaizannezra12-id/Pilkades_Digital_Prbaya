@@ -84,7 +84,10 @@
     dptJurnalRows = unpack(results[5], "dpt_jurnal");
     quickCountMap = {};
     unpack(results[6], "quick_count").forEach(function (row) {
-      if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = row.hasil && typeof row.hasil === "object" ? row.hasil : {};
+      if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = {
+        hasil: row.hasil && typeof row.hasil === "object" ? row.hasil : {},
+        jadwal: row.jadwal && typeof row.jadwal === "object" ? row.jadwal : {}
+      };
     });
     if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
     ready = true;
@@ -102,14 +105,40 @@
         });
       };
     }
-    w.monitoringMuatSemuaHasilSuara = function () { return Object.assign({}, quickCountMap); };
+    w.monitoringMuatSemuaHasilSuara = function () {
+      var out = {};
+      Object.keys(quickCountMap).forEach(function (key) { out[key] = Object.assign({}, quickCountMap[key].hasil || {}); });
+      return out;
+    };
+    w.monitoringMuatPengaturan = function () {
+      var out = {};
+      Object.keys(quickCountMap).forEach(function (key) { out[key] = Object.assign({}, quickCountMap[key].jadwal || {}); });
+      return out;
+    };
+    w.monitoringSimpanPengaturan = async function (settings) {
+      try {
+        for (var key of Object.keys(settings || {})) {
+          var old = quickCountMap[key] || { hasil: {}, jadwal: {} };
+          var next = { tpsId: key, hasil: old.hasil || {}, jadwal: Object.assign({}, settings[key] || {}) };
+          await api.write("quick_count", key, next);
+          quickCountMap[key] = { hasil: next.hasil, jadwal: next.jadwal };
+        }
+        return true;
+      } catch (err) {
+        console.error("Penyimpanan jadwal monitoring pusat gagal:", err);
+        if (typeof toast === "function") toast("Gagal menyimpan jadwal ke server: " + err.message);
+        return false;
+      }
+    };
     w.monitoringSimpanHasilSuara = async function (tpsId, hasil) {
       var key = String(tpsId || "").trim();
       if (!key) return false;
       try {
+        var old = quickCountMap[key] || { hasil: {}, jadwal: {} };
         var value = hasil && typeof hasil === "object" ? Object.assign({}, hasil) : {};
-        await api.write("quick_count", key, { tpsId: key, hasil: value });
-        quickCountMap[key] = value;
+        var next = { tpsId: key, hasil: value, jadwal: old.jadwal || {} };
+        await api.write("quick_count", key, next);
+        quickCountMap[key] = { hasil: value, jadwal: next.jadwal };
         return true;
       } catch (err) {
         console.error("Penyimpanan Quick Count pusat gagal:", err);
