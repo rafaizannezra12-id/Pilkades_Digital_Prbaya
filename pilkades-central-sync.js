@@ -339,13 +339,41 @@
     return { pushed: writes.length, pulled: pulls.length, total: fresh.length };
   }
 
-  async function runSync() {
+  var activeDatasets = [];
+  function datasetsForPage(pageName) {
+    var p = String(pageName || "").trim();
+    var map = {
+      "Pendataan Pemilih (DPS)": ["dps", "hasil_pendataan"],
+      "Database DPS": ["dps", "hasil_pendataan"],
+      "Rekap DPS": ["dps", "hasil_pendataan"],
+      "Daftar Pemilih (DPT)": ["dpt_aktif", "dpt_arsip", "dpt_riwayat", "dpt_jurnal"],
+      "Data Calon Kepala Desa": ["data_calon"],
+      "Data Petugas KPPS": ["penugasan_petugas"],
+      "Data TPS": ["daftar_tps"],
+      "Quick Count": ["quick_count", "data_calon", "daftar_tps"],
+      "Penghitungan Suara": ["quick_count", "data_calon", "daftar_tps"],
+      "Rekapitulasi Suara": ["quick_count", "data_calon", "daftar_tps"]
+    };
+    return map[p] || [];
+  }
+  function currentPageName() {
+    try {
+      if (typeof window.__pilkadesCurrentPage === "function") return window.__pilkadesCurrentPage();
+      var crumb = document.getElementById("crumb");
+      return crumb ? crumb.textContent.trim() : "";
+    } catch (_) { return ""; }
+  }
+  async function runSync(requestedDatasets) {
     if (BUSY) return;
     if (!isOfficeAdmin()) { setStatus("Login Admin/Panitia diperlukan", true); return; }
+    var names = Array.isArray(requestedDatasets) ? requestedDatasets.slice() : activeDatasets.slice();
+    names = names.filter(function (name, index) {
+      return ["dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat", "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count"].indexOf(name) >= 0 && names.indexOf(name) === index;
+    });
+    if (!names.length) { setStatus("Tidak ada dataset untuk halaman ini.", false); return; }
     BUSY = true;
-    setStatus("Mengambil data pusat…", false);
+    setStatus("Mengambil data halaman…", false);
     try {
-      var names = ["dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat", "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count"];
       var summary = [], failures = [], totalPulled = 0;
       for (var i = 0; i < names.length; i++) {
         try {
@@ -358,7 +386,7 @@
           console.error("Sinkronisasi dataset " + names[i] + ":", datasetError);
         }
       }
-      var message = "Sinkron selesai · " + summary.join(" | ");
+      var message = "Sinkron halaman selesai · " + summary.join(" | ");
       if (failures.length) message += " · Perlu pemeriksaan: " + failures.join("; ");
       setStatus(message, failures.length > 0);
       var reloadKey = "PILKADES_CENTRAL_SYNC_RELOAD_PENDING";
@@ -376,6 +404,14 @@
       console.error("Pilkades central sync:", err);
     } finally { BUSY = false; }
   }
+  function onPageChanged(pageName) {
+    activeDatasets = datasetsForPage(pageName);
+    if (!activeDatasets.length) {
+      setStatus("Sinkronisasi menunggu halaman data.", false);
+      return;
+    }
+    runSync(activeDatasets);
+  }
 
   function installUi() {
     if (!document.body || !isOfficeAdmin() || document.getElementById("pilkadesCentralSyncButton")) return;
@@ -386,14 +422,13 @@
     var button = document.createElement("button");
     button.id = "pilkadesCentralSyncButton"; button.type = "button"; button.textContent = "Sinkronkan";
     button.style.cssText = "border:0;border-radius:7px;background:#245fb5;color:#fff;padding:8px 11px;font-weight:700;cursor:pointer";
-    button.addEventListener("click", runSync);
+    button.addEventListener("click", function () { runSync(activeDatasets); });
     var status = document.createElement("span"); status.id = "pilkadesCentralSyncStatus"; status.textContent = "Sinkronisasi pusat siap";
     wrap.appendChild(button); wrap.appendChild(status); document.body.appendChild(wrap);
-    // Sinkronisasi penuh hanya saat sesi Admin siap dan berkala tiap 5 menit.
-    // Tab tersembunyi tidak melakukan pembacaan seluruh dataset.
-    runSync();
+    // Sinkronkan hanya dataset yang terkait halaman aktif.
+    onPageChanged(currentPageName());
     if (!timer) timer = setInterval(function () {
-      if (!document.hidden && isOfficeAdmin()) runSync();
+      if (!document.hidden && isOfficeAdmin() && activeDatasets.length) runSync(activeDatasets);
     }, 300000);
   }
   function boot() {
@@ -419,6 +454,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
   window.addEventListener("pilkades:session-ready", installUi);
+  window.addEventListener("pilkades:page-changed", function (event) { onPageChanged(event && event.detail && event.detail.page || currentPageName()); });
   window.addEventListener("pageshow", installUi);
   window.addEventListener("focus", installUi);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) installUi(); });
