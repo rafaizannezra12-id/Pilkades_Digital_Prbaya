@@ -63,9 +63,12 @@ Deno.serve(async (req: Request) => {
             const countValue = Number(suara);
             if (!Number.isFinite(countValue) || countValue < 0) continue;
             flattened.push({
-              tps_id: value.tpsId,
-              calon_nomor: nomor,
-              suara: countValue,
+              record_key: String(row.record_key) + ":" + nomor,
+              data: {
+                tps_id: value.tpsId,
+                calon_nomor: nomor,
+                suara: countValue,
+              },
               updated_at: row.updated_at,
             });
           }
