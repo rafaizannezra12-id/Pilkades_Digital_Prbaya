@@ -2182,9 +2182,15 @@ function tampilkanDataPerangkatKamera(){
     </div>
     ${kartu}`;
 }
-const DPTB_STORAGE_KEY='pilkades_dptb_v1';
-function dptbAmbil(){try{const x=JSON.parse(localStorage.getItem(DPTB_STORAGE_KEY)||'[]');return Array.isArray(x)?x:[];}catch(e){return [];}}
-function dptbSimpan(list){try{localStorage.setItem(DPTB_STORAGE_KEY,JSON.stringify(list));return true;}catch(e){alert('Data DPTb gagal disimpan pada perangkat ini.');return false;}}
+function dptbAmbil(){
+  return window.PilkadesCentralOperationalStore
+    ? window.PilkadesCentralOperationalStore.getDptb()
+    : [];
+}
+async function dptbSimpan(records){
+  if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) throw new Error("Penyimpanan DPTb belum siap.");
+  return window.PilkadesCentralOperationalStore.saveDptb(records);
+}
 function dptbBukaForm(id=null){
   const box=document.getElementById('dptbForm');
   if(!box)return;
