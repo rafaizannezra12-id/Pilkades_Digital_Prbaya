@@ -99,7 +99,7 @@
     return true;
   }
   function getCorrections() {
-    return dptRiwayatRows.filter(function (row) { return row && row.record_type === "koreksi"; }).map(function (row) {
+    return dptCorrectionsRows.map(function (row) {
       var copy = Object.assign({}, row);
       delete copy.record_type;
       return copy;
@@ -107,10 +107,25 @@
   }
   async function saveCorrections(records) {
     if (!Array.isArray(records)) throw new Error("Daftar koreksi tidak valid.");
-    var other = dptRiwayatRows.filter(function (row) { return !row || row.record_type !== "koreksi"; });
-    var next = other.concat(records.map(function (row) { return Object.assign({ record_type: "koreksi" }, row); }));
-    await replace("dpt_riwayat", next);
-    dptRiwayatRows = next;
+    var rows = await api.listAll("dpt_koreksi", { pageSize: 400 });
+    var existing = new Map(rows.map(function (row) { return [String(row.record_key), row]; }));
+    var user = w.currentUser || w.activeUser || {};
+    var isKpps = String(user.mode || "").toLowerCase() === "kpps";
+    for (var i = 0; i < records.length; i++) {
+      var item = records[i], key = String(item && item.id || "").trim();
+      if (!key) throw new Error("Pengajuan koreksi tanpa ID tidak dapat disimpan.");
+      var data = Object.assign({ record_type: "koreksi" }, item);
+      var prior = existing.get(key);
+      if (prior) {
+        if (isKpps && JSON.stringify(prior.data) !== JSON.stringify(data)) {
+          throw new Error("KPPS hanya dapat mengajukan koreksi baru, bukan mengubah pengajuan yang sudah ada.");
+        }
+        if (JSON.stringify(prior.data) === JSON.stringify(data)) continue;
+      }
+      await api.write("dpt_koreksi", key, data);
+      existing.set(key, { record_key: key, data: data });
+    }
+    dptCorrectionsRows = Array.from(existing.values()).map(function (row) { return row.data; });
     return true;
   }
   async function saveQuickCount(tpsId, hasil) {
