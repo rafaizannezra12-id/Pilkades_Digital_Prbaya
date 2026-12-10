@@ -2,13 +2,13 @@
 
 Repository ini menyiapkan jalur deployment Supabase agar migrasi dan Edge Function tidak perlu ditempel manual ke SQL Editor.
 
-## Pengamanan yang berlaku
+## Pengamanan deployment
 
 - Workflow hanya berjalan saat diminta melalui GitHub Actions.
-- Job memakai GitHub Environment bernama `supabase-production`; aktifkan required reviewers pada environment tersebut agar deployment menunggu persetujuan.
+- Job memakai GitHub Environment bernama `supabase-production`; aktifkan required reviewers agar deployment menunggu persetujuan.
 - Tahap awal selalu menjalankan `supabase db push --dry-run`.
-- Migrasi database dan deployment masing-masing Edge Function default-nya NONAKTIF. Aktifkan hanya setelah rencana migrasi dan kode ditinjau.
-- Tidak ada service-role key di frontend atau repository.
+- Migrasi database dan deployment Edge Function default-nya NONAKTIF. Aktifkan hanya setelah rencana migrasi dan kode ditinjau.
+- Service-role key hanya digunakan server-side, tidak ditanam dalam HTML atau repository.
 
 ## Pengaturan satu kali di GitHub
 
@@ -20,25 +20,29 @@ Tambahkan tiga Repository Secrets:
 
 Lalu buat GitHub Environment `supabase-production` dan aktifkan Required reviewers.
 
-## Menjalankan
+## Menjalankan pemeriksaan
 
 GitHub → Actions → Supabase Deploy → Run workflow.
 
-Untuk pemeriksaan pertama, biarkan ketiga pilihan deployment bernilai `false`. Workflow hanya memeriksa rencana migrasi dan tidak mengubah database atau Edge Function.
+Untuk pemeriksaan pertama, biarkan seluruh pilihan deployment bernilai `false`. Workflow hanya memeriksa rencana migrasi dan tidak mengubah database atau Edge Function.
 
-## Catatan sebelum deployment pertama
+## Fondasi sinkronisasi data pusat
 
-Migrasi yang sudah pernah dijalankan manual di Supabase mungkin belum tercatat dalam tabel histori migrasi Supabase CLI. Jangan memilih `apply_migrations=true` sebelum histori migrasi remote dicocokkan dengan kondisi database produksi. Workflow ini adalah fondasi deployment; workflow ini belum memindahkan penyimpanan aplikasi browser ke tabel pusat.
+Migrasi `20261210190000_create_pilkades_operational_data.sql` dan Edge Function `pilkades-data-sync` menyiapkan penyimpanan pusat tanpa memindahkan atau menghapus data browser.
 
+- Tabel pusat menyimpan JSONB per dataset dan kunci record.
+- Setiap record memiliki `version` dan `is_deleted`.
+- Setiap insert, update, dan penghapusan lunak dicatat pada `pilkades_operational_data_audit` dengan data sebelum/sesudah, versi, aktor, dan waktu.
+- Penulisan menggunakan fungsi database atomik `pilkades_sync_write`. Klien wajib mengirim `expected_version`; record baru memakai versi 0. Versi yang tidak cocok dikembalikan sebagai konflik, bukan ditimpa.
+- Penghapusan adalah soft delete: record ditandai tidak aktif, bukan dihapus permanen. Riwayat audit tetap tersimpan.
+- Edge Function memeriksa hash token pada `petugas_sesi`, masa berlaku sesi, status akun, dan peran yang cocok persis. Tahap awal hanya Admin/Panitia.
+- Batas permintaan 1 MB dan batch 200 record. Pembacaan daftar mengecualikan record yang sudah dihapus lunak.
 
-## Fondasi sinkronisasi data pusat (tahap awal)
+## Catatan keselamatan sebelum produksi
 
-Ditambahkan migrasi `20261210_create_pilkades_operational_data.sql` dan Edge Function `pilkades-data-sync`.
-
-- Tabel pusat `pilkades_operational_data` menyimpan record JSONB per dataset dan kunci record; migrasi tidak menyalin, menghapus, atau mengubah data browser yang sudah ada.
-- RLS aktif dan akses tabel dicabut dari `anon`/ `authenticated`; hanya Edge Function dengan service role yang dapat mengakses tabel.
-- Edge Function memeriksa token sesi custom dari `petugas_sesi`, memastikan akun aktif, dan pada tahap awal hanya mengizinkan Admin/Panitia.
-- Mendukung baca berhalaman, baca satu record, upsert batch (maksimal 200), dan hapus batch (maksimal 200).
-- Deployment fungsi tersedia melalui input `deploy_sync_function`, default `false`.
-
-**Peringatan:** ini belum mengaktifkan sinkronisasi otomatis di HTML dan belum memigrasikan data lokal. Jangan aktifkan sinkronisasi publik atau akun Pantarlih/KPPS sebelum pemetaan izin dusun/TPS, strategi konflik versi, dan uji pemulihan data selesai. Untuk migrasi pertama, cocokkan histori migrasi Supabase terlebih dahulu.
+1. Migrasi bernama dengan versi timestamp unik; dua migrasi lama di repository menggunakan prefix `20261210`, sehingga migrasi penyimpanan pusat memakai prefix berbeda `20261210190000`.
+2. Migrasi remote harus diperiksa/dicocokkan dahulu. Jangan memilih `apply_migrations=true` jika histori migrasi Supabase belum diverifikasi.
+3. Fondasi ini belum mengaktifkan sinkronisasi otomatis di HTML dan belum memigrasikan data lokal.
+4. Belum ada akses Pantarlih/KPPS. Pemetaan izin dusun/TPS dan uji pemulihan harus diselesaikan sebelum peran tersebut dibuka.
+5. Sebelum HTML memakai API ini, implementasikan penanganan konflik versi: muat versi terbaru, bandingkan, dan minta keputusan jika ada konflik. Jangan otomatis mengulang penulisan dengan versi baru karena dapat menimpa perubahan perangkat lain.
+6. Jangan deploy fungsi atau migrasi ke proyek produksi sebelum dry-run dan pemeriksaan histori migrasi selesai.
