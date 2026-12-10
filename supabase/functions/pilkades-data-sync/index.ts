@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
     if (sessionError || !session) return reply({ error: "Sesi tidak valid atau telah berakhir." }, 401);
 
     const { data: caller, error: callerError } = await db.from("petugas")
-      .select("id, nama, peran, status, wilayah")
+      .select("id, nama, peran, mode, status, wilayah")
       .eq("id", session.petugas_id)
       .maybeSingle();
     if (callerError || !caller || String(caller.status || "").trim().toLowerCase() !== "aktif") {
@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
 
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
     const isAdminPanitia = ALLOWED_ROLES.has(role);
-    const isKpps = KPPS_ROLES.has(role);
+    const isKpps = KPPS_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "kpps";
     if (!isAdminPanitia && !isKpps) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
