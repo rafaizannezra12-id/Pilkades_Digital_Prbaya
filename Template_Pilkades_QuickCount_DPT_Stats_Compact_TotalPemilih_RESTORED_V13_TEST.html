@@ -3571,9 +3571,11 @@ async function dptGenerateKonfirmasi(){
   if(!confirm("Ganti seluruh hasil Generate-DPT sebelumnya dengan "+draft.siap.length.toLocaleString("id-ID")+
       " pemilih dari hasil pendataan terbaru?\n\nData DPTb, arsip, dan riwayat tetap dipertahankan."))return;
 
+  var previousDpt=null;
   try{
     if(!loadDptData())throw new Error("Data DPT utama belum siap.");
 
+    previousDpt=daftarDptData.slice();
     var hasilGenerate=draft.siap.map(function(x){
       return Object.assign({},x);
     });
@@ -3600,7 +3602,13 @@ async function dptGenerateKonfirmasi(){
       alert(hasilGenerate.length.toLocaleString("id-ID")+" pemilih berhasil menggantikan hasil Generate-DPT sebelumnya.");
     }
   }catch(err){
-    alert("Generate-DPT gagal disimpan: "+(err.message||err));
+    var rollbackOk=true;
+    if(previousDpt){
+      daftarDptData=previousDpt;
+      rollbackOk=await saveDptData();
+    }
+    alert("Generate-DPT gagal disimpan: "+(err.message||err)+
+      (previousDpt?(rollbackOk?"\nData DPT sebelumnya dipulihkan.":"\nPemulihan otomatis belum terverifikasi; muat ulang dan periksa data DPT."):""));
   }
 }
 function tampilkanHalamanDaftarDPT(){
