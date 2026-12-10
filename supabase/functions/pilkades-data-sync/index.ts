@@ -128,7 +128,10 @@ Deno.serve(async (req: Request) => {
       let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at", { count: "exact" })
         .eq("dataset_key", dataset);
-      if (isKpps && assignedTpsId) query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
+      if (isKpps && assignedTpsId) {
+        query = query.eq("is_deleted", false);
+        query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
+      }
       const { data, error, count } = await query.order("record_key", { ascending: true })
         .range(offset, offset + limit - 1);
       if (error) return reply({ error: "Gagal membaca dataset." }, 500);
