@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - "supabase/functions/pilkades-public-data/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
       - ".github/workflows/supabase-deploy.yml"
   workflow_dispatch:
     inputs:
@@ -24,12 +26,22 @@ on:
         type: boolean
         default: false
       deploy_sync_function:
-        description: "Deploy Edge Function pilkades-data-sync (akses awal hanya Admin/Panitia)"
+        description: "Deploy Edge Function pilkades-data-sync (Admin/Panitia dan pembatasan TPS KPPS)"
         required: true
         type: boolean
         default: false
       deploy_public_data_function:
         description: "Deploy Edge Function pilkades-public-data (hanya data publik yang disaring)"
+        required: true
+        type: boolean
+        default: false
+      deploy_media_function:
+        description: "Deploy Edge Function pilkades-media-storage untuk file calon"
+        required: true
+        type: boolean
+        default: false
+      deploy_public_vote_function:
+        description: "Deploy Edge Function pilkades-public-vote untuk polling publik"
         required: true
         type: boolean
         default: false
@@ -68,7 +80,7 @@ jobs:
           test -n "$SUPABASE_DB_PASSWORD" || (echo "::error::Secret SUPABASE_DB_PASSWORD belum diatur"; exit 1)
 
       - name: Check migration plan (no database changes)
-        if: ${{ inputs.apply_migrations }}
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
@@ -104,6 +116,20 @@ jobs:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: supabase functions deploy pilkades-data-sync --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
 
+
+      - name: Deploy candidate media storage function (explicit opt-in)
+        if: ${{ inputs.deploy_media_function }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pilkades-media-storage --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+
+      - name: Deploy public vote function (explicit opt-in)
+        if: ${{ inputs.deploy_public_vote_function }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pilkades-public-vote --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
 
       - name: Deploy public data function after merge to main
         if: ${{ github.event_name == 'push' }}

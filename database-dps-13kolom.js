@@ -31,11 +31,8 @@
     klpDusun: "130px"
   };
 
-  var DPS_DB_NAME = "PILKADES_DATABASE_DPS_V1";
-  var DPS_DB_STORE = "data";
-  var DPS_DB_KEY = "current";
-  var dpsDatabase = null;
   var persistenceReady = false;
+  var dpsRemoteRows = new Map();
 
   var store = {
     main: [],
@@ -48,103 +45,124 @@
   window.__dbDpsCorrections = store.corrections;
   window.__dbDpsDuplicates = store.duplicates;
 
-  function openDpsDatabase() {
-    return new Promise(function(resolve, reject) {
-      var request = indexedDB.open(DPS_DB_NAME, 1);
-
-      request.onupgradeneeded = function(event) {
-        var db = event.target.result;
-        if (!db.objectStoreNames.contains(DPS_DB_STORE)) {
-          db.createObjectStore(DPS_DB_STORE);
-        }
-      };
-
-      request.onsuccess = function() {
-        dpsDatabase = request.result;
-        resolve(dpsDatabase);
-      };
-
-      request.onerror = function() {
-        reject(request.error || new Error("Gagal membuka IndexedDB."));
-      };
-
-      request.onblocked = function() {
-        reject(new Error("Pembukaan database terhalang tab lain."));
-      };
-    });
+  function stableDps(value) {
+    if (Array.isArray(value)) return value.map(stableDps);
+    if (value && typeof value === "object") {
+      var out = {};
+      Object.keys(value).sort().forEach(function(key){ out[key] = stableDps(value[key]); });
+      return out;
+    }
+    return value;
+  }
+  function sameDps(a,b) {
+    return JSON.stringify(stableDps(a)) === JSON.stringify(stableDps(b));
   }
 
-  function readPersisted() {
-    return new Promise(function(resolve, reject) {
-      try {
-        var tx = dpsDatabase.transaction([DPS_DB_STORE], "readonly");
-        var request = tx.objectStore(DPS_DB_STORE).get(DPS_DB_KEY);
-
-        request.onsuccess = function() {
-          resolve(request.result || null);
-        };
-
-        request.onerror = function() {
-          reject(request.error || new Error("Gagal membaca data DPS."));
-        };
-
-        tx.onerror = function() {
-          reject(tx.error || new Error("Transaksi pembacaan gagal."));
-        };
-      } catch (err) {
-        reject(err);
-      }
+  function dpsRowsFromStore(nextStore) {
+    var out = [{ record_key: "meta:current", data: { kind: "meta", fileName: nextStore.fileName || "Impor terakhir", savedAt: nextStore.savedAt || new Date().toISOString() } }];
+    ["main", "corrections", "duplicates"].forEach(function(kind) {
+      var rows = Array.isArray(nextStore[kind]) ? nextStore[kind] : [];
+      rows.forEach(function(row, index) {
+        out.push({
+          record_key: kind + ":" + String(index + 1).padStart(7, "0"),
+          data: { kind: kind, index: index + 1, row: row }
+        });
+      });
     });
+    return out;
   }
 
-  function savePersisted(nextStore) {
-    return new Promise(function(resolve, reject) {
-      try {
-        var tx = dpsDatabase.transaction([DPS_DB_STORE], "readwrite");
-        tx.objectStore(DPS_DB_STORE).put(nextStore, DPS_DB_KEY);
-
-        tx.oncomplete = function() {
-          resolve(true);
-        };
-
-        tx.onerror = function() {
-          reject(tx.error || new Error("Penyimpanan data DPS gagal."));
-        };
-
-        tx.onabort = function() {
-          reject(tx.error || new Error("Penyimpanan data DPS dibatalkan."));
-        };
-      } catch (err) {
-        reject(err);
+  async function savePersisted(nextStore) {
+    if (!window.PilkadesSupabaseData) throw new Error("API Supabase belum tersedia.");
+    if (!persistenceReady) throw new Error("Database DPS pusat belum siap.");
+    var next = dpsRowsFromStore(nextStore);
+    var nextMap = new Map(next.map(function(row){ return [String(row.record_key), row]; }));
+    var writes = [];
+    next.forEach(function(item) {
+      var prior = dpsRemoteRows.get(String(item.record_key));
+      if (!prior || prior.is_deleted || !sameDps(prior.data, item.data)) {
+        writes.push({
+          record_key: item.record_key,
+          expected_version: prior ? Number(prior.version) : 0,
+          data: item.data
+        });
       }
     });
+    for (var i = 0; i < writes.length; i += 200) {
+      var result = await window.PilkadesSupabaseData.writeBatch("dps", writes.slice(i, i + 200));
+      if (result.conflict_count) throw new Error("Konflik saat menyimpan batch Database DPS.");
+      (result.saved || []).forEach(function(row) {
+        var key = String(row.record_key);
+        var item = nextMap.get(key);
+        dpsRemoteRows.set(key, { record_key: key, data: item ? item.data : null, version: Number(row.version) || 1, is_deleted: false });
+      });
+    }
+    var removals = [];
+    dpsRemoteRows.forEach(function(prior, key) {
+      if (!nextMap.has(key)) removals.push({ record_key: key, expected_version: Number(prior.version) || 0 });
+    });
+    for (var j = 0; j < removals.length; j += 200) {
+      var batch = removals.slice(j, j + 200);
+      var deleted = await window.PilkadesSupabaseData.request({ action: "delete", dataset: "dps", records: batch });
+      if (deleted.conflict_count) throw new Error("Konflik saat menghapus baris DPS lama.");
+      (deleted.saved || []).forEach(function(row) {
+        var key = String(row.record_key);
+        var prior = dpsRemoteRows.get(key) || {};
+        dpsRemoteRows.set(key, {
+          record_key: key,
+          data: prior.data || null,
+          version: Number(row.version) || Number(prior.version) || 0,
+          is_deleted: true
+        });
+      });
+    }
+    return true;
   }
 
   async function initializeDpsPersistence() {
     try {
-      await openDpsDatabase();
-      var saved = await readPersisted();
-
-      if (saved && Array.isArray(saved.main)) {
+      if (!window.PilkadesSupabaseData ||
+          !sessionStorage.getItem("pilkades_session_token")) return false;
+      var activeUser = window.currentUser || window.activeUser || {};
+      if (String(activeUser.mode || "").toLowerCase() === "kpps") return false;
+      var savedRows = await window.PilkadesSupabaseData.listAll("dps", { pageSize: 500 });
+      dpsRemoteRows = new Map((savedRows || []).filter(function(row){ return !!row; }).map(function(row){ return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
+      var legacy = savedRows.find(function(row){ return row && !row.is_deleted && row.record_key === "current" && row.data; });
+      if (legacy && Array.isArray(legacy.data.main)) {
         store = {
-          main: saved.main,
-          corrections: Array.isArray(saved.corrections) ? saved.corrections : [],
-          duplicates: Array.isArray(saved.duplicates) ? saved.duplicates : [],
-          fileName: saved.fileName || "Impor terakhir"
+          main: legacy.data.main,
+          corrections: Array.isArray(legacy.data.corrections) ? legacy.data.corrections : [],
+          duplicates: Array.isArray(legacy.data.duplicates) ? legacy.data.duplicates : [],
+          fileName: legacy.data.fileName || "Impor terakhir"
+        };
+      } else {
+        var sorted = savedRows.filter(function(row){ return row && !row.is_deleted && row.data && row.data.kind; });
+        function readKind(kind) {
+          return sorted.filter(function(row){ return row.data.kind === kind && row.data.row; })
+            .sort(function(a,b){ return Number(a.data.index) - Number(b.data.index); })
+            .map(function(row){ return row.data.row; });
+        }
+        var meta = sorted.find(function(row){ return row.data.kind === "meta"; });
+        store = {
+          main: readKind("main"),
+          corrections: readKind("corrections"),
+          duplicates: readKind("duplicates"),
+          fileName: meta && meta.data.fileName || "Belum ada impor"
         };
       }
+      window.__dbDpsRows = store.main;
+      window.__dbDpsCorrections = store.corrections;
+      window.__dbDpsDuplicates = store.duplicates;
+      persistenceReady = true;
+      window.dispatchEvent(new Event("dpsDatabaseReady"));
+      syncDbDpsView();
+      return true;
     } catch (err) {
-      state.notice = "Gagal memuat penyimpanan Database DPS: " +
-        (err.message || String(err));
+      persistenceReady = false;
+      state.notice = "Gagal memuat Database DPS dari Supabase: " + (err.message || String(err));
+      window.dispatchEvent(new Event("dpsDatabaseReady"));
+      return false;
     }
-
-    window.__dbDpsRows = store.main;
-    window.__dbDpsCorrections = store.corrections;
-    window.__dbDpsDuplicates = store.duplicates;
-
-    persistenceReady = true;
-    window.dispatchEvent(new Event('dpsDatabaseReady'));
-    syncDbDpsView();
   }
   var state = {
     tab: "main",
@@ -487,7 +505,7 @@
     };
 
     try {
-      if (!persistenceReady || !dpsDatabase) {
+      if (!persistenceReady) {
         throw new Error("Penyimpanan Database DPS belum siap.");
       }
 
@@ -768,7 +786,7 @@
     setTimeout(syncDbDpsView, 400);
   }
 
-  initializeDpsPersistence();
+  window.addEventListener("pilkadesSessionReady", initializeDpsPersistence);
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", attachDbDpsObserver);

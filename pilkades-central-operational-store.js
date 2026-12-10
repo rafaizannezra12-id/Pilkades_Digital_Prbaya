@@ -1,0 +1,422 @@
+(function (w) {
+  "use strict";
+  if (w.PilkadesCentralOperationalStore) return;
+  var api = w.PilkadesSupabaseData;
+  var versions = { daftar_tps: new Map(), dptb: new Map(), dpt_aktif: new Map() };
+  var dptActiveMap = new Map();
+  var ready = false;
+  var initializing = null;
+  var initializedToken = "";
+  var dptbRows = [];
+  var dptbMap = new Map();
+  var dptArsipRows = [];
+  var dptRiwayatRows = [];
+  var dptJurnalRows = [];
+  var dptCorrectionsRows = [];
+  var quickCountMap = {};
+  var pendataanState = { logs: {}, dp4Baru: [] };
+  var assignmentState = null;
+
+  function stableValue(value) {
+    if (Array.isArray(value)) return value.map(stableValue);
+    if (value && typeof value === "object") {
+      var out = {};
+      Object.keys(value).sort().forEach(function (key) { out[key] = stableValue(value[key]); });
+      return out;
+    }
+    return value;
+  }
+  function sameValue(a, b) {
+    return JSON.stringify(stableValue(a)) === JSON.stringify(stableValue(b));
+  }
+  function keyOf(row) {
+    return String(row && row.id != null ? row.id : "").trim();
+  }
+  function unpack(rows, dataset) {
+    var map = new Map();
+    (rows || []).forEach(function (row) {
+      if (!row) return;
+      map.set(String(row.record_key), Number(row.version) || 0);
+    });
+    versions[dataset] = map;
+    return (rows || []).filter(function (row) {
+      return row && !row.is_deleted && row.data && typeof row.data === "object";
+    }).map(function (row) { return row.data; });
+  }
+  async function replaceCachedDataset(dataset, records, cache) {
+    if (!Array.isArray(records)) throw new Error("Format data tidak valid.");
+    var next = new Map();
+    records.forEach(function (record) {
+      var key = keyOf(record);
+      if (!key) throw new Error("Ada data tanpa ID permanen.");
+      if (next.has(key)) throw new Error("ID data ganda: " + key);
+      next.set(key, record);
+    });
+    var writes = [];
+    next.forEach(function (record, key) {
+      var prior = cache.get(key);
+      if (!prior || prior.is_deleted || !sameValue(prior.data, record)) {
+        writes.push({ record_key: key, expected_version: prior ? Number(prior.version) : 0, data: record });
+      }
+    });
+    for (var i = 0; i < writes.length; i += 200) {
+      var result = await api.writeBatch(dataset, writes.slice(i, i + 200));
+      if (result.conflict_count) throw new Error("Konflik penyimpanan " + dataset + ". Muat ulang data sebelum mencoba lagi.");
+      (result.saved || []).forEach(function (row) {
+        cache.set(String(row.record_key), {
+          record_key: String(row.record_key),
+          data: row.data || next.get(String(row.record_key)),
+          version: Number(row.version) || 1,
+          is_deleted: false
+        });
+      });
+    }
+    var removals = [];
+    cache.forEach(function (prior, key) {
+      if (!next.has(key) && !prior.is_deleted) removals.push({ record_key: key, expected_version: Number(prior.version) || 0 });
+    });
+    for (var j = 0; j < removals.length; j += 200) {
+      var batch = removals.slice(j, j + 200);
+      var deleted = await api.request({ action: "delete", dataset: dataset, records: batch });
+      if (deleted.conflict_count) throw new Error("Konflik penghapusan " + dataset + ".");
+      (deleted.saved || []).forEach(function(row) {
+        var key = String(row.record_key);
+        var prior = cache.get(key) || { record_key: key, data: {}, version: 0 };
+        cache.set(key, { record_key: key, data: prior.data, version: Number(row.version) || prior.version, is_deleted: true });
+      });
+    }
+    next.forEach(function (record, key) {
+      if (!cache.has(key)) cache.set(key, { record_key: key, data: record, version: 1 });
+    });
+    return true;
+  }
+  async function replace(dataset, records) {
+    if (!ready) throw new Error("Penyimpanan pusat belum siap.");
+    if (dataset === "dpt_aktif") return replaceCachedDataset(dataset, records, dptActiveMap);
+    if (dataset === "dptb") return replaceCachedDataset(dataset, records, dptbMap);
+    if (!Array.isArray(records)) throw new Error("Format data tidak valid.");
+    var oldRows = await api.listAll(dataset, { pageSize: 400 });
+    var old = new Map();
+    oldRows.forEach(function (row) { if (row) old.set(String(row.record_key), row); });
+    var next = new Map();
+    records.forEach(function (record) {
+      var key = keyOf(record);
+      if (!key) throw new Error("Ada data tanpa ID permanen.");
+      if (next.has(key)) throw new Error("ID data ganda: " + key);
+      next.set(key, record);
+    });
+    var writes = [];
+    next.forEach(function (record, key) {
+      var prior = old.get(key);
+      if (!prior || prior.is_deleted || !sameValue(prior.data, record)) {
+        writes.push({
+          record_key: key,
+          expected_version: prior ? Number(prior.version) : 0,
+          data: record
+        });
+      }
+    });
+    for (var i = 0; i < writes.length; i += 200) {
+      var result = await api.writeBatch(dataset, writes.slice(i, i + 200));
+      if (result.conflict_count) throw new Error("Konflik penyimpanan " + dataset + ". Muat ulang data sebelum mencoba lagi.");
+    }
+    var removals = [];
+    old.forEach(function (prior, key) {
+      if (!next.has(key) && !prior.is_deleted) removals.push({ record_key: key, expected_version: Number(prior.version) });
+    });
+    for (var j = 0; j < removals.length; j += 200) {
+      var deleted = await api.request({ action: "delete", dataset: dataset, records: removals.slice(j, j + 200) });
+      if (deleted.conflict_count) throw new Error("Konflik penghapusan " + dataset + ".");
+    }
+    var refreshed = await api.listAll(dataset, { pageSize: 400 });
+    unpack(refreshed, dataset);
+    return true;
+  }
+  async function initialize(user) {
+    var tokenNow = "";
+    try { tokenNow = sessionStorage.getItem("pilkades_session_token") || ""; } catch (_) {}
+    if (ready && initializedToken === tokenNow && tokenNow) return true;
+    if (initializing) return initializing;
+    initializing = initializeOnce(user).finally(function () { initializing = null; });
+    return initializing;
+  }
+  async function initializeOnce(user) {
+    var tokenNow = "";
+    try { tokenNow = sessionStorage.getItem("pilkades_session_token") || ""; } catch (_) {}
+    if (ready && initializedToken === tokenNow && tokenNow) return true;
+    if (ready && initializedToken !== tokenNow) reset();
+    if (!api) throw new Error("Modul Supabase belum dimuat.");
+    var mode = String(user && user.mode || "").toLowerCase();
+    var role = String(user && user.peran || "").trim().toLowerCase();
+    var isKpps = mode === "kpps" || ["kpps", "ketua kpps", "petugas rekap / quick count"].indexOf(role) >= 0;
+    var results = await Promise.all([
+      api.listAll("daftar_tps", { pageSize: 400 }),
+      api.listAll("dptb", { pageSize: 400 }),
+      api.listAll("dpt_aktif", { pageSize: 400 }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 400 }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 400 }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 400 }),
+      api.listAll("quick_count", { pageSize: 400 }),
+      api.listAll("dpt_koreksi", { pageSize: 400 }),
+      isKpps ? Promise.resolve(null) : api.get("hasil_pendataan", "current"),
+      isKpps ? Promise.resolve(null) : api.get("penugasan_petugas", "current")
+    ]);
+    if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
+    dptbRows = unpack(results[1], "dptb");
+    dptbMap = new Map((results[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
+    if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
+    dptActiveMap = new Map((results[2] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
+    dptArsipRows = unpack(results[3], "dpt_arsip");
+    dptRiwayatRows = unpack(results[4], "dpt_riwayat");
+    dptJurnalRows = unpack(results[5], "dpt_jurnal");
+    dptCorrectionsRows = unpack(results[7], "dpt_koreksi");
+    pendataanState = results[8] && results[8].data && typeof results[8].data === "object"
+      ? { logs: results[8].data.logs && typeof results[8].data.logs === "object" ? results[8].data.logs : {}, dp4Baru: Array.isArray(results[8].data.dp4Baru) ? results[8].data.dp4Baru : [] }
+      : { logs: {}, dp4Baru: [] };
+    assignmentState = results[9] && results[9].data && typeof results[9].data === "object" ? results[9].data : null;
+    quickCountMap = {};
+    unpack(results[6], "quick_count").forEach(function (row) {
+      if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = {
+        hasil: row.hasil && typeof row.hasil === "object" ? row.hasil : {},
+        jadwal: row.jadwal && typeof row.jadwal === "object" ? row.jadwal : {}
+      };
+    });
+    if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
+    ready = true;
+    initializedToken = tokenNow;
+    if (typeof w.render === "function") w.render();
+    w.dispatchEvent(new Event("pilkadesCentralStoreReady"));
+    return true;
+  }
+  function packJournal(journal) {
+    var meta = Object.assign({}, journal || {});
+    var active = Array.isArray(meta.aktifSimpan) ? meta.aktifSimpan : [];
+    var archive = Array.isArray(meta.arsipSimpan) ? meta.arsipSimpan : [];
+    var history = Array.isArray(meta.riwayatSimpan) ? meta.riwayatSimpan : [];
+    var removeArchive = Array.isArray(meta.arsipHapus) ? meta.arsipHapus : [];
+    delete meta.aktifSimpan; delete meta.arsipSimpan; delete meta.riwayatSimpan; delete meta.arsipHapus;
+    var out = [{ id: "meta", record_type: "meta", value: meta }];
+    function append(kind, values) {
+      values.forEach(function(value, index) {
+        out.push({ id: kind + ":" + String(index + 1).padStart(7, "0"), record_type: kind, index: index + 1, value: value });
+      });
+    }
+    append("aktif", active); append("arsip", archive); append("riwayat", history); append("hapus-arsip", removeArchive);
+    return out;
+  }
+  function unpackJournal(rows) {
+    var out = { aktifSimpan: [], arsipSimpan: [], riwayatSimpan: [], arsipHapus: [] };
+    (rows || []).forEach(function(row) {
+      if (!row) return;
+      if (row.record_type === "meta" && row.value && typeof row.value === "object") Object.assign(out, row.value);
+      else if (row.record_type === "aktif") out.aktifSimpan.push(row);
+      else if (row.record_type === "arsip") out.arsipSimpan.push(row);
+      else if (row.record_type === "riwayat") out.riwayatSimpan.push(row);
+      else if (row.record_type === "hapus-arsip") out.arsipHapus.push(row.value);
+    });
+    ["aktifSimpan", "arsipSimpan", "riwayatSimpan"].forEach(function(key) {
+      out[key] = out[key].sort(function(a,b){ return Number(a.index)-Number(b.index); }).map(function(row){ return row.value; });
+    });
+    return out;
+  }
+  function getCorrections() {
+    return dptCorrectionsRows.map(function (row) {
+      var copy = Object.assign({}, row);
+      delete copy.record_type;
+      return copy;
+    });
+  }
+  async function saveCorrections(records) {
+    if (!Array.isArray(records)) throw new Error("Daftar koreksi tidak valid.");
+    var rows = await api.listAll("dpt_koreksi", { pageSize: 400 });
+    var existing = new Map(rows.map(function (row) { return [String(row.record_key), row]; }));
+    var user = w.currentUser || w.activeUser || {};
+    var isKpps = String(user.mode || "").toLowerCase() === "kpps";
+    for (var i = 0; i < records.length; i++) {
+      var item = records[i], key = String(item && item.id || "").trim();
+      if (!key) throw new Error("Pengajuan koreksi tanpa ID tidak dapat disimpan.");
+      var data = Object.assign({ record_type: "koreksi" }, item);
+      var prior = existing.get(key);
+      if (prior) {
+        if (isKpps && !sameValue(prior.data, data)) {
+          throw new Error("KPPS hanya dapat mengajukan koreksi baru, bukan mengubah pengajuan yang sudah ada.");
+        }
+        if (!prior.is_deleted && sameValue(prior.data, data)) continue;
+      }
+      await api.write("dpt_koreksi", key, data);
+      existing.set(key, { record_key: key, data: data });
+    }
+    dptCorrectionsRows = Array.from(existing.values()).map(function (row) { return row.data; });
+    return true;
+  }
+  async function saveQuickCount(tpsId, hasil) {
+    var key = String(tpsId || "").trim();
+    if (!key) throw new Error("ID TPS wajib diisi.");
+    var old = quickCountMap[key] || { hasil: {}, jadwal: {} };
+    var next = { tpsId: key, hasil: Object.assign({}, hasil || {}), jadwal: old.jadwal || {} };
+    await api.write("quick_count", key, next);
+    quickCountMap[key] = { hasil: next.hasil, jadwal: next.jadwal };
+    return true;
+  }
+  async function saveSchedules(settings) {
+    for (var key of Object.keys(settings || {})) {
+      var old = quickCountMap[key] || { hasil: {}, jadwal: {} };
+      var next = { tpsId: key, hasil: old.hasil || {}, jadwal: Object.assign({}, settings[key] || {}) };
+      await api.write("quick_count", key, next);
+      quickCountMap[key] = { hasil: next.hasil, jadwal: next.jadwal };
+    }
+    return true;
+  }
+  function reset() {
+    ready = false;
+    initializing = null;
+    initializedToken = "";
+    dptbRows = [];
+    dptbMap = new Map();
+    dptArsipRows = [];
+    dptRiwayatRows = [];
+    dptJurnalRows = [];
+    dptCorrectionsRows = [];
+    dptActiveMap = new Map();
+    quickCountMap = {};
+    pendataanState = { logs: {}, dp4Baru: [] };
+    assignmentState = null;
+    if (typeof daftarTpsData !== "undefined") daftarTpsData = [];
+    if (typeof daftarDptData !== "undefined") daftarDptData = [];
+    if (typeof dptDataSiap !== "undefined") dptDataSiap = false;
+    w.__publikasiConfigCache = null;
+  }
+  function install() {
+    w.loadDaftarTps = function () { return typeof daftarTpsData !== "undefined" ? daftarTpsData : []; };
+    if (typeof saveDaftarTps === "function") {
+      w.saveDaftarTps = function () {
+        return replace("daftar_tps", daftarTpsData).catch(function (err) {
+          console.error("Penyimpanan TPS pusat gagal:", err);
+          if (typeof toast === "function") toast("Gagal menyimpan daftar TPS ke server: " + err.message);
+          return false;
+        });
+      };
+    }
+    w.monitoringMuatSemuaHasilSuara = function () {
+      var out = {};
+      Object.keys(quickCountMap).forEach(function (key) { out[key] = Object.assign({}, quickCountMap[key].hasil || {}); });
+      return out;
+    };
+    w.monitoringMuatPengaturan = function () {
+      var out = {};
+      Object.keys(quickCountMap).forEach(function (key) { out[key] = Object.assign({}, quickCountMap[key].jadwal || {}); });
+      return out;
+    };
+    w.monitoringSimpanPengaturan = async function (settings) {
+      try {
+        for (var key of Object.keys(settings || {})) {
+          var old = quickCountMap[key] || { hasil: {}, jadwal: {} };
+          var next = { tpsId: key, hasil: old.hasil || {}, jadwal: Object.assign({}, settings[key] || {}) };
+          await api.write("quick_count", key, next);
+          quickCountMap[key] = { hasil: next.hasil, jadwal: next.jadwal };
+        }
+        return true;
+      } catch (err) {
+        console.error("Penyimpanan jadwal monitoring pusat gagal:", err);
+        if (typeof toast === "function") toast("Gagal menyimpan jadwal ke server: " + err.message);
+        return false;
+      }
+    };
+    w.monitoringSimpanHasilSuara = async function (tpsId, hasil) {
+      var key = String(tpsId || "").trim();
+      if (!key) return false;
+      try {
+        var old = quickCountMap[key] || { hasil: {}, jadwal: {} };
+        var value = hasil && typeof hasil === "object" ? Object.assign({}, hasil) : {};
+        var next = { tpsId: key, hasil: value, jadwal: old.jadwal || {} };
+        await api.write("quick_count", key, next);
+        quickCountMap[key] = { hasil: value, jadwal: next.jadwal };
+        return true;
+      } catch (err) {
+        console.error("Penyimpanan Quick Count pusat gagal:", err);
+        if (typeof toast === "function") toast("Gagal menyimpan hasil suara ke server: " + err.message);
+        return false;
+      }
+    };
+    w.dptbAmbil = function () { return dptbRows.slice(); };
+    w.saveDptData = async function () {
+      try { return await replace("dpt_aktif", daftarDptData); }
+      catch (err) { console.error("Penyimpanan DPT pusat gagal:", err); if (typeof toast === "function") toast("Gagal menyimpan DPT ke server: " + err.message); return false; }
+    };
+    w.dptSimpanSemuaAktif = function (_db, records) { return replace("dpt_aktif", records); };
+    w.dptAmbilSemuaAktif = function () { return Promise.resolve(daftarDptData.slice()); };
+    w.dptAmbilSemuaArsip = function () { return Promise.resolve(dptArsipRows.slice()); };
+    w.dptAmbilJurnal = function () { return Promise.resolve(dptJurnalRows.length ? unpackJournal(dptJurnalRows) : null); };
+    w.dptSimpanJurnalAwal = async function (_db, jurnal) {
+      var rows = packJournal(Object.assign({ id: "dpt-import-pending" }, jurnal));
+      await replace("dpt_jurnal", rows);
+      dptJurnalRows = rows;
+      return true;
+    };
+    w.dptHapusJurnal = async function () {
+      await replace("dpt_jurnal", []);
+      dptJurnalRows = [];
+      return true;
+    };
+    w.dptTerapkanRencana = async function (_db, jurnal) {
+      if (!Array.isArray(jurnal.aktifSimpan)) throw new Error("Data DPT aktif dalam jurnal tidak tersedia.");
+      var archive = dptArsipRows.filter(function (r) {
+        return !(jurnal.arsipHapus || []).some(function (id) { return String(id) === String(r.id); });
+      });
+      (jurnal.arsipSimpan || []).forEach(function (r) {
+        var i = archive.findIndex(function (x) { return String(x.id) === String(r.id); });
+        if (i < 0) archive.push(r); else archive[i] = r;
+      });
+      var history = dptRiwayatRows.concat(jurnal.riwayatSimpan || []);
+      await replace("dpt_aktif", jurnal.aktifSimpan);
+      await replace("dpt_arsip", archive);
+      await replace("dpt_riwayat", history);
+      dptArsipRows = archive;
+      dptRiwayatRows = history;
+      daftarDptData = jurnal.aktifSimpan.slice();
+      dptDataSiap = true;
+      jurnal.status = "COMMITTED";
+      jurnal.committedAt = new Date().toISOString();
+      await w.dptSimpanJurnalAwal(null, jurnal);
+      return true;
+    };
+    w.dptbSimpan = async function (rows) {
+      try {
+        await replace("dptb", rows);
+        dptbRows = rows.slice();
+        return true;
+      } catch (err) {
+        console.error("Penyimpanan DPTb pusat gagal:", err);
+        if (typeof toast === "function") toast("Gagal menyimpan DPTb ke server: " + err.message);
+        return false;
+      }
+    };
+    w.PilkadesCentralOperationalStore = Object.freeze({
+      initialize: initialize,
+      reset: reset,
+      replace: replace,
+      isReady: function () { return ready; },
+      saveQuickCount: saveQuickCount,
+      saveSchedules: saveSchedules,
+      getCorrections: getCorrections,
+      saveCorrections: saveCorrections,
+      getDptb: function () { return dptbRows.slice(); },
+      saveDptb: async function (rows) { await replace("dptb", rows); dptbRows = rows.slice(); return true; },
+      getPendataanState: function () { return { logs: pendataanState.logs, dp4Baru: pendataanState.dp4Baru.slice() }; },
+      savePendataanState: async function (state) {
+        var next = { logs: state && state.logs && typeof state.logs === "object" ? state.logs : {}, dp4Baru: Array.isArray(state && state.dp4Baru) ? state.dp4Baru : [] };
+        await api.write("hasil_pendataan", "current", next);
+        pendataanState = next;
+        return true;
+      },
+      getAssignmentState: function () { return assignmentState; },
+      saveAssignmentState: async function (state) {
+        if (!state || typeof state !== "object") throw new Error("Data penugasan tidak valid.");
+        await api.write("penugasan_petugas", "current", state);
+        assignmentState = state;
+        return true;
+      }
+    });
+  }
+  install();
+})(window);

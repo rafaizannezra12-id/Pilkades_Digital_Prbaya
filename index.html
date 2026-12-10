@@ -1007,34 +1007,15 @@
   if (window.__PILKADES_SYNC_INITIALIZED__) return;
   window.__PILKADES_SYNC_INITIALIZED__ = true;
 
-  const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
+  const PUBLIC_VOTE_API = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-public-vote";
   const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
-  const TEMPLATE_APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html?v=20261210-central-sync1";
-  const STORAGE_KEY_AKUN = "PILKADES_AKUN_PETUGAS_V1";
-  const AKUN_DEFAULT = [
-    { username: "admin", password: "123", nama: "Administrator Panitia", mode: "office" },
-    { username: "kpps001", password: "123", nama: "Petugas KPPS TPS 001", mode: "kpps" }
-  ];
+  const STORAGE_VOTER_KEY = "pilkades_pringgabaya_voter_id_v1";
+  const TEMPLATE_APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html?v=20261211-supabase-central2";
+
 
   window.TEMPLATE_APP_URL = TEMPLATE_APP_URL;
 
-  function ambilDaftarAkunPetugas() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_AKUN);
-      if (!raw) {
-        localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(AKUN_DEFAULT));
-        return AKUN_DEFAULT.slice();
-      }
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(AKUN_DEFAULT));
-        return AKUN_DEFAULT.slice();
-      }
-      return parsed;
-    } catch (_) {
-      return AKUN_DEFAULT.slice();
-    }
-  }
+  function ambilDaftarAkunPetugas() { return []; }
 
   function tutupModalLoginPetugas() {
     const modal = document.getElementById("pilkades-modal-login-petugas");
@@ -1374,6 +1355,19 @@
     return idStr;
   }
 
+  function ambilVoterId() {
+    try {
+      let id = localStorage.getItem(STORAGE_VOTER_KEY) || "";
+      if (!id) {
+        id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ("v-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+        localStorage.setItem(STORAGE_VOTER_KEY, id);
+      }
+      return id;
+    } catch (_) {
+      return "v-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    }
+  }
+
   function ambilPilihanLokal() {
     try { return localStorage.getItem(STORAGE_CHOICE_KEY) || ""; } catch (_) { return ""; }
   }
@@ -1670,48 +1664,40 @@
     }
   }
 
-  function muatRekapJSONP() {
-    return new Promise((resolve) => {
-      const cbName = "__pilkadesRekapCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-      const script = document.createElement("script");
-      const timer = setTimeout(() => { cleanup(); resolve(null); }, 7000);
-      function cleanup() {
-        clearTimeout(timer);
-        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-      }
-      window[cbName] = function (payload) { cleanup(); resolve(payload); };
-      script.src = `${POLL_ENDPOINT}?callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
-      script.async = true;
-      script.onerror = () => { cleanup(); resolve(null); };
-      document.body.appendChild(script);
+  async function muatRekapPollingPusat() {
+    const response = await fetch(PUBLIC_VOTE_API, {
+      method: "GET",
+      headers: { "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE", "Accept": "application/json" },
+      cache: "no-store"
     });
+    if (!response.ok) throw new Error("Gagal membaca polling pusat. HTTP " + response.status);
+    return response.json();
   }
 
   async function sinkronkanRekap() {
-    const data = await muatRekapJSONP();
+    const data = await muatRekapPollingPusat();
     if (data && data.ok) {
       dataRekapTerakhir = data;
       terapkanRekap(dataRekapTerakhir);
     }
   }
 
-  async function kirimSuaraKeSheets(calon) {
-    try {
-      await fetch(POLL_ENDPOINT, {
-        method: "POST",
-        mode: "no-cors",
-        redirect: "follow",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          calonId: calon.id,
-          calonNama: calon.nama,
-          src: "web-polling",
-          ua: navigator.userAgent
-        })
-      });
-    } catch (err) { console.error("Gagal mengirim suara:", err); }
-    setTimeout(sinkronkanRekap, 1000);
+  async function kirimSuaraKeSupabase(calon) {
+    const response = await fetch(PUBLIC_VOTE_API, {
+      method: "POST",
+      headers: {
+        "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE",
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify({ candidateId: calon.id, voterId: ambilVoterId() }),
+      cache: "no-store"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) throw new Error(result.error || "Pilihan belum berhasil disimpan.");
+    dataRekapTerakhir = result;
+    terapkanRekap(dataRekapTerakhir);
+    return true;
   }
 
   function pasangEventKlikCalon() {
@@ -1721,9 +1707,15 @@
       const calon = temukanCalonUntukElemen(btn);
       if (!calon) return;
       if (ambilPilihanLokal()) return;
-      simpanPilihanLokal(calon.id);
-      terapkanRekap(dataRekapTerakhir || { ok: true, counts: {} });
-      await kirimSuaraKeSheets(calon);
+      btn.disabled = true;
+      try {
+        await kirimSuaraKeSupabase(calon);
+        simpanPilihanLokal(calon.id);
+        terapkanRekap(dataRekapTerakhir || { ok: true, counts: {} });
+      } catch (error) {
+        btn.disabled = false;
+        alert(error.message || "Pilihan belum berhasil disimpan.");
+      }
     }, false);
   }
 
@@ -1760,15 +1752,6 @@
   if (window.__pilkadesBundlePermanenV1) return;
   window.__pilkadesBundlePermanenV1 = true;
 
-  const KEY_V1 = "pilkades_akun_petugas_v1";
-  const KEY_UPPER = "PILKADES_AKUN_PETUGAS_V1";
-  const SEED = [
-    { id:"PTG-001", nama:"Rafaizannezra", username:"rafaizan", password:"12345", peran:"Administrator Panitia", mode:"office", wilayah:"Admin", kontak:"", status:"Aktif" },
-    { id:"PTG-002", nama:"Siti Aminah", username:"verif.dpt", password:"123", peran:"Operator Verifikasi / DPT", mode:"office", wilayah:"Kantor Panitia Desa", kontak:"0812-3456-7802", status:"Aktif" },
-    { id:"PTG-003", nama:"Lalu Hendra", username:"kpps.tps001", password:"123", peran:"Ketua KPPS", mode:"kpps", wilayah:"TPS 001", kontak:"0812-3456-7803", status:"Aktif" },
-    { id:"PTG-004", nama:"Baiq Nurul", username:"kpps.tps002", password:"123", peran:"Petugas Rekap / Quick Count", mode:"kpps", wilayah:"TPS 002", kontak:"0812-3456-7804", status:"Nonaktif" }
-  ];
-
   function extractTpsNum(val) {
     const m = String(val || "").match(/\b(?:tps|t\.p\.s\.?)?\s*[-:#]?\s*0*(\d{1,3})\b/i);
     return m ? parseInt(m[1], 10) : null;
@@ -1799,25 +1782,7 @@
     };
   }
 
-  function syncAccounts() {
-    try {
-      const raw = localStorage.getItem(KEY_V1) || localStorage.getItem("pilkades_petugas_accounts") || localStorage.getItem("pilkades_users");
-      const parsed = raw ? JSON.parse(raw) : null;
-      const base = Array.isArray(parsed) && parsed.length ? parsed : SEED;
-      const norm = base.map(normAcc);
-      if (!norm.some(x => String(x.username).toLowerCase() === "rafaizan")) {
-        norm.unshift(SEED[0]);
-      }
-      const aktif = norm.filter(x => x.status === "Aktif");
-      localStorage.setItem(KEY_V1, JSON.stringify(norm));
-      localStorage.setItem(KEY_UPPER, JSON.stringify(aktif));
-      localStorage.setItem("pilkades_petugas_accounts", JSON.stringify(norm));
-      localStorage.setItem("pilkades_users", JSON.stringify(norm));
-      return norm;
-    } catch (_) {
-      return SEED;
-    }
-  }
+  function syncAccounts() { return []; }
 
   function collectTpsOptions() {
     const set = new Set();

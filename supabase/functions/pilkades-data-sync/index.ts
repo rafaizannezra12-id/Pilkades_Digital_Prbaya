@@ -7,13 +7,14 @@ const corsHeaders = {
 };
 const DATASETS = new Set([
   "dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat",
-  "dpt_jurnal", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count",
+  "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count", "app_config", "dpt_koreksi",
 ]);
 // Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
 const ALLOWED_ROLES = new Set([
   "admin", "panitia", "admin panitia", "administrator panitia",
   "panitia admin", "admin/panitia", "panitia/admin",
 ]);
+const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]);
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_BATCH = 200;
 
@@ -72,7 +73,7 @@ Deno.serve(async (req: Request) => {
     if (sessionError || !session) return reply({ error: "Sesi tidak valid atau telah berakhir." }, 401);
 
     const { data: caller, error: callerError } = await db.from("petugas")
-      .select("id, nama, peran, status")
+      .select("id, nama, peran, mode, status, wilayah")
       .eq("id", session.petugas_id)
       .maybeSingle();
     if (callerError || !caller || String(caller.status || "").trim().toLowerCase() !== "aktif") {
@@ -80,13 +81,42 @@ Deno.serve(async (req: Request) => {
     }
 
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
-    if (!ALLOWED_ROLES.has(role)) {
-      return reply({ error: "Sinkronisasi pusat tahap awal hanya tersedia untuk Admin/Panitia." }, 403);
+    const isAdminPanitia = ALLOWED_ROLES.has(role);
+    const isKpps = KPPS_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "kpps";
+    if (!isAdminPanitia && !isKpps) {
+      return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
 
     const action = String(body.action || "");
     const dataset = String(body.dataset || "");
     if (!DATASETS.has(dataset)) return reply({ error: "Dataset tidak dikenal." }, 400);
+
+    // KPPS hanya boleh mengakses DPT/DPTb milik TPS yang ditetapkan pada profilnya.
+    // Penentuan TPS dilakukan di server dari master daftar_tps; nilai TPS dari browser
+    // tidak pernah dipakai sebagai sumber otorisasi.
+    let assignedTpsId: string | null = null;
+    if (isKpps) {
+      if (!new Set(["daftar_tps", "dpt_aktif", "dptb", "quick_count", "dpt_koreksi"]).has(dataset)) {
+        return reply({ error: "KPPS hanya dapat mengakses DPT, DPTb, koreksi, dan hasil TPS penugasannya." }, 403);
+      }
+      const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
+      const assignedNumber = match ? Number(match[1]) : 0;
+      if (!Number.isSafeInteger(assignedNumber) || assignedNumber < 1) {
+        return reply({ error: "TPS penugasan pada akun KPPS belum valid." }, 403);
+      }
+      const { data: tpsRows, error: tpsError } = await db.from("pilkades_operational_data")
+        .select("record_key, data")
+        .eq("dataset_key", "daftar_tps").eq("is_deleted", false);
+      if (tpsError) return reply({ error: "Gagal memverifikasi penugasan TPS." }, 500);
+      const tps = (tpsRows || []).find((row: any) => {
+        const d = isObject(row.data) ? row.data : {};
+        const raw = String(d.nomor ?? d.noTps ?? d.kode ?? "").trim().replace(/^TPS\s*/i, "");
+        return /^\d+$/.test(raw) && Number(raw) === assignedNumber;
+      });
+      if (!tps) return reply({ error: "TPS pada akun KPPS tidak ditemukan pada master TPS pusat." }, 403);
+      assignedTpsId = String((tps.data as Record<string, unknown>).id || tps.record_key || "").trim();
+      if (!assignedTpsId) return reply({ error: "ID TPS pusat tidak valid." }, 403);
+    }
 
     if (action === "list") {
       const limit = Number(body.limit ?? 200);
@@ -95,10 +125,14 @@ Deno.serve(async (req: Request) => {
           !Number.isSafeInteger(offset) || offset < 0) {
         return reply({ error: "limit/offset tidak valid." }, 400);
       }
-      const { data, error, count } = await db.from("pilkades_operational_data")
+      let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at", { count: "exact" })
-        .eq("dataset_key", dataset).eq("is_deleted", false)
-        .order("record_key", { ascending: true })
+        .eq("dataset_key", dataset);
+      if (isKpps && assignedTpsId) {
+        query = query.eq("is_deleted", false);
+        query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
+      }
+      const { data, error, count } = await query.order("record_key", { ascending: true })
         .range(offset, offset + limit - 1);
       if (error) return reply({ error: "Gagal membaca dataset." }, 500);
       return reply({ records: data || [], total: count || 0, limit, offset });
@@ -107,14 +141,20 @@ Deno.serve(async (req: Request) => {
     if (action === "get") {
       const key = String(body.record_key || "");
       if (!key || key.length > 300) return reply({ error: "record_key tidak valid." }, 400);
-      const { data, error } = await db.from("pilkades_operational_data")
+      let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at")
-        .eq("dataset_key", dataset).eq("record_key", key).maybeSingle();
+        .eq("dataset_key", dataset).eq("record_key", key);
+      if (isKpps && assignedTpsId) {
+        query = query.eq("is_deleted", false);
+        query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
+      }
+      const { data, error } = await query.maybeSingle();
       if (error) return reply({ error: "Gagal membaca data." }, 500);
       return reply({ record: data || null });
     }
 
     if (action === "upsert" || action === "delete") {
+      if (isKpps && dataset === "daftar_tps") return reply({ error: "KPPS hanya dapat membaca identitas TPS penugasannya." }, 403);
       const records = body.records;
       if (!Array.isArray(records) || records.length < 1 || records.length > MAX_BATCH) {
         return reply({ error: "Batch harus berisi 1–200 record." }, 400);
@@ -127,6 +167,50 @@ Deno.serve(async (req: Request) => {
         }
         if (action === "upsert" && !isObject(item.data)) {
           return reply({ error: "Data setiap record harus berbentuk object." }, 400);
+        }
+      }
+
+      if (isKpps && dataset === "dpt_koreksi") {
+        if (action !== "upsert") return reply({ error: "KPPS hanya dapat mengajukan koreksi baru." }, 403);
+        for (const item of records as Record<string, unknown>[]) {
+          const key = String(item.record_key || "").trim();
+          const nextData = item.data;
+          if (!isObject(nextData) || nextData.record_type !== "koreksi" ||
+              String(nextData.tpsId ?? "").trim() !== assignedTpsId ||
+              String(nextData.status || "") !== "Menunggu Persetujuan") {
+            return reply({ error: "KPPS hanya boleh mengirim pengajuan koreksi berstatus menunggu untuk TPS penugasannya." }, 403);
+          }
+          const { data: existing, error: existingError } = await db.from("pilkades_operational_data")
+            .select("record_key").eq("dataset_key", dataset).eq("record_key", key)
+            .maybeSingle();
+          if (existingError) return reply({ error: "Gagal memverifikasi pengajuan koreksi." }, 500);
+          if (existing) return reply({ error: "KPPS tidak berwenang mengubah pengajuan koreksi yang sudah ada." }, 403);
+        }
+      }
+
+      if (isKpps && assignedTpsId) {
+        for (const item of records as Record<string, unknown>[]) {
+          const key = String(item.record_key || "").trim();
+          const { data: existing, error: existingError } = await db.from("pilkades_operational_data")
+            .select("data,is_deleted").eq("dataset_key", dataset).eq("record_key", key)
+            .maybeSingle();
+          if (existingError) return reply({ error: "Gagal memverifikasi kepemilikan data." }, 500);
+          if (existing && existing.is_deleted) {
+            return reply({ error: "KPPS tidak berwenang mengaktifkan kembali record yang sudah dihapus." }, 403);
+          }
+          if (action === "upsert") {
+            const nextData = item.data;
+            if (!isObject(nextData) || String(nextData.tpsId ?? "").trim() !== assignedTpsId) {
+              return reply({ error: "KPPS hanya boleh menyimpan data untuk TPS penugasannya." }, 403);
+            }
+            if (existing && (!isObject(existing.data) ||
+                String(existing.data.tpsId ?? "").trim() !== assignedTpsId)) {
+              return reply({ error: "KPPS tidak berwenang mengubah data di luar TPS penugasannya." }, 403);
+            }
+          } else if (!existing || !isObject(existing.data) ||
+              String(existing.data.tpsId ?? "").trim() !== assignedTpsId) {
+            return reply({ error: "KPPS tidak berwenang menghapus data di luar TPS penugasannya." }, 403);
+          }
         }
       }
 

@@ -1222,20 +1222,7 @@ function kppsDash(){
     <div>${panel('Pengingat Petugas',`<div class="pb"><div class="notice"><b>Periksa data dengan teliti.</b><br>Hindari pencatatan ganda. Pemilih tambahan harus melalui pemeriksaan dan persetujuan sesuai ketentuan yang berlaku.</div></div>`,'Catatan penting')}</div>
   </div>`
 }
-/* Supabase central sync (Admin/Panitia session only). */
-const PILKADES_SYNC_URL='https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-data-sync';
-const PILKADES_SYNC_KEY='sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE';
-const pilkadesSyncVersions={daftar_tps:new Map(),dpt_aktif:new Map()};
-const pilkadesSyncBlocked=new Set();
-let pilkadesSyncReady=false,pilkadesSyncBusy=false,pilkadesSyncTimer=null;
-function pilkadesSyncToken(){try{return sessionStorage.getItem('pilkades_session_token')||'';}catch(e){return '';}}
-async function pilkadesSyncRequest(payload){const token=pilkadesSyncToken();if(!token)throw new Error('Sesi Admin/Panitia belum tersedia.');const r=await fetch(PILKADES_SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':PILKADES_SYNC_KEY,'Authorization':'Bearer '+token},body:JSON.stringify(payload)});let d={};try{d=await r.json();}catch(e){}if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));return d;}
-async function pilkadesSyncList(dataset){const all=[];let offset=0,total=0;do{const p=await pilkadesSyncRequest({action:'list',dataset,limit:500,offset});const rows=Array.isArray(p.records)?p.records:[];all.push(...rows);total=Number(p.total)||0;offset+=rows.length;if(!rows.length)break;}while(offset<total);return all;}
-function pilkadesSyncId(x){return String(x&&x.id!==undefined?x.id:'').trim();}
-async function pilkadesSyncBootstrap(dataset,local,apply){const remote=await pilkadesSyncList(dataset);pilkadesSyncVersions[dataset]=new Map(remote.map(x=>[String(x.record_key),Number(x.version)||0]));if(!remote.length&&local.length){for(let i=0;i<local.length;i+=100){const batch=local.slice(i,i+100).map(x=>({record_key:pilkadesSyncId(x),expected_version:0,data:x})).filter(x=>x.record_key);if(!batch.length)continue;const out=await pilkadesSyncRequest({action:'upsert',dataset,records:batch});for(const x of(out.saved||[]))pilkadesSyncVersions[dataset].set(String(x.record_key),Number(x.version)||1);if(out.conflict_count)throw new Error('Konflik bootstrap '+dataset);}return;}if(!local.length&&remote.length){apply(remote.filter(x=>!x.is_deleted).map(x=>x.data));return;}if(local.length&&remote.length){pilkadesSyncBlocked.add(dataset);console.warn('Sinkronisasi '+dataset+' ditahan: data lokal dan pusat sama-sama berisi.');}}
-async function pilkadesSinkronisasiAwal(){if(pilkadesSyncBusy||!pilkadesSyncToken())return;pilkadesSyncBusy=true;try{loadDaftarTps();await pilkadesSyncBootstrap('daftar_tps',daftarTpsData,rows=>{daftarTpsData=rows;saveDaftarTps();});if(loadDptData())await pilkadesSyncBootstrap('dpt_aktif',daftarDptData,rows=>{daftarDptData=rows;dptDataSiap=true;return saveDptData();});pilkadesSyncReady=true;console.info('Bootstrap sinkronisasi Supabase selesai.');}catch(e){console.warn('Bootstrap sinkronisasi Supabase:',e.message);}finally{pilkadesSyncBusy=false;}}
-function pilkadesJadwalkanSinkronisasi(dataset,rows){clearTimeout(pilkadesSyncTimer);pilkadesSyncTimer=setTimeout(async()=>{if(!pilkadesSyncReady||pilkadesSyncBusy||!pilkadesSyncToken()||pilkadesSyncBlocked.has(dataset))return;pilkadesSyncBusy=true;try{const remote=await pilkadesSyncList(dataset),byKey=new Map(remote.map(x=>[String(x.record_key),x])),batch=[];for(const row of(Array.isArray(rows)?rows:[])){const key=pilkadesSyncId(row);if(!key)continue;const old=byKey.get(key);if(!old)batch.push({record_key:key,expected_version:0,data:row});else if(pilkadesSyncVersions[dataset].get(key)===Number(old.version)&&JSON.stringify(old.data)!==JSON.stringify(row))batch.push({record_key:key,expected_version:Number(old.version),data:row});}for(let i=0;i<batch.length;i+=100){const out=await pilkadesSyncRequest({action:'upsert',dataset,records:batch.slice(i,i+100)});for(const x of(out.saved||[]))pilkadesSyncVersions[dataset].set(String(x.record_key),Number(x.version));if(out.conflict_count)console.warn('Konflik sinkronisasi',dataset,out.conflicts);}}catch(e){console.warn('Sinkronisasi '+dataset+' tertunda:',e.message);}finally{pilkadesSyncBusy=false;}},1000);}
-
+/* Data operasional dimuat langsung dari Supabase setelah login. */
 const TPS_STORAGE_KEY='pilkades_daftar_tps_v1';
 let daftarTpsData=[];
 const DPT_STORAGE_KEY='pilkades_dpt_v1';
@@ -1245,18 +1232,16 @@ function loadDptData(){
   return dptDataSiap && Array.isArray(daftarDptData);
 }
 async function saveDptData(){
-  let db=null;
   try{
-    db=await bukaDatabaseDPT();
-    await dptSimpanSemuaAktif(db,daftarDptData);
-    if(pilkadesSyncReady) pilkadesJadwalkanSinkronisasi('dpt_aktif',daftarDptData);
+    if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()){
+      throw new Error('Penyimpanan Supabase belum siap.');
+    }
+    await window.PilkadesCentralOperationalStore.replace('dpt_aktif',daftarDptData);
     return true;
   }catch(e){
-    console.error('Penyimpanan DPT IndexedDB:',e);
-    alert('Data DPT gagal disimpan ke database. Perubahan tidak disetujui.');
+    console.error('Penyimpanan DPT Supabase:',e);
+    alert('Data DPT gagal disimpan ke server. Perubahan tidak disetujui. '+e.message);
     return false;
-  }finally{
-    if(db)db.close();
   }
 }
 function jumlahPemilihTPS(tpsId){
@@ -1270,20 +1255,10 @@ function jumlahPemilihTPS(tpsId){
 const DPT_IMPORTED_KEY='pilkades_dpt_imported_v1';
 let dptImportPreview=null;
 function dptSudahDiimpor(){
-  try{
-    return localStorage.getItem(DPT_IMPORTED_KEY)==='1';
-  }catch(e){
-    return false;
-  }
+  return dptDataSiap && Array.isArray(daftarDptData) && daftarDptData.length>0;
 }
 function loadDaftarTps(){
-  try{
-    const saved=localStorage.getItem(TPS_STORAGE_KEY);
-    daftarTpsData=saved?JSON.parse(saved):[];
-    if(!Array.isArray(daftarTpsData)) daftarTpsData=[];
-  }catch(e){
-    daftarTpsData=[];
-  }
+  return Array.isArray(daftarTpsData);
 }
 function kppsTPSAktif(){
   loadDaftarTps();
@@ -1296,20 +1271,16 @@ function kppsTPSAktif(){
   if(!cocok)return null;
   const nomor=Number(cocok[1]);
   if(!Number.isInteger(nomor)||nomor<1)return null;
-  const tps=daftarTpsData[nomor-1]||null;
+  const tps=daftarTpsData.find(function(item){
+    const raw=String(item&&(item.nomor||item.noTps||item.kode)||"").replace(/^TPS\s*/i,"").trim();
+    return /^\d+$/.test(raw)&&Number(raw)===nomor;
+  }) || (daftarTpsData.length===1?daftarTpsData[0]:daftarTpsData[nomor-1]) || null;
   if(!tps)return null;
   return {tps,nomor,label:'TPS '+String(nomor).padStart(3,'0')};
 }
 function saveDaftarTps(){
-  try{
-    localStorage.setItem(
-      TPS_STORAGE_KEY,
-      JSON.stringify(daftarTpsData)
-    );
-    if(pilkadesSyncReady) pilkadesJadwalkanSinkronisasi('daftar_tps',daftarTpsData);
-  }catch(e){
-    alert('Data TPS gagal disimpan di browser.');
-  }
+  if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) return Promise.reject(new Error('Penyimpanan Supabase belum siap.'));
+  return window.PilkadesCentralOperationalStore.replace('daftar_tps',daftarTpsData);
 }
 function escapeTpsText(value){
   return String(value??'').replace(/[&<>"']/g,ch=>({
@@ -1579,7 +1550,7 @@ function rekapKehadiranCetak(){
           var off = window.asg.officers.find(function(o){ return String(o.id) === String(id); });
           if (off && off.role !== "ADMIN" && off.id !== "ALL" && !normTps(off.tps)) {
             off.tps = activeTps;
-            localStorage.setItem("PILKADES_PETUGAS_ASSIGN_V1", JSON.stringify(window.asg));
+            if (window.PilkadesCentralOperationalStore && window.PilkadesCentralOperationalStore.isReady()) window.PilkadesCentralOperationalStore.saveAssignmentState(window.asg).catch(function(err){ console.error(err); });
           }
         }
       } catch(e){}
@@ -2214,9 +2185,15 @@ function tampilkanDataPerangkatKamera(){
     </div>
     ${kartu}`;
 }
-const DPTB_STORAGE_KEY='pilkades_dptb_v1';
-function dptbAmbil(){try{const x=JSON.parse(localStorage.getItem(DPTB_STORAGE_KEY)||'[]');return Array.isArray(x)?x:[];}catch(e){return [];}}
-function dptbSimpan(list){try{localStorage.setItem(DPTB_STORAGE_KEY,JSON.stringify(list));return true;}catch(e){alert('Data DPTb gagal disimpan pada perangkat ini.');return false;}}
+function dptbAmbil(){
+  return window.PilkadesCentralOperationalStore
+    ? window.PilkadesCentralOperationalStore.getDptb()
+    : [];
+}
+async function dptbSimpan(records){
+  if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) throw new Error("Penyimpanan DPTb belum siap.");
+  return window.PilkadesCentralOperationalStore.saveDptb(records);
+}
 function dptbBukaForm(id=null){
   const box=document.getElementById('dptbForm');
   if(!box)return;
@@ -2285,7 +2262,7 @@ function dptbBukaForm(id=null){
 function dptbEdit(id){
   dptbBukaForm(id);
 }
-function dptbHapus(id){
+async function dptbHapus(id){
   const list=dptbAmbil();
   const record=list.find(x=>String(x.id)===String(id));
   if(!record){
@@ -2301,7 +2278,7 @@ function dptbHapus(id){
   );
   if(!yakin)return;
   const hasil=list.filter(x=>String(x.id)!==String(id));
-  if(!dptbSimpan(hasil))return;
+  if(!(await dptbSimpan(hasil)))return;
   toast('Data pemilih tambahan berhasil dihapus.');
   render();
 }
@@ -2309,7 +2286,7 @@ function dptbTutupForm(){
   const box=document.getElementById('dptbForm');if(box)box.innerHTML='';
   const mainPanel=document.getElementById('dptMainPanel');if(mainPanel)mainPanel.style.display='';
 }
-function dptbSimpanForm(){
+async function dptbSimpanForm(){
   const v=id=>document.getElementById('dptb_'+id)?.value.trim()||'';
   const editId=document.getElementById('dptb_edit_id')?.value||'';
   const tpsId=v('tps');
@@ -2367,7 +2344,7 @@ function dptbSimpanForm(){
   }else{
     list.push(data);
   }
-  if(!dptbSimpan(list))return;
+  if(!(await dptbSimpan(list)))return;
   toast(index>=0?'Data DPTb berhasil diperbarui.':'Pemilih tambahan berhasil disimpan.');
   render();
 }
@@ -2420,9 +2397,14 @@ function dptbDownloadReview(){
 }
 const DPT_KOREKSI_KEY='pilkades_dpt_koreksi_v1';
 function dptAmbilKoreksi(){
-  try{const x=JSON.parse(localStorage.getItem(DPT_KOREKSI_KEY)||'[]');return Array.isArray(x)?x:[];}catch(e){return [];}
+  return window.PilkadesCentralOperationalStore
+    ? window.PilkadesCentralOperationalStore.getCorrections()
+    : [];
 }
-function dptSimpanKoreksi(x){localStorage.setItem(DPT_KOREKSI_KEY,JSON.stringify(x));}
+async function dptSimpanKoreksi(records){
+  if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) throw new Error("Penyimpanan koreksi DPT belum siap.");
+  return window.PilkadesCentralOperationalStore.saveCorrections(records);
+}
 function dptEscape(v){return escapeTpsText(v===undefined||v===null?'':String(v));}
 function dptFormatTanggal(tgl){
   const s=String(tgl||'').trim();
@@ -2536,95 +2518,21 @@ function dptMainPindahHalaman(arah){
   state.page+=arah;
   dptMainRenderPage();
 }
-function dptSimpanAbsensiSatu(id,status){
-  return new Promise((resolve,reject)=>{
-    bukaDatabaseDPT().then(db=>{
-      let selesai=false;
-      const tutup=(callback,nilai)=>{
-        if(selesai)return;
-        selesai=true;
-        try{db.close();}catch(e){}
-        callback(nilai);
-      };
-      try{
-        const tx=db.transaction(['aktif'],'readwrite');
-        const store=tx.objectStore('aktif');
-        const req=store.get(id);
-        req.onsuccess=()=>{
-          const record=req.result;
-          if(!record){
-            try{tx.abort();}catch(e){}
-            return;
-          }
-          record.waktuPencoblosan=status==="Hadir"
-            ?(record.absensi==="Hadir" && record.waktuPencoblosan?record.waktuPencoblosan:Date.now())
-            :0;
-          record.absensi=status;
-          record.absensiKoreksiTerbuka=false;
-          record.absensiKunciPada=status==="Hadir"?Date.now()+3000:0;
-          const simpan=store.put(record);
-          simpan.onerror=()=>{
-            try{tx.abort();}catch(e){}
-          };
-        };
-        req.onerror=()=>{
-          try{tx.abort();}catch(e){}
-        };
-        tx.oncomplete=()=>{
-          try{
-            const cekTx=db.transaction(['aktif'],'readonly');
-            const cekReq=cekTx.objectStore('aktif').get(id);
-            cekReq.onsuccess=()=>{
-              const data=cekReq.result;
-              const terbaca=data ? data.absensi : '(record tidak ditemukan)';
-              if(data && data.absensi===status){
-                tutup(resolve,{
-                  berhasil:true,
-                  id:id,
-                  diminta:status,
-                  terbaca:terbaca,
-                  waktuPencoblosan:data.waktuPencoblosan||0
-                });
-              }else{
-                tutup(reject,new Error(
-                  'Transaksi penulisan selesai, tetapi hasil baca ulang tidak cocok. '+
-                  'Diminta: '+status+'. Terbaca: '+terbaca
-                ));
-              }
-            };
-            cekReq.onerror=()=>{
-              tutup(reject,cekReq.error || new Error(
-                'Gagal membaca ulang data dari IndexedDB.'
-              ));
-            };
-            cekTx.onabort=()=>{
-              tutup(reject,cekTx.error || new Error(
-                'Transaksi pemeriksaan dibatalkan.'
-              ));
-            };
-          }catch(e){
-            tutup(reject,e);
-          }
-        };
-        tx.onerror=()=>{
-          tutup(reject,tx.error || new Error(
-            'Transaksi penulisan IndexedDB gagal.'
-          ));
-        };
-        tx.onabort=()=>{
-          tutup(reject,tx.error || new Error(
-            'Transaksi penulisan IndexedDB dibatalkan.'
-          ));
-        };
-      }catch(e){
-        tutup(reject,e);
-      }
-    }).catch(e=>{
-      reject(new Error(
-        'Database gagal dibuka: '+(e && e.message ? e.message : e)
-      ));
-    });
-  });
+async function dptSimpanAbsensiSatu(id,status){
+  const record=daftarDptData.find(x=>String(x.id)===String(id));
+  if(!record)throw new Error("Pemilih tidak ditemukan pada data pusat.");
+  const previous={absensi:record.absensi,waktuPencoblosan:record.waktuPencoblosan,absensiKoreksiTerbuka:record.absensiKoreksiTerbuka,absensiKunciPada:record.absensiKunciPada};
+  record.waktuPencoblosan=status==="Hadir"
+    ?(record.absensi==="Hadir"&&record.waktuPencoblosan?record.waktuPencoblosan:Date.now())
+    :0;
+  record.absensi=status;
+  record.absensiKoreksiTerbuka=false;
+  record.absensiKunciPada=status==="Hadir"?Date.now()+3000:0;
+  if(!(await saveDptData())){
+    Object.assign(record,previous);
+    throw new Error("Perubahan absensi gagal disimpan ke Supabase.");
+  }
+  return {berhasil:true,id:id,diminta:status,terbaca:record.absensi,waktuPencoblosan:record.waktuPencoblosan||0};
 }
 async function dptUbahAbsensi(select){
   // Pemeriksaan 1: elemen dropdown.
@@ -2667,7 +2575,7 @@ async function dptUbahAbsensi(select){
     dataTambahan.absensiKunciPada=status==="Hadir"?Date.now()+3000:0;
     select.disabled=true;
     try{
-      const tersimpan=dptbSimpan(daftarTambahan);
+      const tersimpan=await dptbSimpan(daftarTambahan);
       const hasilBaca=dptbAmbil().find(x=>String(x.id)===idSelect);
       if(!tersimpan || !hasilBaca || hasilBaca.absensi!==status){
         throw new Error('Penyimpanan absensi DPTb tidak terverifikasi.');
@@ -2697,7 +2605,7 @@ async function dptUbahAbsensi(select){
     }catch(e){
       dataTambahan.absensi=sebelumnya;
       dataTambahan.waktuPencoblosan=waktuSebelumnya;
-      dptbSimpan(daftarTambahan);
+      await dptbSimpan(daftarTambahan);
       if(select.isConnected){
         select.value=sebelumnya==="Hadir"?"Hadir":"Tidak Hadir";
       }
@@ -3141,13 +3049,13 @@ function dptBukaKoreksi(id){
   </div></div>`;
   box.scrollIntoView({behavior:'smooth',block:'start'});
 }
-function dptKirimKoreksi(){
+async function dptKirimKoreksi(){
   const id=document.getElementById('koreksiDptId')?.value;const fields=['nik','nama','tempatLahir','tanggalLahir','jenisKelamin','status','alamat','rt','rw','disabilitas','ket'];
   const changes={};fields.forEach(k=>{const el=document.getElementById('koreksi_'+k);if(el)changes[k]=el.value.trim();});
   const alasan=document.getElementById('koreksi_alasan')?.value.trim();if(!alasan){alert('Alasan koreksi wajib diisi.');return;}
   if(changes.nik&&!/^\d{16}$/.test(changes.nik)){alert('NIK harus terdiri dari 16 digit.');return;}
   const list=dptAmbilKoreksi();const dataLama=daftarDptData.find(x=>String(x.id)===String(id))||{};const dataSebelum={};fields.forEach(k=>dataSebelum[k]=dataLama[k]||'');list.push({id:'KOR-'+Date.now(),dptId:id,tpsId:dataLama.tpsId,dataSebelum,changes,alasan,status:'Menunggu Persetujuan',pengaju:document.getElementById('username')?.textContent||'KPPS',waktu:new Date().toISOString()});
-  dptSimpanKoreksi(list);document.getElementById('dptKoreksiForm').innerHTML='';toast('Usulan koreksi dikirim kepada Panitia.');render();
+  await dptSimpanKoreksi(list);document.getElementById('dptKoreksiForm').innerHTML='';toast('Usulan koreksi dikirim kepada Panitia.');render();
 }
 async function dptProsesPersetujuan(koreksiId,terima){
   const list=dptAmbilKoreksi();
@@ -3461,13 +3369,7 @@ function dptGenerateCariTps(value){
     var nb=parseInt(String(b.nomor||b.id||"").replace(/\D+/g,""),10)||0;
     return na-nb;
   });
-  try{
-    if(typeof TPS_STORAGE_KEY==="string"){
-      localStorage.setItem(TPS_STORAGE_KEY,JSON.stringify(daftarTpsData));
-    }else{
-      localStorage.setItem("pilkades_daftar_tps_v1",JSON.stringify(daftarTpsData));
-    }
-  }catch(_){}
+  saveDaftarTps().catch(function(err){ console.error('Penyimpanan TPS pusat gagal:',err); });
   return tpsBaru;
 }
 
@@ -3669,10 +3571,11 @@ async function dptGenerateKonfirmasi(){
   if(!confirm("Ganti seluruh hasil Generate-DPT sebelumnya dengan "+draft.siap.length.toLocaleString("id-ID")+
       " pemilih dari hasil pendataan terbaru?\n\nData DPTb, arsip, dan riwayat tetap dipertahankan."))return;
 
-  var db=null;
+  var previousDpt=null;
   try{
     if(!loadDptData())throw new Error("Data DPT utama belum siap.");
 
+    previousDpt=daftarDptData.slice();
     var hasilGenerate=draft.siap.map(function(x){
       return Object.assign({},x);
     });
@@ -3684,12 +3587,11 @@ async function dptGenerateKonfirmasi(){
       ids.add(x.id);
     });
 
-    db=await bukaDatabaseDPT();
-    await dptSimpanSemuaAktif(db,hasilGenerate);
+    daftarDptData=hasilGenerate;
+    if(!(await saveDptData()))throw new Error('Penyimpanan hasil Generate-DPT ke Supabase gagal.');
 
     daftarDptData=hasilGenerate;
     dptDataSiap=true;
-    localStorage.setItem(DPT_IMPORTED_KEY,'1');
     window.__dptGenerateDraft=null;
     dptGenerateTutupPreview();
 
@@ -3700,9 +3602,13 @@ async function dptGenerateKonfirmasi(){
       alert(hasilGenerate.length.toLocaleString("id-ID")+" pemilih berhasil menggantikan hasil Generate-DPT sebelumnya.");
     }
   }catch(err){
-    alert("Generate-DPT gagal disimpan: "+(err.message||err));
-  }finally{
-    if(db)db.close();
+    var rollbackOk=true;
+    if(previousDpt){
+      daftarDptData=previousDpt;
+      rollbackOk=await saveDptData();
+    }
+    alert("Generate-DPT gagal disimpan: "+(err.message||err)+
+      (previousDpt?(rollbackOk?"\nData DPT sebelumnya dipulihkan.":"\nPemulihan otomatis belum terverifikasi; muat ulang dan periksa data DPT."):""));
   }
 }
 function tampilkanHalamanDaftarDPT(){
@@ -4941,100 +4847,35 @@ let PUBLIKASI_SERVER_SIAP = false;
 let PUBLIKASI_SERVER_LOADING = false;
 
 function publikasiBaca(){
- try {
-  var d=JSON.parse(localStorage.getItem(PUBLIKASI_KEY)||'{}');
-  if(!d || typeof d!=='object') d={};
-  if(!d.builtins || typeof d.builtins!=='object') d.builtins={};
-  if(!Array.isArray(d.pages)) d.pages=[];
-  return d;
- } catch(e) {
-  return {builtins:{},pages:[]};
- }
+ var d=window.__publikasiConfigCache;
+ if(!d||typeof d!=="object")d={};
+ if(!d.builtins||typeof d.builtins!=="object")d.builtins={};
+ if(!Array.isArray(d.pages))d.pages=[];
+ return d;
 }
-
 async function publikasiPastikanMuat(){
- if(PUBLIKASI_SERVER_SIAP || PUBLIKASI_SERVER_LOADING) return;
-
+ if(PUBLIKASI_SERVER_SIAP||PUBLIKASI_SERVER_LOADING)return;
  PUBLIKASI_SERVER_LOADING=true;
- var isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
-
- try {
-  if(isStaticHost){
-   var currentCfg = publikasiBaca();
-   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(currentCfg));
-   PUBLIKASI_SERVER_SIAP = true;
-   return;
-  }
-
-  var response=await fetch('/api/website-konten/publikasi/admin',{
-   method:'GET',
-   credentials:'same-origin',
-   headers:{'Accept':'application/json'}
-  });
-
-  var hasil=await response.json().catch(function(){return {};});
-
-  if(!response.ok || !hasil.success || !hasil.konfigurasi){
-   throw new Error(hasil.message || (
-    response.status===401 || response.status===403
-     ? 'Sesi admin belum aktif. Silakan login administrator.'
-     : 'Gagal memuat pengaturan dari server. HTTP '+response.status
-   ));
-  }
-
-  localStorage.setItem(PUBLIKASI_KEY,JSON.stringify(hasil.konfigurasi));
+ try{
+  const row=await window.PilkadesSupabaseData.get("app_config","website_publication");
+  window.__publikasiConfigCache=row&&!row.is_deleted&&row.data?row.data:{builtins:{},pages:[]};
   PUBLIKASI_SERVER_SIAP=true;
-
- } catch(e) {
-  if(isStaticHost){
-   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(publikasiBaca()));
-   PUBLIKASI_SERVER_SIAP = true;
-  } else {
-   alert('Pengaturan publikasi gagal dimuat dari server: '+e.message);
-  }
- } finally {
+ }catch(e){
+  alert("Pengaturan publikasi gagal dimuat dari Supabase: "+e.message);
+ }finally{
   PUBLIKASI_SERVER_LOADING=false;
   render();
  }
 }
 async function publikasiSimpan(d){
- var isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
- try {
-  if(isStaticHost){
-   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(d));
-   PUBLIKASI_SERVER_SIAP = true;
-   if(typeof toast==='function') {
-    toast('Pengaturan publikasi tersimpan di penyimpanan lokal browser (mode GitHub Pages).');
-   }
-   return true;
-  }
-
-  var response=await fetch('/api/website-konten/publikasi/admin',{
-   method:'PUT',
-   credentials:'same-origin',
-   headers:{
-    'Content-Type':'application/json',
-    'Accept':'application/json'
-   },
-   body:JSON.stringify(d)
-  });
-
-  var hasil=await response.json().catch(function(){return {};});
-
-  if(!response.ok || !hasil.success){
-   throw new Error(hasil.message || 'Server menolak penyimpanan. HTTP '+response.status);
-  }
-
-  localStorage.setItem(PUBLIKASI_KEY,JSON.stringify(hasil.konfigurasi || d));
-
-  if(typeof toast==='function') {
-   toast('Pengaturan publikasi berhasil disimpan ke database pusat.');
-  }
-
+ try{
+  await window.PilkadesSupabaseData.write("app_config","website_publication",d);
+  window.__publikasiConfigCache=d;
+  PUBLIKASI_SERVER_SIAP=true;
+  if(typeof toast==="function")toast("Pengaturan publikasi berhasil disimpan ke Supabase.");
   return true;
-
- } catch(e) {
-  alert('Pengaturan gagal disimpan ke database pusat: '+e.message);
+ }catch(e){
+  alert("Pengaturan gagal disimpan ke Supabase: "+e.message);
   return false;
  }
 }
@@ -5845,7 +5686,7 @@ else if(p==='Pengaturan Hosting'){
  buttons='';
  if((location.hostname && location.hostname.endsWith('github.io')) || location.protocol==='file:'){
   try {
-   localStorage.setItem(PUBLIKASI_KEY, JSON.stringify(publikasiBaca()));
+   window.__publikasiConfigCache=publikasiBaca();
    PUBLIKASI_SERVER_SIAP=true;
    PUBLIKASI_SERVER_LOADING=false;
   } catch(e) {}
@@ -5993,15 +5834,11 @@ window.qcMuatDataCalonQuickCount = async function(){
 };
 const MONITORING_WAKTU_KEY='pilkades_monitoring_waktu_v1';
 function monitoringMuatPengaturan(){
-  try{
-    const data=JSON.parse(localStorage.getItem(MONITORING_WAKTU_KEY)||'{}');
-    return data && typeof data==='object' ? data : {};
-  }catch(e){
-    return {};
-  }
+  return {};
 }
 function monitoringSimpanPengaturan(data){
-  localStorage.setItem(MONITORING_WAKTU_KEY,JSON.stringify(data));
+  if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) return Promise.reject(new Error("Penyimpanan Supabase belum siap."));
+  return window.PilkadesCentralOperationalStore.saveSchedules(data);
 }
 function monitoringDaftarTps(){
   // Muat data langsung dari master Data TPS aplikasi.
@@ -6041,7 +5878,7 @@ function monitoringStatusHitung(tps,labelLama){
   }
   return {status:'siap',pesan:'Waktu penghitungan telah dibuka.',bolehMulai:true,aktif:false};
 }
-function monitoringMulaiPenghitungan(tps){
+async function monitoringMulaiPenghitungan(tps){
   const status=monitoringStatusHitung(tps);
   if(!status.bolehMulai){
     toast(status.pesan);
@@ -6055,7 +5892,7 @@ function monitoringMulaiPenghitungan(tps){
   toast('Penghitungan dibuka untuk '+tps);
   render();
 }
-function monitoringSimpanJadwal(index){
+async function monitoringSimpanJadwal(index){
   const daftar=monitoringDaftarTps();
   const tps=daftar[index];
   if(!tps){
@@ -6100,7 +5937,7 @@ function monitoringSimpanJadwal(index){
     sudahMulai:sebelumnya.sudahMulai===true
   };
   try{
-    localStorage.setItem(MONITORING_WAKTU_KEY,JSON.stringify(semua));
+    if(!(await monitoringSimpanPengaturan(semua))) throw new Error('Penyimpanan server gagal.');
     toast('Pengaturan jadwal '+tps.label+' berhasil disimpan');
     render();
   }catch(e){
@@ -6155,23 +5992,11 @@ function monitoringKegiatanHtml(){
     </div>`;
 }
 function monitoringMuatSemuaHasilSuara(){
-  try{
-    const data=JSON.parse(localStorage.getItem('pilkades_hasil_suara_tps_v1')||'{}');
-    return data && typeof data==='object' && !Array.isArray(data) ? data : {};
-  }catch(e){
-    return {};
-  }
+  return {};
 }
 function monitoringSimpanHasilSuara(tpsId,hasil){
-  try{
-    const semua=monitoringMuatSemuaHasilSuara();
-    semua[String(tpsId)]=hasil;
-    localStorage.setItem('pilkades_hasil_suara_tps_v1',JSON.stringify(semua));
-    return true;
-  }catch(e){
-    alert('Hasil suara gagal disimpan di browser.');
-    return false;
-  }
+  if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) return Promise.reject(new Error("Penyimpanan Supabase belum siap."));
+  return window.PilkadesCentralOperationalStore.saveQuickCount(tpsId,hasil);
 }
 function bukaPenghitunganTpsDariRekap(tpsId){
   loadDaftarTps();
@@ -6206,13 +6031,13 @@ function monitoringPenghitunganHtml(){
   window.qcSuaraCalon=semuaHasil[tpsId] && typeof semuaHasil[tpsId]==='object'
     ? {...semuaHasil[tpsId]}
     : {};
-  window.monitoringTambahSuaraCalon=function(nomor){
+  window.monitoringTambahSuaraCalon=async function(nomor){
     window.qcSuaraCalon[nomor]=
       (Number(window.qcSuaraCalon[nomor])||0)+1;
-    monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
+    await monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
     render();
   };
-  window.monitoringKurangiSuaraCalon=function(nomor){
+  window.monitoringKurangiSuaraCalon=async function(nomor){
     window.qcSuaraCalon[nomor]=Math.max(
       0,
       (Number(window.qcSuaraCalon[nomor])||0)-1
@@ -6220,7 +6045,7 @@ function monitoringPenghitunganHtml(){
     monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
     render();
   };
-  window.monitoringClearSemuaSuara=function(){
+  window.monitoringClearSemuaSuara=async function(){
     Object.keys(window.qcSuaraCalon).forEach(nomor=>{
       window.qcSuaraCalon[nomor]=0;
     });
@@ -6658,276 +6483,36 @@ function qcToggleTps(){
     :'Tampilkan rincian suara per TPS';
   button.setAttribute('aria-expanded',isOpen?'true':'false');
 }
-const PETUGAS_KPPS_DB_NAME = 'PilkadesPetugasKPPSDB';
-const PETUGAS_KPPS_DB_VERSION = 1;
-function bukaDatabasePetugasKPPS(){
-  return new Promise((resolve,reject)=>{
-    let request;
-    try{
-      request=indexedDB.open(
-        PETUGAS_KPPS_DB_NAME,
-        PETUGAS_KPPS_DB_VERSION
-      );
-    }catch(e){
-      reject(e);
-      return;
-    }
-    request.onupgradeneeded=()=>{
-      const db=request.result;
-      if(!db.objectStoreNames.contains('petugas')){
-        const store=db.createObjectStore('petugas',{
-          keyPath:'id'
-        });
-        store.createIndex('nik','nik',{unique:true});
-        store.createIndex('nama','nama',{unique:false});
-      }
-      if(!db.objectStoreNames.contains('penugasan')){
-        const store=db.createObjectStore('penugasan',{
-          keyPath:'id'
-        });
-        store.createIndex('petugasId','petugasId',{unique:false});
-        store.createIndex('tpsId','tpsId',{unique:false});
-        store.createIndex('status','status',{unique:false});
-        store.createIndex('slotKey','slotKey',{unique:false});
-      }
-      if(!db.objectStoreNames.contains('riwayat')){
-        const store=db.createObjectStore('riwayat',{
-          keyPath:'id'
-        });
-        store.createIndex('petugasId','petugasId',{unique:false});
-        store.createIndex('tpsId','tpsId',{unique:false});
-        store.createIndex('waktu','waktu',{unique:false});
-        store.createIndex('jenis','jenis',{unique:false});
-      }
-      if(!db.objectStoreNames.contains('akun')){
-        const store=db.createObjectStore('akun',{
-          keyPath:'tpsId'
-        });
-        store.createIndex('username','username',{unique:true});
-        store.createIndex('status','status',{unique:false});
-      }
-    };
-    request.onsuccess=()=>{
-      const db=request.result;
-      db.onversionchange=()=>db.close();
-      resolve(db);
-    };
-    request.onerror=()=>{
-      reject(request.error ||
-        new Error('Database Petugas KPPS gagal dibuka.'));
-    };
-    request.onblocked=()=>{
-      reject(new Error(
-        'Database Petugas KPPS sedang diblokir koneksi lain.'
-      ));
-    };
-  });
-}
-function petugasJalankanTransaksi(namaStore,mode,aksi){
-  return bukaDatabasePetugasKPPS().then(db=>{
-    return new Promise((resolve,reject)=>{
-      let tx;
-      let hasil;
-      let selesai=false;
-      function akhiri(error){
-        if(selesai)return;
-        selesai=true;
-        try{db.close();}catch(e){}
-        if(error)reject(error);
-        else resolve(hasil);
-      }
-      try{
-        tx=db.transaction(namaStore,mode);
-      }catch(e){
-        akhiri(e);
-        return;
-      }
-      tx.oncomplete=()=>akhiri(null);
-      tx.onerror=()=>akhiri(
-        tx.error || new Error('Transaksi Petugas KPPS gagal.')
-      );
-      tx.onabort=()=>akhiri(
-        tx.error || new Error('Transaksi Petugas KPPS dibatalkan.')
-      );
-      try{
-        hasil=aksi(tx);
-      }catch(e){
-        try{tx.abort();}catch(abortError){}
-        akhiri(e);
-      }
-    });
-  });
-}
-async function ujiDatabasePetugasKPPS(){
-  let db=null;
-  try{
-    db=await bukaDatabasePetugasKPPS();
-    const wajib=['petugas','penugasan','riwayat','akun'];
-    const tersedia=wajib.every(
-      nama=>db.objectStoreNames.contains(nama)
-    );
-    if(!tersedia){
-      throw new Error(
-        'Ada penyimpanan Petugas KPPS yang belum tersedia.'
-      );
-    }
-    return {
-      berhasil:true,
-      database:PETUGAS_KPPS_DB_NAME,
-      versi:db.version,
-      penyimpanan:Array.from(db.objectStoreNames)
-    };
-  }finally{
-    if(db)db.close();
-  }
-}
 function petugasBuatId(){
   return 'petugas-'+crypto.randomUUID();
 }
-function petugasTransaksiHasil(namaStore,mode,aksi){
-  return bukaDatabasePetugasKPPS().then(db=>{
-    return new Promise((resolve,reject)=>{
-      let tx;
-      let hasil;
-      let selesai=false;
-      function akhiri(error){
-        if(selesai)return;
-        selesai=true;
-        try{db.close();}catch(e){}
-        if(error)reject(error);
-        else resolve(hasil);
-      }
-      try{
-        tx=db.transaction([namaStore],mode);
-      }catch(e){
-        akhiri(e);
-        return;
-      }
-      tx.oncomplete=()=>akhiri(null);
-      tx.onerror=()=>akhiri(
-        tx.error || new Error('Transaksi data petugas gagal.')
-      );
-      tx.onabort=()=>akhiri(
-        tx.error || new Error('Transaksi data petugas dibatalkan.')
-      );
-      try{
-        aksi(tx.objectStore(namaStore),nilai=>{
-          hasil=nilai;
-        },tx);
-      }catch(e){
-        try{tx.abort();}catch(abortError){}
-        akhiri(e);
-      }
-    });
-  });
+async function petugasAmbilSemuaIdentitas(){
+  const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
+  return rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="petugas").map(x=>x.data)
+    .sort((a,b)=>(a.nama||"").localeCompare(b.nama||"","id"));
 }
-function petugasAmbilSemuaIdentitas(){
-  return petugasTransaksiHasil(
-    'petugas',
-    'readonly',
-    (store,setHasil)=>{
-      const request=store.getAll();
-      request.onsuccess=()=>{
-        const data=request.result||[];
-        data.sort((a,b)=>
-          (a.nama||'').localeCompare(
-            b.nama||'',
-            'id'
-          )
-        );
-        setHasil(data);
-      };
-    }
-  );
+async function petugasCariIdentitasNIK(nik){
+  nik=String(nik||"").trim();
+  if(!/^\d{16}$/.test(nik))throw new Error("NIK harus tepat 16 digit angka.");
+  const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
+  const found=rows.find(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="petugas"&&String(x.data.nik)===nik);
+  return found?found.data:null;
 }
-function petugasCariIdentitasNIK(nik){
-  nik=String(nik||'').trim();
-  if(!/^\d{16}$/.test(nik)){
-    return Promise.reject(
-      new Error('NIK harus tepat 16 digit angka.')
-    );
-  }
-  return petugasTransaksiHasil(
-    'petugas',
-    'readonly',
-    (store,setHasil)=>{
-      const request=store.index('nik').get(nik);
-      request.onsuccess=()=>{
-        setHasil(request.result||null);
-      };
-    }
-  );
-}
-function petugasSimpanIdentitas(data){
-  if(!data || typeof data!=='object'){
-    return Promise.reject(
-      new Error('Data identitas petugas tidak valid.')
-    );
-  }
-  const nama=String(data.nama||'').trim();
-  const nik=String(data.nik||'').trim();
-  if(!nama){
-    return Promise.reject(
-      new Error('Nama lengkap wajib diisi.')
-    );
-  }
-  if(!/^\d{16}$/.test(nik)){
-    return Promise.reject(
-      new Error('NIK harus tepat 16 digit angka.')
-    );
-  }
-  const jenisKelamin=String(
-    data.jenisKelamin||''
-  ).trim().toUpperCase();
-  if(jenisKelamin && !['L','P'].includes(jenisKelamin)){
-    return Promise.reject(
-      new Error('Jenis kelamin harus L atau P.')
-    );
-  }
-  const kolom=[
-    'tempatLahir',
-    'tanggalLahir',
-    'alamat',
-    'nomorHP'
-  ];
-  return petugasTransaksiHasil(
-    'petugas',
-    'readwrite',
-    (store,setHasil,tx)=>{
-      const cari=store.index('nik').get(nik);
-      cari.onsuccess=()=>{
-        const lama=cari.result||null;
-        const sekarang=new Date().toISOString();
-        const record={
-          id:lama ? lama.id : petugasBuatId(),
-          nama:nama,
-          nik:nik,
-          jenisKelamin:jenisKelamin,
-          dibuatPada:lama
-            ? lama.dibuatPada
-            : sekarang,
-          diperbaruiPada:sekarang
-        };
-        kolom.forEach(k=>{
-          if(Object.prototype.hasOwnProperty.call(data,k)){
-            record[k]=String(data[k]??'').trim();
-          }else{
-            record[k]=lama ? (lama[k]||'') : '';
-          }
-        });
-        const simpan=store.put(record);
-        simpan.onsuccess=()=>{
-          setHasil(record);
-        };
-        simpan.onerror=()=>{
-          try{tx.abort();}catch(e){}
-        };
-      };
-      cari.onerror=()=>{
-        try{tx.abort();}catch(e){}
-      };
-    }
-  );
+async function petugasSimpanIdentitas(data){
+  if(!data||typeof data!=="object")throw new Error("Data identitas petugas tidak valid.");
+  const nama=String(data.nama||"").trim(),nik=String(data.nik||"").trim();
+  if(!nama)throw new Error("Nama lengkap wajib diisi.");
+  if(!/^\d{16}$/.test(nik))throw new Error("NIK harus tepat 16 digit angka.");
+  const jenisKelamin=String(data.jenisKelamin||"").trim().toUpperCase();
+  if(jenisKelamin&&!["L","P"].includes(jenisKelamin))throw new Error("Jenis kelamin harus L atau P.");
+  const api=window.PilkadesSupabaseData;
+  const rows=await api.listAll("penugasan_petugas",{pageSize:300});
+  const existing=rows.find(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="petugas"&&String(x.data.nik)===nik);
+  const old=existing&&existing.data||{},now=new Date().toISOString();
+  const record={id:old.id||petugasBuatId(),nama:nama,nik:nik,jenisKelamin:jenisKelamin,dibuatPada:old.dibuatPada||now,diperbaruiPada:now};
+  ["tempatLahir","tanggalLahir","alamat","nomorHP"].forEach(k=>{record[k]=Object.prototype.hasOwnProperty.call(data,k)?String(data[k]??"").trim():(old[k]||"");});
+  await api.write("penugasan_petugas","petugas:"+record.id,Object.assign({record_type:"petugas"},record));
+  return record;
 }
 const PETUGAS_KPPS_POSISI = {
   ketua:'Ketua KPPS',
@@ -6941,614 +6526,75 @@ const PETUGAS_KPPS_POSISI = {
   ketertiban2:'Petugas Ketertiban 2'
 };
 function petugasAmbilDaftarTPS(){
-  try{
-    const data=JSON.parse(
-      localStorage.getItem('pilkades_daftar_tps_v1')||'[]'
-    );
-    return Array.isArray(data)?data:[];
-  }catch(e){
-    throw new Error('Data TPS tidak dapat dibaca.');
-  }
+  if(!Array.isArray(daftarTpsData))throw new Error("Master TPS pusat belum dimuat.");
+  return daftarTpsData;
 }
-function petugasTandaiTPSPernahMemilikiPetugas(tpsId){
+async function petugasTandaiTPSPernahMemilikiPetugas(tpsId){
   const daftar=petugasAmbilDaftarTPS();
-  const index=daftar.findIndex(t=>t.id===tpsId);
-  if(index<0){
-    throw new Error('TPS tidak ditemukan saat menyimpan penanda riwayat.');
-  }
+  const index=daftar.findIndex(t=>String(t.id)===String(tpsId));
+  if(index<0)throw new Error("TPS tidak ditemukan saat menyimpan penanda riwayat.");
   daftar[index].pernahAdaPetugasKPPS=true;
-  localStorage.setItem(
-    'pilkades_daftar_tps_v1',
-    JSON.stringify(daftar)
-  );
+  if(!(await saveDaftarTps()))throw new Error("Penanda riwayat TPS gagal disimpan ke Supabase.");
+  return true;
 }
-function petugasTetapkanPenugasan(tpsId,slotKey,petugasId){
+async function petugasTetapkanPenugasan(tpsId,slotKey,petugasId){
   const jabatan=PETUGAS_KPPS_POSISI[slotKey];
-  if(!jabatan){
-    return Promise.reject(
-      new Error('Posisi KPPS tidak dikenal.')
-    );
+  if(!jabatan)throw new Error("Posisi KPPS tidak dikenal.");
+  if(!tpsId||!petugasId)throw new Error("TPS dan identitas petugas wajib dipilih.");
+  const daftarTPS=petugasAmbilDaftarTPS();
+  if(!daftarTPS.some(t=>String(t.id)===String(tpsId)))throw new Error("TPS tidak ditemukan.");
+  const api=window.PilkadesSupabaseData;
+  const rows=await api.listAll("penugasan_petugas",{pageSize:300});
+  const all=rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="penugasan").map(x=>({key:String(x.record_key),version:Number(x.version)||0,data:x.data}));
+  const identities=rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="petugas").map(x=>x.data);
+  if(!identities.some(x=>String(x.id)===String(petugasId)))throw new Error("Identitas petugas tidak ditemukan.");
+  const active=all.filter(x=>x.data.status==="Aktif");
+  const other=active.find(x=>String(x.data.petugasId)===String(petugasId)&&!(String(x.data.tpsId)===String(tpsId)&&x.data.slotKey===slotKey));
+  if(other)throw new Error("Petugas ini masih aktif pada posisi lain. Nonaktifkan penugasan lamanya terlebih dahulu.");
+  const occupant=active.find(x=>String(x.data.tpsId)===String(tpsId)&&x.data.slotKey===slotKey);
+  if(occupant&&String(occupant.data.petugasId)===String(petugasId))return {berhasil:true,tidakBerubah:true,pesan:"Petugas sudah menempati posisi ini.",penugasan:occupant.data};
+  await petugasTandaiTPSPernahMemilikiPetugas(tpsId);
+  const now=new Date().toISOString(),writes=[];
+  if(occupant){
+    const ended=Object.assign({},occupant.data,{status:"Nonaktif",selesaiPada:now,diperbaruiPada:now});
+    writes.push({record_key:occupant.key,expected_version:occupant.version,data:ended});
+    const hist={id:petugasBuatId(),petugasId:occupant.data.petugasId,tpsId:tpsId,penugasanId:occupant.data.id,jabatan:jabatan,jenis:"PENGGANTIAN",waktu:now,keterangan:"Penugasan diakhiri karena posisi digantikan petugas lain."};
+    writes.push({record_key:"riwayat:"+hist.id,expected_version:0,data:Object.assign({record_type:"riwayat"},hist)});
   }
-  if(!tpsId || !petugasId){
-    return Promise.reject(
-      new Error('TPS dan identitas petugas wajib dipilih.')
-    );
+  const next={id:petugasBuatId(),petugasId:petugasId,tpsId:tpsId,slotKey:slotKey,jabatan:jabatan,status:"Aktif",mulaiPada:now,selesaiPada:null,dibuatPada:now,diperbaruiPada:now};
+  writes.push({record_key:"penugasan:"+next.id,expected_version:0,data:Object.assign({record_type:"penugasan"},next)});
+  const hist={id:petugasBuatId(),petugasId:petugasId,tpsId:tpsId,penugasanId:next.id,jabatan:jabatan,jenis:"PENUGASAN_BARU",waktu:now,keterangan:"Petugas ditetapkan pada posisi "+jabatan+"."};
+  writes.push({record_key:"riwayat:"+hist.id,expected_version:0,data:Object.assign({record_type:"riwayat"},hist)});
+  for(let i=0;i<writes.length;i+=200){
+    const result=await api.writeBatch("penugasan_petugas",writes.slice(i,i+200));
+    if(result.conflict_count)throw new Error("Data penugasan berubah pada perangkat lain. Muat ulang sebelum mencoba lagi.");
   }
-  let daftarTPS;
-  try{
-    daftarTPS=petugasAmbilDaftarTPS();
-  }catch(e){
-    return Promise.reject(e);
-  }
-  if(!daftarTPS.some(t=>t.id===tpsId)){
-    return Promise.reject(
-      new Error('TPS tidak ditemukan.')
-    );
-  }
-  // Lindungi TPS terlebih dahulu sebelum transaksi penugasan.
-  // Jika penanda gagal disimpan, penugasan tidak boleh dilanjutkan.
-  try{
-    petugasTandaiTPSPernahMemilikiPetugas(tpsId);
-  }catch(e){
-    return Promise.reject(e);
-  }
-  return bukaDatabasePetugasKPPS().then(db=>{
-    return new Promise((resolve,reject)=>{
-      let tx;
-      let hasil=null;
-      let errorAkhir=null;
-      let diproses=false;
-      function batalkan(error){
-        errorAkhir=error;
-        try{tx.abort();}catch(e){}
-      }
-      try{
-        tx=db.transaction(
-          ['petugas','penugasan','riwayat'],
-          'readwrite'
-        );
-      }catch(e){
-        db.close();
-        reject(e);
-        return;
-      }
-      const storePetugas=tx.objectStore('petugas');
-      const storePenugasan=tx.objectStore('penugasan');
-      const storeRiwayat=tx.objectStore('riwayat');
-      let identitas=null;
-      let semuaPenugasan=null;
-      let siap=0;
-      function prosesJikaSiap(){
-        siap++;
-        if(siap!==2 || diproses)return;
-        diproses=true;
-        try{
-          if(!identitas){
-            batalkan(new Error('Identitas petugas tidak ditemukan.'));
-            return;
-          }
-          const aktif=semuaPenugasan.filter(
-            p=>p.status==='Aktif'
-          );
-          const penugasanLain=aktif.find(
-            p=>p.petugasId===petugasId &&
-               !(p.tpsId===tpsId && p.slotKey===slotKey)
-          );
-          if(penugasanLain){
-            batalkan(new Error(
-              'Petugas ini masih aktif pada posisi lain. Nonaktifkan penugasan lamanya terlebih dahulu.'
-            ));
-            return;
-          }
-          const penghuniLama=aktif.find(
-            p=>p.tpsId===tpsId && p.slotKey===slotKey
-          );
-          if(penghuniLama &&
-             penghuniLama.petugasId===petugasId){
-            hasil={
-              berhasil:true,
-              tidakBerubah:true,
-              pesan:'Petugas sudah menempati posisi ini.',
-              penugasan:penghuniLama
-            };
-            return;
-          }
-          const sekarang=new Date().toISOString();
-          if(penghuniLama){
-            penghuniLama.status='Nonaktif';
-            penghuniLama.selesaiPada=sekarang;
-            penghuniLama.diperbaruiPada=sekarang;
-            storePenugasan.put(penghuniLama);
-            storeRiwayat.add({
-              id:petugasBuatId(),
-              petugasId:penghuniLama.petugasId,
-              tpsId:tpsId,
-              penugasanId:penghuniLama.id,
-              jabatan:jabatan,
-              jenis:'PENGGANTIAN',
-              waktu:sekarang,
-              keterangan:'Penugasan diakhiri karena posisi digantikan petugas lain.'
-            });
-          }
-          const penugasanBaru={
-            id:petugasBuatId(),
-            petugasId:petugasId,
-            tpsId:tpsId,
-            slotKey:slotKey,
-            jabatan:jabatan,
-            status:'Aktif',
-            mulaiPada:sekarang,
-            selesaiPada:null,
-            dibuatPada:sekarang,
-            diperbaruiPada:sekarang
-          };
-          storePenugasan.add(penugasanBaru);
-          storeRiwayat.add({
-            id:petugasBuatId(),
-            petugasId:petugasId,
-            tpsId:tpsId,
-            penugasanId:penugasanBaru.id,
-            jabatan:jabatan,
-            jenis:'PENUGASAN_BARU',
-            waktu:sekarang,
-            keterangan:'Petugas ditetapkan pada posisi '+jabatan+'.'
-          });
-          hasil={
-            berhasil:true,
-            tidakBerubah:false,
-            penugasan:penugasanBaru,
-            petugasDigantikan:penghuniLama
-              ? penghuniLama.petugasId
-              : null
-          };
-        }catch(e){
-          batalkan(e);
-        }
-      }
-      const reqPetugas=storePetugas.get(petugasId);
-      const reqPenugasan=storePenugasan.getAll();
-      reqPetugas.onsuccess=()=>{
-        identitas=reqPetugas.result||null;
-        prosesJikaSiap();
-      };
-      reqPetugas.onerror=()=>{
-        batalkan(new Error('Gagal membaca identitas petugas.'));
-      };
-      reqPenugasan.onsuccess=()=>{
-        semuaPenugasan=reqPenugasan.result||[];
-        prosesJikaSiap();
-      };
-      reqPenugasan.onerror=()=>{
-        batalkan(new Error('Gagal membaca data penugasan.'));
-      };
-      tx.oncomplete=()=>{
-        db.close();
-        if(!hasil){
-          reject(new Error('Penugasan tidak menghasilkan data.'));
-          return;
-        }
-        resolve(hasil);
-      };
-      tx.onabort=()=>{
-        db.close();
-        reject(
-          errorAkhir ||
-          tx.error ||
-          new Error('Penetapan petugas dibatalkan.')
-        );
-      };
-      tx.onerror=()=>{
-        errorAkhir=errorAkhir ||
-          tx.error ||
-          new Error('Transaksi penugasan gagal.');
-      };
-    });
+  return {berhasil:true,tidakBerubah:false,penugasan:next,petugasDigantikan:occupant?occupant.data.petugasId:null};
+}
+async function petugasNonaktifkanPenugasan(petugasId){
+  if(!petugasId)throw new Error("Identitas petugas tidak valid.");
+  const api=window.PilkadesSupabaseData;
+  const rows=await api.listAll("penugasan_petugas",{pageSize:300});
+  const all=rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="penugasan"&&String(x.data.petugasId)===String(petugasId)&&x.data.status==="Aktif");
+  if(!all.length)return {berhasil:true,diubah:false,pesan:"Petugas tidak memiliki penugasan aktif."};
+  const now=new Date().toISOString(),writes=[];
+  all.forEach(x=>{
+    const ended=Object.assign({},x.data,{status:"Nonaktif",selesaiPada:now,diperbaruiPada:now});
+    writes.push({record_key:String(x.record_key),expected_version:Number(x.version)||0,data:ended});
+    const hist={id:petugasBuatId(),petugasId:x.data.petugasId,tpsId:x.data.tpsId,penugasanId:x.data.id,jabatan:x.data.jabatan,jenis:"PENUGASAN_DINONAKTIFKAN",waktu:now,keterangan:"Penugasan petugas dinonaktifkan."};
+    writes.push({record_key:"riwayat:"+hist.id,expected_version:0,data:Object.assign({record_type:"riwayat"},hist)});
   });
-}
-function petugasNonaktifkanPenugasan(petugasId){
-  if(!petugasId){
-    return Promise.reject(
-      new Error('Identitas petugas tidak valid.')
-    );
+  for(let i=0;i<writes.length;i+=200){
+    const result=await api.writeBatch("penugasan_petugas",writes.slice(i,i+200));
+    if(result.conflict_count)throw new Error("Penonaktifan penugasan mengalami konflik. Muat ulang data.");
   }
-  return bukaDatabasePetugasKPPS().then(db=>{
-    return new Promise((resolve,reject)=>{
-      let tx;
-      let hasil=null;
-      let errorAkhir=null;
-      try{
-        tx=db.transaction(
-          ['penugasan','riwayat'],
-          'readwrite'
-        );
-      }catch(e){
-        db.close();
-        reject(e);
-        return;
-      }
-      const store=tx.objectStore('penugasan');
-      const riwayat=tx.objectStore('riwayat');
-      const request=store.getAll();
-      request.onsuccess=()=>{
-        const sekarang=new Date().toISOString();
-        const aktif=(request.result||[]).filter(
-          p=>p.petugasId===petugasId &&
-             p.status==='Aktif'
-        );
-        if(!aktif.length){
-          hasil={
-            berhasil:true,
-            diubah:false,
-            pesan:'Petugas tidak memiliki penugasan aktif.'
-          };
-          return;
-        }
-        aktif.forEach(p=>{
-          p.status='Nonaktif';
-          p.selesaiPada=sekarang;
-          p.diperbaruiPada=sekarang;
-          store.put(p);
-          riwayat.add({
-            id:petugasBuatId(),
-            petugasId:p.petugasId,
-            tpsId:p.tpsId,
-            penugasanId:p.id,
-            jabatan:p.jabatan,
-            jenis:'PENUGASAN_DINONAKTIFKAN',
-            waktu:sekarang,
-            keterangan:'Penugasan petugas dinonaktifkan.'
-          });
-        });
-        hasil={
-          berhasil:true,
-          diubah:true,
-          jumlah:aktif.length
-        };
-      };
-      request.onerror=()=>{
-        errorAkhir=new Error('Gagal membaca penugasan petugas.');
-        try{tx.abort();}catch(e){}
-      };
-      tx.oncomplete=()=>{
-        db.close();
-        resolve(hasil);
-      };
-      tx.onabort=()=>{
-        db.close();
-        reject(
-          errorAkhir ||
-          tx.error ||
-          new Error('Penonaktifan penugasan gagal.')
-        );
-      };
-    });
-  });
+  return {berhasil:true,diubah:true,jumlah:all.length};
 }
-function petugasAmbilPenugasanTPS(tpsId){
-  if(!tpsId){
-    return Promise.reject(
-      new Error('ID TPS wajib diisi.')
-    );
-  }
-  return petugasTransaksiHasil(
-    'penugasan',
-    'readonly',
-    (store,setHasil)=>{
-      const request=store.index('tpsId').getAll(tpsId);
-      request.onsuccess=()=>{
-        const data=request.result||[];
-        data.sort((a,b)=>
-          String(a.mulaiPada||'').localeCompare(
-            String(b.mulaiPada||'')
-          )
-        );
-        setHasil(data);
-      };
-    }
-  );
-}
-const DPT_DB_NAME = 'PilkadesDataDptDB';
-const DPT_DB_VERSION = 2;
-const DPT_ID_MIGRATION_KEY = 'pilkades_dpt_id_migrated_v1';
-function bukaDatabaseDPT(){
-  return new Promise((resolve,reject)=>{
-    const request=indexedDB.open(DPT_DB_NAME,DPT_DB_VERSION);
-    request.onupgradeneeded=()=>{
-      const db=request.result;
-      if(!db.objectStoreNames.contains('aktif')){
-        db.createObjectStore('aktif',{keyPath:'id'});
-      }
-      if(!db.objectStoreNames.contains('arsip')){
-        db.createObjectStore('arsip',{keyPath:'id'});
-      }
-      if(!db.objectStoreNames.contains('riwayat')){
-        db.createObjectStore('riwayat',{keyPath:'id'});
-      }
-      if(!db.objectStoreNames.contains('meta')){
-        db.createObjectStore('meta',{keyPath:'key'});
-      }
-      if(!db.objectStoreNames.contains('jurnal')){
-        db.createObjectStore('jurnal',{keyPath:'id'});
-      }
-    };
-    request.onsuccess=()=>resolve(request.result);
-    request.onerror=()=>reject(request.error || new Error('Database DPT gagal dibuka.'));
-    request.onblocked=()=>reject(new Error('Database DPT sedang diblokir oleh koneksi lain.'));
-  });
-}
-function buatIdPermanenDPT(ids){
-  let id;
-  do{
-    const token=window.crypto &&
-      typeof window.crypto.randomUUID==='function'
-        ?window.crypto.randomUUID()
-        :Date.now().toString(36)+'-'+
-          Math.random().toString(36).slice(2)+
-          Math.random().toString(36).slice(2);
-    id='DPT-'+token;
-  }while(ids.has(id));
-  return id;
-}
-function dptTransaksi(db,namaStore,mode,aksi){
-  return new Promise((resolve,reject)=>{
-    let tx;
-    try{
-      tx=db.transaction(namaStore,mode);
-    }catch(e){
-      reject(e);
-      return;
-    }
-    tx.oncomplete=()=>resolve(true);
-    tx.onerror=()=>reject(tx.error || new Error('Transaksi database DPT gagal.'));
-    tx.onabort=()=>reject(tx.error || new Error('Transaksi database DPT dibatalkan.'));
-    try{
-      aksi(tx);
-    }catch(e){
-      try{tx.abort();}catch(abortError){}
-      reject(e);
-    }
-  });
-}
-function dptAmbilSemuaAktif(db){
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction(['aktif'],'readonly');
-    const req=tx.objectStore('aktif').getAll();
-    req.onsuccess=()=>resolve(req.result || []);
-    req.onerror=()=>reject(req.error || new Error('Gagal membaca DPT aktif.'));
-    tx.onabort=()=>reject(tx.error || new Error('Pembacaan DPT aktif dibatalkan.'));
-  });
-}
-function dptTambahAktifTanpaHapus(db,records){
-  if(!Array.isArray(records)||records.length===0){
-    return Promise.reject(new Error('Data baru DPT tidak valid atau kosong.'));
-  }
-  return dptTransaksi(db,['aktif'],'readwrite',tx=>{
-    const store=tx.objectStore('aktif');
-    records.forEach(record=>{
-      if(!record||!record.id){
-        throw new Error('Ada data DPT baru tanpa ID permanen.');
-      }
-      store.add(record);
-    });
-  });
-}function dptSimpanSemuaAktif(db,records){
-  if(!Array.isArray(records)){
-    return Promise.reject(new Error('Data DPT aktif bukan array.'));
-  }
-  return dptTransaksi(db,['aktif'],'readwrite',tx=>{
-    const store=tx.objectStore('aktif');
-    store.clear();
-    records.forEach(record=>store.put(record));
-  });
-}
-function dptAmbilSemuaArsip(db){
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction(['arsip'],'readonly');
-    const req=tx.objectStore('arsip').getAll();
-    req.onsuccess=()=>resolve(req.result || []);
-    req.onerror=()=>reject(req.error || new Error('Gagal membaca arsip DPT.'));
-    tx.onabort=()=>reject(tx.error || new Error('Pembacaan arsip DPT dibatalkan.'));
-  });
-}
-function dptAmbilJurnal(db){
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction(['jurnal'],'readonly');
-    const req=tx.objectStore('jurnal').get('dpt-import-pending');
-    req.onsuccess=()=>resolve(req.result || null);
-    req.onerror=()=>reject(req.error || new Error('Gagal membaca jurnal DPT.'));
-    tx.onabort=()=>reject(tx.error || new Error('Pembacaan jurnal DPT dibatalkan.'));
-  });
-}
-function dptSimpanJurnalAwal(db,jurnal){
-  return dptTransaksi(db,['jurnal'],'readwrite',tx=>{
-    tx.objectStore('jurnal').put(jurnal);
-  });
-}
-function dptHapusJurnal(db){
-  return dptTransaksi(db,['jurnal'],'readwrite',tx=>{
-    tx.objectStore('jurnal').delete('dpt-import-pending');
-  });
-}
-function dptTerapkanRencana(db,jurnal){
-  if(!Array.isArray(jurnal.aktifSimpan)){
-    throw new Error('Data DPT aktif dalam jurnal tidak tersedia.');
-  }
-  return dptTransaksi(
-    db,
-    ['aktif','arsip','riwayat','meta','jurnal'],
-    'readwrite',
-    tx=>{
-      const aktif=tx.objectStore('aktif');
-      const arsip=tx.objectStore('arsip');
-      const riwayat=tx.objectStore('riwayat');
-      const meta=tx.objectStore('meta');
-      aktif.clear();
-      jurnal.aktifSimpan.forEach(record=>aktif.put(record));
-      (jurnal.arsipHapus || []).forEach(id=>arsip.delete(id));
-      (jurnal.arsipSimpan || []).forEach(record=>arsip.put(record));
-      (jurnal.riwayatSimpan || []).forEach(record=>riwayat.put(record));
-      if(jurnal.metadata){
-        meta.put(jurnal.metadata);
-      }
-      jurnal.status='COMMITTED';
-      jurnal.committedAt=new Date().toISOString();
-      tx.objectStore('jurnal').put(jurnal);
-    }
-  );
-}
-async function dptPulihkanTransaksi(db){
-  const jurnal=await dptAmbilJurnal(db);
-  if(!jurnal)return;
-  // Jurnal lama yang sudah COMMITTED perlu dimasukkan
-  // ke penyimpanan aktif IndexedDB.
-  if(jurnal.status==='COMMITTED'){
-    if(!Array.isArray(jurnal.aktifSimpan) && jurnal.newRaw){
-      try{
-        jurnal.aktifSimpan=JSON.parse(jurnal.newRaw);
-      }catch(e){
-        throw new Error('Jurnal impor lama tidak dapat dibaca.');
-      }
-      if(!Array.isArray(jurnal.aktifSimpan)){
-        throw new Error('Isi jurnal impor lama tidak valid.');
-      }
-      await dptTerapkanRencana(db,jurnal);
-    }
-    await dptHapusJurnal(db);
-    return;
-  }
-  if(jurnal.status!=='PREPARED'){
-    throw new Error('Status jurnal DPT tidak dikenal. Data tidak diubah.');
-  }
-  // Kompatibilitas jurnal versi lama.
-  if(!Array.isArray(jurnal.aktifSimpan) && jurnal.newRaw){
-    const currentRaw=localStorage.getItem(DPT_STORAGE_KEY);
-    if(currentRaw===jurnal.newRaw){
-      try{
-        jurnal.aktifSimpan=JSON.parse(jurnal.newRaw);
-      }catch(e){
-        throw new Error('Data DPT dalam jurnal lama tidak valid.');
-      }
-      if(!Array.isArray(jurnal.aktifSimpan)){
-        throw new Error('Data DPT dalam jurnal lama bukan array.');
-      }
-      await dptTerapkanRencana(db,jurnal);
-      localStorage.setItem(DPT_IMPORTED_KEY,'1');
-      await dptHapusJurnal(db);
-      return;
-    }
-    if(currentRaw===jurnal.oldRaw){
-      // Impor lama belum berhasil menulis DPT baru.
-      // Data aktif sebelumnya tetap dipertahankan.
-      await dptHapusJurnal(db);
-      return;
-    }
-    throw new Error(
-      'Jurnal impor lama tidak cocok dengan penyimpanan DPT. '+
-      'Pemulihan dihentikan agar data tidak tertimpa.'
-    );
-  }
-  // Jurnal versi baru: PREPARED belum pernah diterapkan.
-  // Transaksi aktif/arsip/riwayat belum committed.
-  await dptHapusJurnal(db);
-}
-async function inisialisasiAplikasiDPT(){
-  let db=null;
-  let siap=false;
-  try{
-    db=await bukaDatabaseDPT();
-    await dptPulihkanTransaksi(db);
-    let aktif=await dptAmbilSemuaAktif(db);
-    if(!Array.isArray(aktif)){
-      throw new Error('Struktur penyimpanan DPT aktif tidak valid.');
-    }
-    // Migrasi hanya dilakukan jika store aktif masih kosong.
-    if(aktif.length===0){
-      const rawLama=localStorage.getItem(DPT_STORAGE_KEY);
-      if(rawLama){
-        let dataLama;
-        try{
-          dataLama=JSON.parse(rawLama);
-        }catch(e){
-          throw new Error('Data DPT lama tidak dapat dibaca.');
-        }
-        if(!Array.isArray(dataLama)){
-          throw new Error('Format DPT lama bukan daftar pemilih.');
-        }
-        aktif=dataLama;
-      }
-    }
-    // Pastikan setiap record berbentuk objek dan memiliki ID unik.
-    const ids=new Set();
-    let berubah=false;
-    for(let i=0;i<aktif.length;i++){
-      const record=aktif[i];
-      if(!record || typeof record!=='object' || Array.isArray(record)){
-        throw new Error('Struktur data DPT tidak valid pada baris '+(i+1)+'.');
-      }
-      let id=typeof record.id==='string'?record.id.trim():'';
-      if(!id || ids.has(id)){
-        id=buatIdPermanenDPT(ids);
-        record.id=id;
-        berubah=true;
-      }else if(record.id!==id){
-        record.id=id;
-        berubah=true;
-      }
-      ids.add(id);
-    }
-    // Simpan migrasi atau perbaikan ID ke IndexedDB.
-    if(aktif.length>0 && (berubah || (await dptAmbilSemuaAktif(db)).length===0)){
-      await dptSimpanSemuaAktif(db,aktif);
-    }
-    // Baca ulang dan verifikasi sebelum melepas data localStorage lama.
-    const verifikasi=await dptAmbilSemuaAktif(db);
-    if(verifikasi.length!==aktif.length){
-      throw new Error(
-        'Verifikasi migrasi gagal. Jumlah data tidak sama. '+
-        'Data lama tetap dipertahankan.'
-      );
-    }
-    const idVerifikasi=new Set();
-    for(let i=0;i<verifikasi.length;i++){
-      const record=verifikasi[i];
-      if(!record || typeof record.id!=='string' || !record.id.trim()){
-        throw new Error('Verifikasi ID pemilih gagal pada baris '+(i+1)+'.');
-      }
-      if(idVerifikasi.has(record.id)){
-        throw new Error('Verifikasi menemukan ID pemilih ganda.');
-      }
-      idVerifikasi.add(record.id);
-    }
-    // Cache memori menjadi sumber bagi pemanggilan loadDptData().
-    daftarDptData=verifikasi;
-    dptDataSiap=true;
-    // Hanya hapus penyimpanan DPT lama setelah verifikasi sukses.
-    // Tidak menyentuh qc-photo-* atau key penyimpanan lainnya.
-    if(localStorage.getItem(DPT_STORAGE_KEY)!==null){
-      localStorage.removeItem(DPT_STORAGE_KEY);
-    }
-    if(dptSudahDiimpor()){
-      localStorage.setItem(DPT_ID_MIGRATION_KEY,'1');
-    }
-    siap=true;
-  }catch(e){
-    dptDataSiap=false;
-    console.error('Inisialisasi database DPT:',e);
-    alert(
-      'Persiapan database DPT belum berhasil.\n\n'+
-      e.message+
-      '\n\nData DPT lama tidak sengaja dihapus. '+
-      'Silakan periksa penyimpanan sebelum melanjutkan.'
-    );
-  }finally{
-    if(db){
-      db.close();
-    }
-    if(siap){
-      setMode('office');
-      // Sinkronisasi pusat tunggal dijalankan oleh pilkades-central-sync.js.
-    }
-  }
+async function petugasAmbilPenugasanTPS(tpsId){
+  if(!tpsId)throw new Error("ID TPS wajib diisi.");
+  const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
+  return rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="penugasan"&&String(x.data.tpsId)===String(tpsId))
+    .map(x=>x.data).sort((a,b)=>String(a.mulaiPada||"").localeCompare(String(b.mulaiPada||"")));
 }
 function pemeriksaanCariPemilih(nilai){
   const input=document.getElementById('pemeriksaanCariInput');
@@ -7650,7 +6696,7 @@ function filterRows(input,q){
     }
     row.style.display=cocok?'':'none';
   }
-}inisialisasiAplikasiDPT();
+}/* DPT aktif dimuat dari Supabase setelah sesi petugas siap. */
 </script>
 <style id="DPT_KPPS_PERBAIKAN_TINGGI_BARIS_V4">
 /* DPT_KPPS_PERBAIKAN_TINGGI_BARIS_V4 */
@@ -8513,6 +7559,7 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   function loadJson(key, fallback){
+    if (key === LOG_KEY || key === ASG_KEY || key === DP4_KEY || key === DB_KEY) return fallback;
     try {
       var raw = localStorage.getItem(key);
       if (!raw) return fallback;
@@ -8627,6 +7674,43 @@ async function handlePageSave(pageKey, shouldClose){
 
   var dp4Draft = null;
   var logIndex = null;
+  var pdSaveQueue = Promise.resolve();
+  function persistPendataanCentral(){
+    var central = window.PilkadesCentralOperationalStore;
+    if (!central || !central.isReady()) return Promise.resolve(false);
+    pdSaveQueue = pdSaveQueue.then(function(){
+      return central.savePendataanState({ logs: logs, dp4Baru: dp4Baru });
+    }).catch(function(err){
+      console.error("Penyimpanan pendataan ke Supabase gagal:", err);
+      if (typeof toast === "function") toast("Gagal menyimpan hasil pendataan ke server: " + err.message);
+      return false;
+    });
+    return pdSaveQueue;
+  }
+  function persistAssignmentCentral(){
+    var central = window.PilkadesCentralOperationalStore;
+    if (!central || !central.isReady()) return Promise.resolve(false);
+    return central.saveAssignmentState(asg).catch(function(err){
+      console.error("Penyimpanan penugasan ke Supabase gagal:", err);
+      if (typeof toast === "function") toast("Gagal menyimpan penugasan ke server: " + err.message);
+      return false;
+    });
+  }
+  window.addEventListener("pilkadesCentralStoreReady", function(){
+    var central = window.PilkadesCentralOperationalStore;
+    if (!central || !central.isReady()) return;
+    var saved = central.getPendataanState();
+    logs = saved.logs && typeof saved.logs === "object" ? saved.logs : {};
+    dp4Baru = Array.isArray(saved.dp4Baru) ? saved.dp4Baru.map(normalizeRow13) : [];
+    var savedAssignment = central.getAssignmentState();
+    asg = savedAssignment && Array.isArray(savedAssignment.officers)
+      ? savedAssignment
+      : { activeId: "ALL", officers: [{ id: "ALL", nama: "Panitia Kantor (Semua Wilayah)", role: "ADMIN", tps: "", dusun: "", rtRw: "" }] };
+    window.asg = asg;
+    window.__dp4BaruRows = dp4Baru;
+    rebuildLogIndex();
+    if (typeof render === "function" && isPdActive()) render();
+  });
   function rebuildLogIndex(){
     var m = {};
     for (var k in logs) {
@@ -8672,8 +7756,7 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   function getRawDbPayload(){
-    var p = loadJson(DB_KEY, null);
-    if (p && typeof p === "object" && !Array.isArray(p)) return p;
+    // Database DPS dibaca dari modul Supabase; tidak ada fallback ke salinan browser.
     return null;
   }
 
@@ -8904,8 +7987,8 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   function saveDp4Baru(){
-    try { localStorage.setItem(DP4_KEY, JSON.stringify(dp4Baru)); } catch(e){}
     window.__dp4BaruRows = dp4Baru;
+    return persistPendataanCentral();
   }
 
   function rowKey(row, idx){
@@ -8950,7 +8033,7 @@ async function handlePageSave(pageKey, shouldClose){
 
   function saveLogs(){
     rebuildLogIndex();
-    try { localStorage.setItem(LOG_KEY, JSON.stringify(logs)); } catch(e){}
+    return persistPendataanCentral();
   }
 
   function effectiveRow(baseRow, entry){
@@ -9414,7 +8497,7 @@ async function handlePageSave(pageKey, shouldClose){
 
   window.pdSetOff = function(id){
     asg.activeId = id;
-    try { localStorage.setItem(ASG_KEY, JSON.stringify(asg)); } catch(e){}
+    persistAssignmentCentral();
     st.tps = st.dusun = st.rtRw = "ALL";
     st.editKey = "";
     editDraft = null;
@@ -9924,10 +9007,17 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   function readJson(k, fb){
+    if (k === ASSIGN_KEY) return fb;
     try { var x = localStorage.getItem(k); return x ? JSON.parse(x) : fb; } catch(e){ return fb; }
   }
 
   function writeJson(k, v){
+    if (k === ASSIGN_KEY) {
+      if (window.PilkadesCentralOperationalStore && window.PilkadesCentralOperationalStore.isReady()) {
+        window.PilkadesCentralOperationalStore.saveAssignmentState(v).catch(function(err){ console.error("Penyimpanan penugasan pusat gagal:", err); });
+      }
+      return;
+    }
     try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){}
   }
 
@@ -9992,7 +9082,7 @@ async function handlePageSave(pageKey, shouldClose){
           var off = window.asg.officers.find(function(o){ return String(o.id) === String(id); });
           if (off && off.role !== "ADMIN" && off.id !== "ALL" && !normTps(off.tps)) {
             off.tps = activeTps;
-            localStorage.setItem("PILKADES_PETUGAS_ASSIGN_V1", JSON.stringify(window.asg));
+            if (window.PilkadesCentralOperationalStore && window.PilkadesCentralOperationalStore.isReady()) window.PilkadesCentralOperationalStore.saveAssignmentState(window.asg).catch(function(err){ console.error(err); });
           }
         }
       } catch(e){}
@@ -10160,29 +9250,12 @@ async function handlePageSave(pageKey, shouldClose){
     };
   }
   function loadAcc() {
-    try {
-      const r1 = localStorage.getItem(KEY_V1);
-      let arr = null;
-      if (r1) { const p1 = JSON.parse(r1); if (Array.isArray(p1) && p1.length) arr = p1; }
-      if (!arr || !arr.length) {
-        const normSeed = SEED.map(normalizeAcc);
-        saveAcc(normSeed);
-        return normSeed;
-      }
-      return arr.map(normalizeAcc);
-    } catch (_) { return SEED.map(normalizeAcc); }
+    return Array.isArray(window.__pilkadesAkunPetugas)
+      ? window.__pilkadesAkunPetugas.slice()
+      : [];
   }
   function saveAcc(list) {
     const norm = (Array.isArray(list) ? list : []).map(normalizeAcc);
-    const aktifOnly = norm.filter(function (a) {
-      return a.status === "Aktif";
-    });
-    try {
-      localStorage.setItem(KEY_V1, JSON.stringify(norm));
-      localStorage.setItem(KEY_UPPER, JSON.stringify(aktifOnly));
-      localStorage.setItem("pilkades_petugas_accounts", JSON.stringify(norm));
-      localStorage.setItem("pilkades_users", JSON.stringify(norm));
-    } catch (_) {}
     window.__pilkadesAkunPetugas = norm;
   }
   async function akunCloud(action, payload) {
@@ -10296,6 +9369,7 @@ async function handlePageSave(pageKey, shouldClose){
         return;
       }
       sessionStorage.setItem("pilkades_session_token", hasilLogin.token);
+      if (window.PilkadesCentralOperationalStore) await window.PilkadesCentralOperationalStore.initialize(hasilLogin.petugas);
       const profil = hasilLogin.petugas;
       const akun = Object.assign({}, profil, {
         mode: String(profil.mode || "").toLowerCase() === "kpps" ||
@@ -10303,6 +9377,7 @@ async function handlePageSave(pageKey, shouldClose){
       });
       if (errBox) errBox.style.display = "none";
       applySessionAndEnter(akun, akun.mode, form);
+      window.dispatchEvent(new Event("pilkadesSessionReady"));
     } catch (err) {
       console.error("Login username:", err);
       sessionStorage.removeItem("pilkades_session_token");
@@ -10535,6 +9610,10 @@ async function handlePageSave(pageKey, shouldClose){
   }
   async function bootAkun() {
     await pulihkanSesiPortal();
+    if (sessionStorage.getItem("pilkades_session_token") && window.PilkadesCentralOperationalStore) {
+      try { await window.PilkadesCentralOperationalStore.initialize(window.currentUser || window.activeUser); window.dispatchEvent(new Event("pilkadesSessionReady")); }
+      catch (err) { console.error("Pemuatan penyimpanan pusat:", err); }
+    }
     attachContentObserver();
     drawKelolaAkun();
   }
@@ -10545,4 +9624,6 @@ async function handlePageSave(pageKey, shouldClose){
   }
 })();
 </script>
-<script src="pilkades-central-sync.js?v=20261210-mobile-fix1" defer></script>
+<script src="pilkades-supabase-data.js?v=20261211-direct-api1" defer></script>
+<script src="pilkades-supabase-media.js?v=20261211-media1" defer></script>
+<script src="pilkades-central-operational-store.js?v=20261211-central1" defer></script>

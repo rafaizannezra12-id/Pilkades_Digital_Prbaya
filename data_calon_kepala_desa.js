@@ -4,9 +4,6 @@
    Maksimal 5 calon
    ========================================================= */
 
-const CALON_DB_NAME = 'PilkadesDataCalonDB';
-const CALON_DB_VERSION = 1;
-let calonDbPromise = null;
 let calonObjectUrls = [];
 
 function calonEscape(v) {
@@ -22,100 +19,67 @@ function calonIdBaru() {
     : 'calon-' + Date.now() + '-' + Math.random().toString(16).slice(2);
 }
 
-function calonBukaDB() {
-  if (calonDbPromise) return calonDbPromise;
-
-  calonDbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(CALON_DB_NAME, CALON_DB_VERSION);
-
-    req.onupgradeneeded = () => {
-      const db = req.result;
-
-      if (!db.objectStoreNames.contains('calon')) {
-        db.createObjectStore('calon', {keyPath:'id'});
-      }
-
-      if (!db.objectStoreNames.contains('media')) {
-        db.createObjectStore('media', {keyPath:'key'});
-      }
-    };
-
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-
-  return calonDbPromise;
-}
-
 async function calonAmbilSemua() {
-  const db = await calonBukaDB();
-
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('calon', 'readonly');
-    const req = tx.objectStore('calon').getAll();
-
-    req.onsuccess = () => {
-      resolve(req.result.sort((a,b) =>
-        (a.createdAt || 0) - (b.createdAt || 0)
-      ));
-    };
-    req.onerror = () => reject(req.error);
-  });
+  const api=window.PilkadesSupabaseData;
+  if(!api)throw new Error("API Supabase belum dimuat.");
+  const rows=await api.listAll("data_calon",{pageSize:100});
+  return rows.filter(x=>x&&!x.is_deleted&&x.data).map(x=>x.data).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
 }
 
 async function calonAmbilMedia(key) {
-  const db = await calonBukaDB();
-
-  return new Promise((resolve, reject) => {
-    const req = db.transaction('media', 'readonly')
-      .objectStore('media').get(key);
-
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => reject(req.error);
-  });
+  const parts=String(key||"").split(":");
+  const id=parts[0], kind=parts[1]==="foto"?"foto":"visiMisi";
+  const api=window.PilkadesSupabaseData, media=window.PilkadesSupabaseMedia;
+  const row=await api.get("data_calon",id);
+  const meta=row&&!row.is_deleted&&row.data&&row.data.media&&row.data.media[kind];
+  if(!meta||!meta.path)return null;
+  const blob=await media.download(meta.path);
+  return {blob:blob,name:meta.name||kind,type:meta.type||blob.type,path:meta.path};
 }
 
-function calonSimpanRecord(record, foto, dokumen) {
-  return calonBukaDB().then(db => new Promise((resolve, reject) => {
-    const tx = db.transaction(['calon','media'], 'readwrite');
-
-    tx.objectStore('calon').put(record);
-
-    if (foto) {
-      tx.objectStore('media').put({
-        key:record.id + ':foto',
-        blob:foto,
-        name:foto.name,
-        type:foto.type
-      });
+async function calonSimpanRecord(record, foto, dokumen) {
+  const api=window.PilkadesSupabaseData, mediaApi=window.PilkadesSupabaseMedia;
+  const old=await api.get("data_calon",record.id);
+  const prior=old&&old.data||{};
+  const metadata=Object.assign({},prior.media||{});
+  const uploaded=[];
+  async function saveMedia(kind,file){
+    if(!file)return;
+    const ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"");
+    const stamp=Date.now()+"-"+Math.random().toString(36).slice(2,8);
+    const path="calon/"+record.id+"/"+kind+"-"+stamp+"."+ext;
+    await mediaApi.upload(path,file);
+    uploaded.push(path);
+    metadata[kind]={path:path,name:file.name,type:file.type};
+  }
+  try{
+    await saveMedia("foto",foto);
+    await saveMedia("visiMisi",dokumen);
+    record.media=metadata;
+    await api.write("data_calon",record.id,record);
+    for(const kind of ["foto","visiMisi"]){
+      const oldMeta=prior.media&&prior.media[kind],nextMeta=metadata[kind];
+      if(oldMeta&&oldMeta.path&&(!nextMeta||oldMeta.path!==nextMeta.path)){
+        await mediaApi.remove(oldMeta.path).catch(err=>console.warn("Media lama belum terhapus:",err));
+      }
     }
-
-    if (dokumen) {
-      tx.objectStore('media').put({
-        key:record.id + ':visiMisi',
-        blob:dokumen,
-        name:dokumen.name,
-        type:dokumen.type
-      });
-    }
-
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  }));
+    return true;
+  }catch(err){
+    for(const path of uploaded)await mediaApi.remove(path).catch(()=>{});
+    throw err;
+  }
 }
 
-function calonHapusRecord(id) {
-  return calonBukaDB().then(db => new Promise((resolve, reject) => {
-    const tx = db.transaction(['calon','media'], 'readwrite');
-
-    tx.objectStore('calon').delete(id);
-    tx.objectStore('media').delete(id + ':foto');
-    tx.objectStore('media').delete(id + ':visiMisi');
-
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
-  }));
+async function calonHapusRecord(id) {
+  const api=window.PilkadesSupabaseData, mediaApi=window.PilkadesSupabaseMedia;
+  const row=await api.get("data_calon",id);
+  if(!row)return false;
+  await api.remove("data_calon",id);
+  const media=row.data&&row.data.media||{};
+  for(const kind of ["foto","visiMisi"]){
+    if(media[kind]&&media[kind].path)await mediaApi.remove(media[kind].path);
+  }
+  return true;
 }
 
 function tampilkanHalamanCalon() {
