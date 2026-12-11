@@ -15,6 +15,8 @@ const ALLOWED_ROLES = new Set([
   "panitia admin", "admin/panitia", "panitia/admin",
 ]);
 const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]);
+const CALON_ROLES = new Set(["calon", "calon kepala desa", "calon kades"]);
+const CALON_READ_ONLY_DATASETS = new Set(["daftar_tps", "dpt_aktif", "dptb", "data_calon", "quick_count", "app_config"]);
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_BATCH = 200;
 
@@ -83,11 +85,17 @@ Deno.serve(async (req: Request) => {
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
     const isAdminPanitia = ALLOWED_ROLES.has(role);
     const isKpps = KPPS_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "kpps";
-    if (!isAdminPanitia && !isKpps) {
+    const isCalon = CALON_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "calon";
+    if (!isAdminPanitia && !isKpps && !isCalon) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
 
     const action = String(body.action || "");
+    // Akun calon hanya boleh membaca dataset yang dibutuhkan aplikasi pemantauan.
+    // Semua aksi selain list/get ditolak di server, bukan hanya disembunyikan di UI.
+    if (isCalon && !new Set(["list", "get"]).has(action)) {
+      return reply({ error: "Akun calon hanya memiliki akses baca." }, 403);
+    }
     if (action === "assignment") {
       if (!isKpps) return reply({ error: "Penugasan TPS khusus akun KPPS." }, 403);
       const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
@@ -239,6 +247,9 @@ Deno.serve(async (req: Request) => {
     }
     const dataset = String(body.dataset || "");
     if (!DATASETS.has(dataset)) return reply({ error: "Dataset tidak dikenal." }, 400);
+    if (isCalon && !CALON_READ_ONLY_DATASETS.has(dataset)) {
+      return reply({ error: "Dataset ini tidak tersedia untuk akun calon." }, 403);
+    }
 
     // KPPS hanya boleh mengakses DPT/DPTb milik TPS yang ditetapkan pada profilnya.
     // Penentuan TPS dilakukan di server dari master daftar_tps; nilai TPS dari browser
@@ -297,6 +308,7 @@ Deno.serve(async (req: Request) => {
       let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at")
         .eq("dataset_key", dataset).eq("record_key", key);
+      if (isCalon) query = query.eq("is_deleted", false);
       if (isKpps && assignedTpsId) {
         query = query.eq("is_deleted", false);
         if (dataset === "daftar_tps") query = query.eq("record_key", assignedTpsId);

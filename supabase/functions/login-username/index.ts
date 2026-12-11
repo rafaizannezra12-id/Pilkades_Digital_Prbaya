@@ -132,7 +132,7 @@ Deno.serve(async (req: Request) => {
       const username = String(a.username || "").trim().toLowerCase();
       const password = typeof a.password === "string" ? a.password : "";
       const peran = String(a.peran || "").trim();
-      const mode = String(a.mode || (/kpps|tps|quick count/i.test(peran) ? "kpps" : "office"));
+      const mode = String(a.mode || (/kpps|tps|quick count/i.test(peran) ? "kpps" : (/calon/i.test(peran) ? "calon" : "office")));
       const wilayah = String(a.wilayah || "").trim();
       const kontak = String(a.kontak || "").trim();
       const status = a.status === "Nonaktif" ? "Nonaktif" : "Aktif";
