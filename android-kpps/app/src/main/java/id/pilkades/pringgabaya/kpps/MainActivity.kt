@@ -497,7 +497,7 @@ class MainActivity : Activity() {
                 val candidateId = row.optString("record_key").ifBlank { candidate.optString("id") }
                 val votes = hasil.optInt(number, 0).coerceAtLeast(0)
                 val percent = if (totalSuara > 0) (votes * 100 / totalSuara) else 0
-                val photoUrl = candidatePhotoUrl(candidate, index)
+                val photoUrls = candidatePhotoUrls(candidate, index)
 
                 val item = card().apply {
                     gravity = Gravity.CENTER_HORIZONTAL
@@ -533,7 +533,7 @@ class MainActivity : Activity() {
                     topMargin = dp(12)
                     bottomMargin = dp(10)
                 })
-                if (photoUrl.isNotBlank()) loadCandidatePhoto(photoUrl, photo)
+                if (photoUrls.isNotEmpty()) loadCandidatePhoto(photoUrls, photo)
 
                 item.addView(text(candidate.optString("nama", "Nama calon belum diisi"),
                     16f, NAVY, true).apply { gravity = Gravity.CENTER },
@@ -589,38 +589,82 @@ class MainActivity : Activity() {
             10f, MUTED), margin(0, 10, 0, 0))
     }
 
-    private fun candidatePhotoUrl(candidate: JSONObject, index: Int): String {
-        var path = candidate.optString("foto").ifBlank { candidate.optString("photo") }.trim()
-        if (path.isBlank()) return ""
-        if (path.startsWith("http://", true) || path.startsWith("https://", true)) return path
-        path = path.removePrefix("./").removePrefix("/")
-        return "https://rafaizannezra12-id.github.io/Pilkades_Digital_Prbaya/$path"
+    private fun candidatePhotoUrls(candidate: JSONObject, index: Int): List<String> {
+        val identity = listOf(
+            candidate.optString("id"),
+            candidate.optString("record_key"),
+            candidate.optString("nama")
+        ).joinToString(" ").lowercase()
+        val declaredNumber = candidate.optInt("no", 0)
+        val number = when {
+            declaredNumber in 1..5 -> declaredNumber
+            identity.contains("mustakim") || identity.contains("calon-1") -> 1
+            identity.contains("sutiman") || identity.contains("calon-2") -> 2
+            identity.contains("gupran") || identity.contains("calon-3") -> 3
+            identity.contains("herman") || identity.contains("sugandi") || identity.contains("calon-4") -> 4
+            identity.contains("sudi") || identity.contains("calon-5") -> 5
+            index in 0..4 -> index + 1
+            else -> 0
+        }
+
+        val urls = linkedSetOf<String>()
+        if (number in 1..5) {
+            // Gunakan foto yang sama dengan halaman polling web sebagai sumber utama.
+            urls.add("https://rafaizannezra12-id.github.io/Pilkades_Digital_Prbaya/cal on-$number.jpg".replace(" ", ""))
+        }
+
+        var declaredPath = candidate.optString("foto").ifBlank { candidate.optString("photo") }.trim()
+        if (declaredPath.isNotBlank()) {
+            val declaredUrl = if (declaredPath.startsWith("http://", true) ||
+                declaredPath.startsWith("https://", true)) {
+                declaredPath
+            } else {
+                declaredPath = declaredPath.removePrefix("./").removePrefix("/")
+                "https://rafaizannezra12-id.github.io/Pilkades_Digital_Prbaya/$declaredPath"
+            }
+            urls.add(declaredUrl)
+        }
+        return urls.toList()
     }
 
-    private fun loadCandidatePhoto(imageUrl: String, target: ImageView) {
+    private fun loadCandidatePhoto(imageUrls: List<String>, target: ImageView) {
+        if (imageUrls.isEmpty()) return
+        val cacheKey = imageUrls.joinToString("|")
         synchronized(candidatePhotoCache) {
-            val cached = candidatePhotoCache[imageUrl]
+            val cached = candidatePhotoCache[cacheKey]
             if (cached != null) {
                 target.setImageBitmap(cached)
                 return
             }
-            if (!candidatePhotoLoading.add(imageUrl)) return
+            if (!candidatePhotoLoading.add(cacheKey)) return
         }
         io.execute {
             var bitmap: Bitmap? = null
-            try {
-                val connection = URL(imageUrl).openConnection().apply {
-                    connectTimeout = 12000
-                    readTimeout = 20000
-                    setRequestProperty("User-Agent", "Pilkades-KPPS-Android")
+            for (imageUrl in imageUrls) {
+                try {
+                    val connection = URL(imageUrl).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 8000
+                    connection.readTimeout = 12000
+                    connection.instanceFollowRedirects = true
+                    connection.setRequestProperty("User-Agent", "Pilkades-KPPS-Android")
+                    connection.connect()
+                    try {
+                        if (connection.responseCode in 200..299) {
+                            connection.inputStream.use { stream ->
+                                bitmap = BitmapFactory.decodeStream(stream)
+                            }
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                    if (bitmap != null) break
+                } catch (_: Exception) {
+                    // Coba sumber foto berikutnya jika alamat pertama tidak tersedia.
                 }
-                connection.getInputStream().use { bitmap = BitmapFactory.decodeStream(it) }
-            } catch (_: Exception) {
-                bitmap = null
             }
             synchronized(candidatePhotoCache) {
-                candidatePhotoLoading.remove(imageUrl)
-                if (bitmap != null) candidatePhotoCache[imageUrl] = bitmap!!
+                candidatePhotoLoading.remove(cacheKey)
+                if (bitmap != null) candidatePhotoCache[cacheKey] = bitmap!!
             }
             val loaded = bitmap
             if (loaded != null) runOnUiThread {
