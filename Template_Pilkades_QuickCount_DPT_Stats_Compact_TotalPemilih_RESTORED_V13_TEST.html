@@ -1134,6 +1134,7 @@ function go(p){
     return;
   }
   page=p;
+  if(p==='Dashboard KPPS'&&mode==='kpps'&&window.PilkadesSupabaseData){window.PilkadesSupabaseData.logActivityEvent('dashboard_view').catch(function(error){console.warn('Log aktivitas dashboard KPPS gagal:',error);});}
   window.dispatchEvent(new CustomEvent('pilkades:page-changed',{detail:{page:p}}));
   const activeGroup=groups.find(([g,items])=>items.some(([n])=>(n==='Data TPS dan Kehadiran'?'Data TPS':n)===p));
   if(activeGroup){
@@ -1178,11 +1179,11 @@ function dashboardPilihTps(id){
   if(detail)detail.textContent='DPT terdaftar: '+(jumlah===null?'belum dimuat':jumlah.toLocaleString('id-ID'))+' · Status kamera: '+(tps.statusKamera||'belum tersedia');
 }
 function aktivitasLabelDataset(dataset){
-  const labels={daftar_tps:'Data TPS',penugasan_petugas:'Penugasan Petugas',data_calon:'Data Calon',quick_count:'Hasil Quick Count',dptb:'Pemilih Tambahan (DPTb)',dpt_koreksi:'Pengajuan Koreksi DPT',dpt_aktif:'Data DPT',dps:'Data DPS',app_config:'Pengaturan Aplikasi',hasil_pendataan:'Pendataan'};
+  const labels={daftar_tps:'Data TPS',penugasan_petugas:'Penugasan Petugas',data_calon:'Data Calon',quick_count:'Hasil Quick Count',dptb:'Pemilih Tambahan (DPTb)',dpt_koreksi:'Pengajuan Koreksi DPT',dpt_aktif:'Data DPT',dps:'Data DPS',app_config:'Pengaturan Aplikasi',hasil_pendataan:'Pendataan',app_activity:'Aktivitas Aplikasi'};
   return labels[String(dataset||'')]||String(dataset||'Data');
 }
 function aktivitasLabelAksi(action){
-  return ({insert:'Menambahkan data',update:'Memperbarui data',delete:'Menghapus data'})[String(action||'').toLowerCase()]||String(action||'Perubahan');
+  return ({insert:'Menambahkan data',update:'Memperbarui data',delete:'Menghapus data',dashboard_view:'Membuka dashboard'})[String(action||'').toLowerCase()]||String(action||'Perubahan');
 }
 function aktivitasWaktu(value){
   const date=new Date(value);
