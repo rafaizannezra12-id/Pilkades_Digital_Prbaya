@@ -1393,7 +1393,12 @@
                 await muatKehadiranPusat();
                 tutupModalPetugas();
                 perbaruiTombolPetugasHeader();
-                await bukaHalamanPublik("daftarhadir");
+                const modePetugas = String(result.petugas.mode || "").toLowerCase();
+                const peranPetugas = String(result.petugas.peran || "").toLowerCase();
+                const halamanTujuan = modePetugas === "kpps" || /kpps|ketua tps|anggota tps/.test(peranPetugas)
+                    ? "daftarhadir"
+                    : "beranda";
+                await bukaHalamanPublik(halamanTujuan);
                 tampilkanToast("Berhasil masuk sebagai " + result.petugas.nama);
             } catch(err) {
                 showLoginFeedback(err && err.message ? err.message : "Login gagal. Periksa koneksi dan coba lagi.", true);
@@ -1409,7 +1414,7 @@
             petugasAktif = null; tokenPetugas = ""; dptPusat = []; statusHadirMap = {};
             try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
             perbaruiTombolPetugasHeader();
-            bukaHalamanPublik("daftarhadir");
+            bukaHalamanPublik("beranda");
             tampilkanToast("Sesi petugas telah diakhiri.");
         }
 
