@@ -7848,7 +7848,7 @@ async function handlePageSave(pageKey, shouldClose){
     var central = window.PilkadesCentralOperationalStore;
     if (!central || !central.isReady()) return Promise.resolve(false);
     pdSaveQueue = pdSaveQueue.then(function(){
-      return central.savePendataanState({ logs: logs, dp4Baru: dp4Baru });
+      return central.savePendataanState({ logs: logs, dp4Baru: dp4Baru, rows: (typeof window.pdAmbilHasilAkhirPendataan === 'function' ? window.pdAmbilHasilAkhirPendataan() : []) });
     }).then(function(ok){
       if (ok !== false) pdHasLocalChanges = false;
       return ok !== false;
@@ -8413,6 +8413,29 @@ async function handlePageSave(pageKey, shouldClose){
       return a.dusun.localeCompare(b.dusun, "id");
     });
   };
+
+  // Snapshot final ini menjadi satu-satunya sumber rekap publik.
+  window.pdAmbilHasilAkhirPendataan = function(){
+    return getSesuaiList(false).map(function(item){
+      return normalizeRow13(item.data || {});
+    });
+  };
+
+  function ensureCentralFinalSnapshot(){
+    var central = window.PilkadesCentralOperationalStore;
+    if (!central || !central.isReady() || typeof window.pdAmbilHasilAkhirPendataan !== "function") return;
+    var saved = central.getPendataanState() || {};
+    if (Array.isArray(saved.rows) && saved.rows.length) return;
+    if (!Array.isArray(window.__dbDpsRows) || !window.__dbDpsRows.length) return;
+    var finalRows = window.pdAmbilHasilAkhirPendataan();
+    if (!finalRows.length) return;
+    pdHasLocalChanges = true;
+    persistPendataanCentral();
+  }
+  window.addEventListener("dpsDatabaseReady", ensureCentralFinalSnapshot);
+  window.addEventListener("pilkadesCentralStoreReady", function(){
+    Promise.resolve().then(ensureCentralFinalSnapshot);
+  });
 
   function openPerbaikanFormForKey(k){
     var found = findEntry(k);
