@@ -97,25 +97,42 @@
         dpsRemoteRows.set(key, { record_key: key, data: item ? item.data : null, version: Number(row.version) || 1, is_deleted: false });
       });
     }
+    // Ambil snapshot terbaru langsung dari Supabase sebelum menentukan data yang harus diganti.
+    // Ini mencegah record lama tertinggal akibat cache browser yang tidak lengkap/kedaluwarsa.
+    var latestRows = await window.PilkadesSupabaseData.listAll("dps", { pageSize: 500 });
+    dpsRemoteRows = new Map((latestRows || []).filter(function(row){ return !!row; }).map(function(row){
+      return [String(row.record_key), {
+        record_key: String(row.record_key), data: row.data,
+        version: Number(row.version) || 0, is_deleted: !!row.is_deleted
+      }];
+    }));
     var removals = [];
     dpsRemoteRows.forEach(function(prior, key) {
-      if (!nextMap.has(key)) removals.push({ record_key: key, expected_version: Number(prior.version) || 0 });
+      if (!nextMap.has(key) && !prior.is_deleted) removals.push({ record_key: key, expected_version: Number(prior.version) || 0 });
     });
     for (var j = 0; j < removals.length; j += 200) {
       var batch = removals.slice(j, j + 200);
       var deleted = await window.PilkadesSupabaseData.request({ action: "delete", dataset: "dps", records: batch });
-      if (deleted.conflict_count) throw new Error("Konflik saat menghapus baris DPS lama.");
-      (deleted.saved || []).forEach(function(row) {
-        var key = String(row.record_key);
-        var prior = dpsRemoteRows.get(key) || {};
-        dpsRemoteRows.set(key, {
-          record_key: key,
-          data: prior.data || null,
-          version: Number(row.version) || Number(prior.version) || 0,
-          is_deleted: true
-        });
-      });
+      if (deleted.conflict_count) throw new Error("Konflik saat mengganti data DPS lama. Muat ulang lalu ulangi impor.");
     }
+    // Verifikasi dari server: record aktif harus persis sama dengan satu paket impor terbaru.
+    var verifiedRows = await window.PilkadesSupabaseData.listAll("dps", { pageSize: 500 });
+    var verifiedActive = new Map();
+    (verifiedRows || []).forEach(function(row){
+      if (row && !row.is_deleted) verifiedActive.set(String(row.record_key), row);
+    });
+    if (verifiedActive.size !== nextMap.size) {
+      throw new Error("Verifikasi penggantian DPS gagal: masih ada record lama atau ada record impor yang belum tersimpan. Data belum dinyatakan selesai.");
+    }
+    nextMap.forEach(function(item, key){
+      var actual = verifiedActive.get(key);
+      if (!actual || !sameDps(actual.data, item.data)) {
+        throw new Error("Verifikasi penggantian DPS gagal pada record " + key + ".");
+      }
+    });
+    dpsRemoteRows = new Map((verifiedRows || []).filter(function(row){ return !!row; }).map(function(row){
+      return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }];
+    }));
     return true;
   }
 
