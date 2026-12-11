@@ -96,8 +96,8 @@
             <nav class="hidden lg:flex items-center text-[13.5px] font-medium text-gray-800" aria-label="Navigasi Utama">
                 <button type="button" id="navPubBeranda" onclick="bukaHalamanPublik('beranda')" class="nav-link px-4 py-2 font-bold text-black hover:text-pkd-blue transition-colors">Beranda</button>
                 <span class="h-4 w-[1px] bg-gray-200"></span>
-                <button type="button" id="navPubCalon" onclick="bukaHalamanPublik('calon')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Profil Calon</button>
-                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubCalon" data-public-menu="profil-calon" onclick="bukaHalamanPublik('calon')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Profil Calon</button>
+                <span data-public-menu="profil-calon" class="h-4 w-[1px] bg-gray-200"></span>
                 <button type="button" id="navPubDpt" onclick="bukaHalamanPublik('dpt')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Cek DPT</button>
                 <span class="h-4 w-[1px] bg-gray-200"></span>
                 <button type="button" id="navPubRekapDps" onclick="bukaHalamanPublik('rekapdps')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Rekap DPS</button>
@@ -128,7 +128,7 @@
 
         <div id="mobileNavDrawer" class="hidden lg:hidden border-t border-gray-100 bg-white px-6 py-3 space-y-1 shadow-lg animate-fade-in">
             <button type="button" onclick="bukaHalamanPublik('beranda'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-bold text-gray-900 border-b border-gray-100">Beranda &amp; Polling</button>
-            <button type="button" onclick="bukaHalamanPublik('calon'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Profil Calon Kepala Desa</button>
+            <button type="button" data-public-menu="profil-calon" onclick="bukaHalamanPublik('calon'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Profil Calon Kepala Desa</button>
             <button type="button" onclick="bukaHalamanPublik('dpt'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Cek DPT &amp; Lokasi TPS</button>
             <button type="button" onclick="bukaHalamanPublik('rekapdps'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Rekapitulasi DPS per Dusun</button>
             <button type="button" onclick="bukaHalamanPublik('quickcount'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Quick Count &amp; Perolehan Suara</button>
@@ -357,7 +357,7 @@
                             </div>
                         </button>
 
-                        <button type="button" onclick="bukaHalamanPublik('calon')" class="w-full text-left group flex items-start gap-3.5">
+                        <button type="button" data-public-menu="profil-calon" onclick="bukaHalamanPublik('calon')" class="w-full text-left group flex items-start gap-3.5">
                             <div class="w-16 h-12 shrink-0 bg-[#F3F4F6] p-1.5 flex flex-col justify-between overflow-hidden rounded-lg border border-gray-200">
                                 <span class="text-[6px] font-bold text-gray-900 leading-tight uppercase">5 Kandidat<br>Kades</span>
                                 <div class="w-6 h-1.5 bg-amber-400 rounded-full self-end"></div>
@@ -442,7 +442,7 @@
             </div>
             <div class="flex flex-wrap justify-center gap-5 text-xs text-gray-400">
                 <button type="button" onclick="bukaHalamanPublik('beranda')" class="hover:text-white transition-colors">Beranda</button>
-                <button type="button" onclick="bukaHalamanPublik('calon')" class="hover:text-white transition-colors">Profil Calon</button>
+                <button type="button" data-public-menu="profil-calon" onclick="bukaHalamanPublik('calon')" class="hover:text-white transition-colors">Profil Calon</button>
                 <button type="button" onclick="bukaHalamanPublik('dpt')" class="hover:text-white transition-colors">Cek DPT</button>
                 <button type="button" onclick="bukaHalamanPublik('rekapdps')" class="hover:text-white transition-colors">Rekap DPS</button>
                 <button type="button" onclick="bukaHalamanPublik('quickcount')" class="hover:text-white transition-colors">Quick Count</button>
@@ -617,6 +617,20 @@
             if (!response.ok) throw new Error(payload.error || "Permintaan ke penyimpanan pusat gagal.");
             return payload;
         }
+        async function muatPengaturanMenuPublik() {
+            try {
+                const payload = await panggilApi(PUBLIC_DATA_URL + "?action=publication_menu");
+                if (!payload || payload.ok !== true || !payload.menus) return;
+                const profilCalonAktif = payload.menus["profil-calon"] === true;
+                document.querySelectorAll('[data-public-menu="profil-calon"]').forEach(el => {
+                    el.classList.toggle("hidden", !profilCalonAktif);
+                });
+            } catch (error) {
+                // Jika pengaturan tidak dapat dibaca, portal tetap menampilkan menu seperti biasa.
+                console.warn("Pengaturan menu publik belum dapat dimuat:", error);
+            }
+        }
+
         async function muatDataPublik() {
             const payload = await panggilApi(PUBLIC_DATA_URL);
             const data = payload.data || {};
@@ -1550,6 +1564,7 @@
 
         window.addEventListener("DOMContentLoaded", async () => {
             renderKartuPolling();
+            await muatPengaturanMenuPublik();
             try { await muatDataPublik(); } catch (e) { console.error("Data publik:", e); }
             await pulihkanSesiPetugas();
             sinkronkanRekap();

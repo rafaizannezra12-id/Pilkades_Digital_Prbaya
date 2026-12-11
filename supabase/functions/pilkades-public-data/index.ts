@@ -50,6 +50,24 @@ Deno.serve(async (req: Request) => {
     const params = new URL(req.url).searchParams;
     const action = params.get("action") || "";
 
+    // Konfigurasi visibilitas menu portal. Hanya mengembalikan flag menu yang diizinkan,
+    // tanpa membuka konfigurasi halaman tambahan atau data operasional lainnya.
+    if (action === "publication_menu") {
+      const { data: configRow, error } = await db.from("pilkades_operational_data")
+        .select("data")
+        .eq("dataset_key", "app_config")
+        .eq("record_key", "website_publication")
+        .eq("is_deleted", false)
+        .maybeSingle();
+      if (error) {
+        console.error("Public publication menu:", error.message);
+        return reply({ error: "Pengaturan menu publik gagal dibaca." }, 500);
+      }
+      const config = isObject(configRow?.data) ? configRow.data : {};
+      const builtins = isObject(config.builtins) ? config.builtins : {};
+      return reply({ ok: true, menus: { "profil-calon": builtins["profil-calon"] === true } });
+    }
+
     // Pencarian DPT publik: wajib memasukkan nama minimal 3 karakter atau
     // minimal 8 digit awal NIK. NIK lengkap tidak pernah dikirim kembali.
     if (action === "search_dpt") {
