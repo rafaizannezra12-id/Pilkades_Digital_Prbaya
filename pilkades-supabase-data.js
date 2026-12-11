@@ -134,7 +134,7 @@
   }
 
   async function logActivityEvent(eventType) {
-    if (String(eventType || "") !== "dashboard_view") throw new Error("Jenis aktivitas tidak diizinkan.");
+    if (!["dashboard_view", "heartbeat"].includes(String(eventType || ""))) throw new Error("Jenis aktivitas tidak diizinkan.");
     return request({ action: "event", event_type: String(eventType) });
   }
 
