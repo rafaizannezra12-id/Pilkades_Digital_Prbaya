@@ -88,6 +88,34 @@ Deno.serve(async (req: Request) => {
     }
 
     const action = String(body.action || "");
+    if (action === "event") {
+      const eventType = String(body.event_type || "");
+      if (!new Set(["dashboard_view"]).has(eventType)) {
+        return reply({ error: "Jenis aktivitas tidak diizinkan." }, 400);
+      }
+      if (!isAdminPanitia && !isKpps) return reply({ error: "Akses pencatatan aktivitas tidak diizinkan." }, 403);
+      const eventData = {
+        event_type: eventType,
+        page: isKpps ? "Dashboard KPPS" : "Dashboard Monitoring",
+        tpsId: isKpps ? String(caller.wilayah || "") : null,
+        mode: String(caller.mode || ""),
+      };
+      const { error: eventError } = await db.from("pilkades_operational_data_audit").insert({
+        dataset_key: "app_activity",
+        record_key: crypto.randomUUID(),
+        action: eventType,
+        old_data: null,
+        new_data: eventData,
+        old_version: null,
+        new_version: 1,
+        changed_by: caller.id,
+      });
+      if (eventError) {
+        console.error("Activity event:", eventError.message);
+        return reply({ error: "Gagal mencatat aktivitas dashboard." }, 500);
+      }
+      return reply({ recorded: true });
+    }
     if (action === "activity") {
       if (!isAdminPanitia) return reply({ error: "Log aktivitas hanya dapat diakses Panitia." }, 403);
       const limit = Number(body.limit ?? 30);
