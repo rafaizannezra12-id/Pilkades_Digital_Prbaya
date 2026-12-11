@@ -1086,6 +1086,20 @@
             return t ? String(t.nomor || t.no || t.nama || t.label || tpsId) : String(tpsId || "TPS belum ditetapkan");
         }
         function renderHalamanDaftarHadir() {
+            if (!petugasAktif) {
+                return `
+                    <div class="mb-6">
+                        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Daftar Hadir Pemilih TPS</h2>
+                        <p class="text-sm text-pkd-gray leading-relaxed">Halaman daftar hadir hanya dapat diakses oleh petugas yang telah masuk menggunakan akun resmi.</p>
+                    </div>
+                    <div class="p-6 sm:p-8 rounded-2xl border border-gray-200 bg-white text-center">
+                        <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3"><span class="text-xl">🔒</span></div>
+                        <div class="font-display font-bold text-base text-pkd-ink mb-2">Login Petugas Diperlukan</div>
+                        <p class="text-xs text-pkd-gray mb-4">Masuk menggunakan username dan password petugas untuk melihat DPT sesuai kewenangan serta mencatat kehadiran ke penyimpanan pusat.</p>
+                        <button type="button" onclick="bukaLoginDaftarHadirPublik()" class="px-5 py-2.5 rounded-xl bg-black text-white text-xs font-bold">Login Petugas</button>
+                    </div>
+                `;
+            }
             const daftarDpt = dptPusat.map(w => ({
                 ...w, nik: w.record_key || w.nik,
                 tps: labelTps(w.tpsId)
