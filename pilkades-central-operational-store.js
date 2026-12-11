@@ -14,7 +14,7 @@
   var dptJurnalRows = [];
   var dptCorrectionsRows = [];
   var quickCountMap = {};
-  var pendataanState = { logs: {}, dp4Baru: [] };
+  var pendataanState = { logs: {}, dp4Baru: [], rows: [] };
   var assignmentState = null;
 
   function stableValue(value) {
@@ -537,7 +537,7 @@
       saveCorrections: saveCorrections,
       getDptb: function () { return dptbRows.slice(); },
       saveDptb: async function (rows) { await replace("dptb", rows); dptbRows = rows.slice(); return true; },
-      getPendataanState: function () { return { logs: pendataanState.logs, dp4Baru: pendataanState.dp4Baru.slice() }; },
+      getPendataanState: function () { return { logs: pendataanState.logs, dp4Baru: pendataanState.dp4Baru.slice(), rows: (pendataanState.rows || []).slice() }; },
       savePendataanState: async function (state) {
         return savePendataanChunks(state);
       },
