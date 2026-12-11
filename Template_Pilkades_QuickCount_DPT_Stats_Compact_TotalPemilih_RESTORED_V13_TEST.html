@@ -8490,13 +8490,21 @@ async function handlePageSave(pageKey, shouldClose){
     });
   }
 
+  function restartCentralFinalSnapshot(){
+    // Sesi baru dapat aktif setelah percobaan awal saat halaman dibuka habis.
+    // Reset penghitung agar proses snapshot tetap dicoba setelah login.
+    pdSnapshotRetryCount = 0;
+    if (pdSnapshotRetryTimer) clearTimeout(pdSnapshotRetryTimer);
+    pdSnapshotRetryTimer = null;
+    ensureCentralFinalSnapshot();
+  }
+
   window.addEventListener("dpsDatabaseReady", ensureCentralFinalSnapshot);
   window.addEventListener("pilkadesCentralStoreReady", function(){
     Promise.resolve().then(ensureCentralFinalSnapshot);
   });
-  window.addEventListener("pilkadesSessionReady", scheduleCentralFinalSnapshot);
-  // Pemulihan sesi/halaman yang sudah memiliki token juga harus mencoba
-  // membentuk snapshot, meskipun event kesiapan sempat terlewat.
+  window.addEventListener("pilkadesSessionReady", restartCentralFinalSnapshot);
+  // Coba juga saat modul data selesai dimuat, meski sesi belum aktif.
   scheduleCentralFinalSnapshot();
 
   function openPerbaikanFormForKey(k){
