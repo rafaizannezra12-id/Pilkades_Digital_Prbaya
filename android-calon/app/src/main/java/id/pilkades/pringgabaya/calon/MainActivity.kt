@@ -19,6 +19,7 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.JsonObject
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.realtime.broadcastFlow
 
 class MainActivity : Activity() {
@@ -173,7 +174,7 @@ class MainActivity : Activity() {
     private fun realtime() {
         scope.launch {
             try {
-                val ch = supabase.pluginManager.getPlugin(Realtime).channel("pilkades:updates") { }; channel = ch
+                val ch = supabase.realtime.createChannel("pilkades:updates") { }; channel = ch
                 val events = ch.broadcastFlow<JsonObject>(event = "dataset_changed")
                 launch { events.collect {
                     refreshJob?.cancel()
@@ -337,7 +338,7 @@ class MainActivity : Activity() {
         scope.launch {
             try{withContext(Dispatchers.IO){post(LOGIN,JSONObject().put("action","logout"),token)}}catch(_:Exception){}
             token="";getPreferences(0).edit().remove("token").apply()
-            try{channel?.let{supabase.pluginManager.getPlugin(Realtime).removeChannel(it)}}catch(_:Exception){}
+            try{channel?.let{supabase.realtime.removeChannel(it)}}catch(_:Exception){}
             loginScreen()
         }
     }
