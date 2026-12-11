@@ -65,7 +65,13 @@ Deno.serve(async (req: Request) => {
       }
       const config = isObject(configRow?.data) ? configRow.data : {};
       const builtins = isObject(config.builtins) ? config.builtins : {};
-      return reply({ ok: true, menus: { "profil-calon": builtins["profil-calon"] === true } });
+      return reply({ ok: true, menus: {
+        "profil-calon": builtins["profil-calon"] === true,
+        "cek-dps-dpt": builtins["cek-dps-dpt"] === true,
+        "rekap-dps": builtins["rekap-dps"] === true,
+        "rekap-hadir": builtins["rekap-hadir"] === true,
+        "quick-count": builtins["quick-count"] === true
+      } });
     }
 
     // Pencarian DPT publik: wajib memasukkan nama minimal 3 karakter atau
