@@ -104,7 +104,7 @@
       if (!Array.isArray(records)) throw new Error("Format data DPT tidak valid.");
       // Jangan mengandalkan cache lama: ambil seluruh DPT aktif terkini dari Supabase
       // sebelum menghitung record yang harus diganti/dihapus.
-      var currentDptRows = await api.listAll("dpt_aktif", { pageSize: 500 });
+      var currentDptRows = await api.listAll("dpt_aktif", { pageSize: 500, includeDeleted: true });
       dptActiveMap.clear();
       (currentDptRows || []).forEach(function(row) {
         if (!row) return;
@@ -146,9 +146,17 @@
       });
       return true;
     }
-    if (dataset === "dptb") return replaceCachedDataset(dataset, records, dptbMap);
+    if (dataset === "dptb") {
+      var currentDptbRows = await api.listAll("dptb", { pageSize: 500, includeDeleted: true });
+      dptbMap = new Map((currentDptbRows || []).map(function (row) {
+        return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data || {}), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }];
+      }));
+      await replaceCachedDataset(dataset, records, dptbMap);
+      dptbRows = (currentDptbRows || []).filter(function (row) { return row && !row.is_deleted; }).map(function (row) { return row.data; });
+      return true;
+    }
     if (!Array.isArray(records)) throw new Error("Format data tidak valid.");
-    var oldRows = await api.listAll(dataset, { pageSize: 500 });
+    var oldRows = await api.listAll(dataset, { pageSize: 500, includeDeleted: true });
     var old = new Map();
     oldRows.forEach(function (row) { if (row) old.set(String(row.record_key), row); });
     var next = new Map();
