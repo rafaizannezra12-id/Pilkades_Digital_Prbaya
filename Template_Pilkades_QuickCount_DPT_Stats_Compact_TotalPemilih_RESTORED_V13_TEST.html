@@ -1345,19 +1345,38 @@ async function saveDptData(){
     return false;
   }
 }
+function dptUrutanInduk(data){
+  // Ini satu aturan urutan resmi yang dipakai DPT Induk Panitia dan KPPS.
+  // Nomor urut tersimpan didahulukan; data lama tanpa nomor urut mempertahankan
+  // posisi aslinya dalam daftar pusat (stable sort).
+  return (Array.isArray(data)?data:[]).map((record,index)=>({record,index}))
+    .sort((a,b)=>{
+      const ua=Number(a.record&&a.record.urutanDpt);
+      const ub=Number(b.record&&b.record.urutanDpt);
+      const va=Number.isFinite(ua)&&ua>0;
+      const vb=Number.isFinite(ub)&&ub>0;
+      if(va&&vb&&ua!==ub)return ua-ub;
+      if(va!==vb)return va?-1:1;
+      return a.index-b.index;
+    }).map(item=>item.record);
+}
 function daftarDptUntukTPS(tpsId){
   if(!loadDptData())return null;
   const idTPS=String(tpsId??'').trim();
   if(!idTPS)return [];
-  const tepat=daftarDptData.filter(x=>String(x.tpsId??'').trim()===idTPS);
-  if(tepat.length)return tepat;
-  // TPS 17-23 memakai ID operasional baru, sedangkan DPT masih memakai kode TPS lama.
-  const tps=daftarTpsData.find(x=>String(x.id)===idTPS);
-  if(!tps)return [];
-  const sumberNomor=String(tps.nomor||tps.noTps||'').match(/(\d+)/);
-  if(!sumberNomor)return [];
-  const kodeLama='TPS-'+String(Number(sumberNomor[1])).padStart(3,'0');
-  return daftarDptData.filter(x=>String(x.tpsId??'').trim().toUpperCase()===kodeLama);
+  // Filter selalu berasal dari daftarDptData pusat dan tidak membuat salinan
+  // sumber lain. Urutan mengikuti DPT Induk.
+  let tepat=daftarDptData.filter(x=>String(x.tpsId??'').trim()===idTPS);
+  if(!tepat.length){
+    // Dukungan kode TPS lama untuk TPS operasional yang memakai ID baru.
+    const tps=daftarTpsData.find(x=>String(x.id)===idTPS);
+    const sumberNomor=String(tps&&(tps.nomor||tps.noTps)||'').match(/(\d+)/);
+    if(sumberNomor){
+      const kodeLama='TPS-'+String(Number(sumberNomor[1])).padStart(3,'0');
+      tepat=daftarDptData.filter(x=>String(x.tpsId??'').trim().toUpperCase()===kodeLama);
+    }
+  }
+  return dptUrutanInduk(tepat);
 }
 function jumlahPemilihTPS(tpsId){
   const records=daftarDptUntukTPS(tpsId);
@@ -3696,14 +3715,8 @@ function tampilkanHalamanDaftarDPT(){
   const ok=loadDptData();const data=ok?daftarDptData:[];const dataDptb=dptbAmbil();
   // DPT Induk memakai nomor urut yang disimpan saat Generate-DPT.
   // DPTb tetap berada setelah DPT dan tidak mengubah urutan induk.
-  data.sort(function(a,b){
-    const ua=Number(a.urutanDpt),ub=Number(b.urutanDpt);
-    if(Number.isFinite(ua)&&ua>0&&Number.isFinite(ub)&&ub>0)return ua-ub;
-    if(Number.isFinite(ua)&&ua>0)return -1;
-    if(Number.isFinite(ub)&&ub>0)return 1;
-    return 0;
-  });
-  const dataGabungan=[...data,...dataDptb];
+  const dataTerurut=dptUrutanInduk(data);
+  const dataGabungan=[...dataTerurut,...dataDptb];
   window.__dptMainState={
     records:dataGabungan.map(r=>({
       record:r,
@@ -3829,15 +3842,8 @@ function tampilkanDPTKpps(){
   const penugasan=kppsTPSAktif();
   const tps=penugasan&&penugasan.tps;
   if(!tps)return '<div class="notice">Penugasan TPS akun KPPS belum terbaca. Data tidak ditampilkan.</div>';
-  const recordsDpt=tps
-    ?daftarDptData.filter(x=>String(x.tpsId)===String(tps.id)).sort(function(a,b){
-      const ua=Number(a.urutanDpt),ub=Number(b.urutanDpt);
-      if(Number.isFinite(ua)&&ua>0&&Number.isFinite(ub)&&ub>0)return ua-ub;
-      if(Number.isFinite(ua)&&ua>0)return -1;
-      if(Number.isFinite(ub)&&ub>0)return 1;
-      return 0;
-    })
-    :[];
+  // KPPS wajib memakai record dan urutan yang sama dengan DPT Induk Panitia.
+  const recordsDpt=tps?daftarDptUntukTPS(tps.id):[];
   const recordsDptb=tps
     ?dptbAmbil().filter(x=>String(x.tpsId)===String(tps.id))
     :[];
