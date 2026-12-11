@@ -13,6 +13,6 @@ Proyek Android terpisah untuk menyediakan pintasan aplikasi KPPS yang dapat dipa
 
 ## Build APK debug
 
-Build dilakukan otomatis oleh GitHub Actions melalui workflow `.github/workflows/build-kpps-android.yml`.
+Build dilakukan otomatis oleh GitHub Actions melalui workflow `.github/workflows/build-kpps-android.yml`. Workflow menggunakan Android SDK yang sudah tersedia pada runner GitHub.
 
 APK debug ditandatangani dengan debug key otomatis dari Android Gradle Plugin dan hanya ditujukan untuk pengujian internal. Sebelum distribusi publik, alur rilis APK bertanda tangan produksi perlu disiapkan dengan kunci rilis yang disimpan sebagai GitHub Actions secrets.
