@@ -474,8 +474,8 @@
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-black focus:outline-none">
                     </div>
                     <div>
-                        <label for="inputPinPetugas" class="block text-xs font-bold text-pkd-ink mb-1.5">Kode Akses / PIN Petugas</label>
-                        <input type="password" id="inputPinPetugas" placeholder="Masukkan PIN (contoh: 2026)" required
+                        <label for="inputPinPetugas" class="block text-xs font-bold text-pkd-ink mb-1.5">Password Petugas</label>
+                        <input type="password" id="inputPinPetugas" placeholder="Masukkan password akun petugas" required
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-black focus:outline-none">
                     </div>
                     <div class="pt-2">
@@ -508,6 +508,7 @@
         let tokenPetugas = "";
         let dptPusat = [];
         let dataDpsPusat = null;
+        let dataCalonPusat = [];
         let dataTpsPusat = [];
         let catatanPemilihMap = {};
         const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
@@ -654,6 +655,15 @@
             const payload = await panggilApi(PUBLIC_DATA_URL);
             const data = payload.data || {};
             dataDpsPusat = data.dps || null;
+            dataCalonPusat = (data.data_calon || []).map(x => x.data || {});
+            DAFTAR_CALON.forEach(c => {
+                const target = String(c.nama || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+                const match = dataCalonPusat.find(x => {
+                    const name = String(x.nama || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+                    return name && (name.includes(target) || target.includes(name));
+                });
+                if (match && match.foto) c.foto = match.foto;
+            });
             dataTpsPusat = (data.daftar_tps || []).map(x => x.data || {});
             const quick = data.quick_count || [];
             const next = { "calon-1":0, "calon-2":0, "calon-3":0, "calon-4":0, "calon-5":0 };
@@ -1378,11 +1388,11 @@
             }, 3000);
         }
 
-        window.addEventListener("DOMContentLoaded", () => {
+        window.addEventListener("DOMContentLoaded", async () => {
             renderKartuPolling();
-            muatDataPublik().catch(e => console.error("Data publik:", e));
-        pulihkanSesiPetugas();
-        sinkronkanRekap();
+            try { await muatDataPublik(); } catch (e) { console.error("Data publik:", e); }
+            await pulihkanSesiPetugas();
+            sinkronkanRekap();
         });
     </script>
 </body>
