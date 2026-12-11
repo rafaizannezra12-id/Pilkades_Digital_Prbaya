@@ -214,8 +214,8 @@ Deno.serve(async (req: Request) => {
     // tidak pernah dipakai sebagai sumber otorisasi.
     let assignedTpsId: string | null = null;
     if (isKpps) {
-      if (!new Set(["daftar_tps", "dpt_aktif", "dptb", "quick_count", "dpt_koreksi"]).has(dataset)) {
-        return reply({ error: "KPPS hanya dapat mengakses DPT, DPTb, koreksi, dan hasil TPS penugasannya." }, 403);
+      if (!new Set(["daftar_tps", "dpt_aktif", "dptb", "quick_count", "dpt_koreksi", "data_calon"]).has(dataset)) {
+        return reply({ error: "Dataset ini tidak dapat diakses oleh akun KPPS." }, 403);
       }
       const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
       const assignedNumber = match ? Number(match[1]) : 0;
@@ -248,7 +248,8 @@ Deno.serve(async (req: Request) => {
         .eq("dataset_key", dataset);
       if (isKpps && assignedTpsId) {
         query = query.eq("is_deleted", false);
-        query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
+        if (dataset === "daftar_tps") query = query.eq("record_key", assignedTpsId);
+        else if (dataset !== "data_calon") query = query.contains("data", { tpsId: assignedTpsId });
       }
       const { data, error, count } = await query.order("record_key", { ascending: true })
         .range(offset, offset + limit - 1);
@@ -272,7 +273,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "upsert" || action === "delete") {
-      if (isKpps && dataset === "daftar_tps") return reply({ error: "KPPS hanya dapat membaca identitas TPS penugasannya." }, 403);
+      if (isKpps && (dataset === "daftar_tps" || dataset === "data_calon")) return reply({ error: "KPPS hanya dapat membaca master TPS dan master calon." }, 403);
       const records = body.records;
       if (!Array.isArray(records) || records.length < 1 || records.length > MAX_BATCH) {
         return reply({ error: "Batch harus berisi 1–200 record." }, 400);
