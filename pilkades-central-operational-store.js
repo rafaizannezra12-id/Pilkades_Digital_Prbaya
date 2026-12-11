@@ -103,7 +103,7 @@
       if (!Array.isArray(records)) throw new Error("Format data DPT tidak valid.");
       // Jangan mengandalkan cache lama: ambil seluruh DPT aktif terkini dari Supabase
       // sebelum menghitung record yang harus diganti/dihapus.
-      var currentDptRows = await api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow });
+      var currentDptRows = await api.listAll("dpt_aktif", { pageSize: 500 });
       dptActiveMap.clear();
       (currentDptRows || []).forEach(function(row) {
         if (!row) return;
@@ -117,7 +117,7 @@
       await replaceCachedDataset(dataset, records, dptActiveMap);
       // Verifikasi hasil akhir dari server. Jangan laporkan sukses jika masih ada
       // record lama, ada record hilang, atau isi data tidak sama dengan hasil generate.
-      var verifiedRows = await api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow });
+      var verifiedRows = await api.listAll("dpt_aktif", { pageSize: 500 });
       var verified = new Map();
       (verifiedRows || []).forEach(function(row) {
         if (row && !row.is_deleted && row.data && typeof row.data === "object") {
@@ -215,7 +215,7 @@
     var results = await Promise.all([
       api.listAll("daftar_tps", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dptb", { pageSize: 500, sessionToken: tokenNow }),
-      api.listAll("dpt_aktif", { pageSize: 500 }),
+      api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow }),
       isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 500, sessionToken: tokenNow }),
       isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 500, sessionToken: tokenNow }),
       isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500, sessionToken: tokenNow }),
