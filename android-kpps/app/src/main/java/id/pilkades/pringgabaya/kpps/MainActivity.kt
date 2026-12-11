@@ -773,26 +773,83 @@ class MainActivity : Activity() {
     }
 
     private fun renderRecap(panel: LinearLayout) {
-        val total = records.size
-        val hadir = records.count { data(it).optString("absensi") == "Hadir" }
+        fun isPresent(row: JSONObject): Boolean =
+            data(row).optString("absensi").trim().equals("Hadir", ignoreCase = true)
+
+        fun isMale(row: JSONObject): Boolean {
+            val d = data(row)
+            val sex = d.optString("jenisKelamin", d.optString("jk", d.optString("JK", d.optString("Jenis Kelamin"))))
+                .trim().uppercase(Locale.ROOT)
+            return sex == "L" || sex == "LAKI-LAKI"
+        }
+
+        fun isFemale(row: JSONObject): Boolean {
+            val d = data(row)
+            val sex = d.optString("jenisKelamin", d.optString("jk", d.optString("JK", d.optString("Jenis Kelamin"))))
+                .trim().uppercase(Locale.ROOT)
+            return sex == "P" || sex == "PEREMPUAN"
+        }
+
+        fun addCategory(title: String, rows: List<JSONObject>, accent: Int) {
+            val malePresent = rows.count { isMale(it) && isPresent(it) }
+            val femalePresent = rows.count { isFemale(it) && isPresent(it) }
+            val maleAbsent = rows.count { isMale(it) && !isPresent(it) }
+            val femaleAbsent = rows.count { isFemale(it) && !isPresent(it) }
+
+            panel.addView(text(title, 17f, NAVY, true), margin(0, 14, 0, 8))
+            val presentRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(statCard("Laki-laki hadir", malePresent.toString(), GREEN),
+                    LinearLayout.LayoutParams(0, dp(88), 1f))
+                addView(statCard("Perempuan hadir", femalePresent.toString(), GREEN),
+                    marginWeight(8, 0, 0, 0, 1f, 88))
+            }
+            panel.addView(presentRow, margin(0, 0, 0, 8))
+            val absentRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(statCard("Laki-laki belum hadir", maleAbsent.toString(), accent),
+                    LinearLayout.LayoutParams(0, dp(88), 1f))
+                addView(statCard("Perempuan belum hadir", femaleAbsent.toString(), accent),
+                    marginWeight(8, 0, 0, 0, 1f, 88))
+            }
+            panel.addView(absentRow)
+        }
+
+        val allRows = records.toList() + dptbRecords.toList()
+        val total = allRows.size
+        val hadir = allRows.count { isPresent(it) }
         val belum = total - hadir
         val percent = if (total > 0) hadir * 100 / total else 0
+
         panel.addView(text("Rekapitulasi TPS", 22f, NAVY, true))
-        panel.addView(text("Ringkasan langsung dari data pusat", 12f, MUTED), margin(0, 3, 0, 14))
+        panel.addView(text("Ringkasan kehadiran berdasarkan data pusat", 12f, MUTED), margin(0, 3, 0, 14))
+
+        addCategory("KEHADIRAN DPT", records, BLUE)
+        addCategory("KEHADIRAN DPTb", dptbRecords, GREEN)
+
+        panel.addView(text("TOTAL GABUNGAN TPS", 17f, NAVY, true), margin(0, 18, 0, 8))
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(statCard("Total pemilih", total.toString(), BLUE),
+                LinearLayout.LayoutParams(0, dp(96), 1f))
+            addView(statCard("Hadir", hadir.toString(), GREEN),
+                marginWeight(6, 0, 0, 0, 1f, 96))
+            addView(statCard("Belum hadir", belum.toString(), RED),
+                marginWeight(6, 0, 0, 0, 1f, 96))
+        }
+        panel.addView(summary)
+
         val main = card()
         main.addView(text(tps.optString("label", "TPS"), 13f, MUTED, true))
-        main.addView(text("$percent%", 42f, NAVY, true), margin(0, 4, 0, 2))
-        main.addView(text("Persentase pemilih yang hadir", 12f, MUTED))
+        main.addView(text("$percent%", 32f, NAVY, true), margin(0, 4, 0, 2))
+        main.addView(text("Persentase kehadiran seluruh pemilih TPS", 12f, MUTED))
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             this.progress = percent
             progressTintList = android.content.res.ColorStateList.valueOf(GREEN)
         }
-        main.addView(progress, marginFull(0, 14, 0, 0, 10))
-        panel.addView(main)
-        panel.addView(statCard("Total DPT", total.toString(), BLUE), margin(0, 12, 0, 8))
-        panel.addView(statCard("Hadir", hadir.toString(), GREEN), margin(0, 0, 0, 8))
-        panel.addView(statCard("Belum hadir", belum.toString(), RED), margin(0, 0, 0, 8))
+        main.addView(progress, marginFull(0, 12, 0, 0, 10))
+        panel.addView(main, margin(0, 12, 0, 0))
         panel.addView(button("Muat ulang data", NAVY) { loadAssignmentAndData() }, marginFull(0, 14, 0, 0, 50))
     }
 
