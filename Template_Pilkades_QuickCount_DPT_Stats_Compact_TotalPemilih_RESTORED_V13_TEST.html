@@ -3464,9 +3464,8 @@ function dptGenerateBukaPreview(){
     }
     loadDaftarTps();
     var sumber=window.pdAmbilSesuaiUntukGenerateDPT();
-    if(!Array.isArray(sumber)||!sumber.length){
-      alert("Belum ada data pemilih berstatus Sesuai pada Hasil Pendataan.");
-      return;
+    if(!Array.isArray(sumber)){
+      throw new Error("Sumber Hasil Pendataan tidak valid. DPT lama tidak diubah.");
     }
 
     var nikDpt=new Set(daftarDptData.map(x=>String(x.nik||"").trim()).filter(Boolean));
@@ -3643,12 +3642,13 @@ window.dptGenerateKonfirmasi = dptGenerateKonfirmasi;
 
 async function dptGenerateKonfirmasi(){
   var draft=window.__dptGenerateDraft;
-  if(!draft||!Array.isArray(draft.siap)||!draft.siap.length){
-    alert("Tidak ada data yang siap dijadikan DPT.");
+  if(!draft||!Array.isArray(draft.siap)){
+    alert("Pratinjau Generate-DPT tidak valid.");
     return;
   }
-  if(!confirm("Ganti seluruh hasil Generate-DPT sebelumnya dengan "+draft.siap.length.toLocaleString("id-ID")+
-      " pemilih dari hasil pendataan terbaru?\n\nData DPTb, arsip, dan riwayat tetap dipertahankan."))return;
+  var jumlahGenerate=draft.siap.length;
+  if(!confirm("Ganti seluruh hasil Generate-DPT sebelumnya dengan "+jumlahGenerate.toLocaleString("id-ID")+
+      " pemilih dari hasil pendataan terbaru?\n\nJika hasil pendataan kosong, seluruh DPT hasil Generate sebelumnya akan dikosongkan. Data DPTb, arsip, dan riwayat tetap dipertahankan."))return;
 
   var previousDpt=null;
   try{
@@ -3658,7 +3658,6 @@ async function dptGenerateKonfirmasi(){
     var hasilGenerate=draft.siap.map(function(x){
       return Object.assign({},x);
     });
-    if(!hasilGenerate.length)throw new Error("Hasil Generate-DPT kosong. Data lama tidak diubah.");
 
     var ids=new Set();
     hasilGenerate.forEach(function(x){
