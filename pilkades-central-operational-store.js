@@ -207,7 +207,7 @@
       isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500 }),
       api.listAll("quick_count", { pageSize: 500 }),
       api.listAll("dpt_koreksi", { pageSize: 500 }),
-      isKpps ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 1 }),
+      isKpps ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 500 }),
       isKpps ? Promise.resolve(null) : api.get("penugasan_petugas", "current")
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
