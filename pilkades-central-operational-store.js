@@ -220,12 +220,12 @@
     }
     var logs = {}, dp4Baru = [];
     for (var i = 0; i < Number(manifest.logsChunks || 0); i++) {
-      var logPart = records.get("current:logs:" + String(i).padStart(5, "0"));
+      var logPart = records.get("current:v" + String(manifest.generation || "") + ":logs:" + String(i).padStart(5, "0"));
       if (!logPart || !Array.isArray(logPart.entries)) throw new Error("Bagian hasil pendataan log tidak lengkap. Data tidak dimuat sebagian.");
       logPart.entries.forEach(function (entry) { if (Array.isArray(entry) && entry.length === 2) logs[entry[0]] = entry[1]; });
     }
     for (var j = 0; j < Number(manifest.dp4Chunks || 0); j++) {
-      var dp4Part = records.get("current:dp4:" + String(j).padStart(5, "0"));
+      var dp4Part = records.get("current:v" + String(manifest.generation || "") + ":dp4:" + String(j).padStart(5, "0"));
       if (!dp4Part || !Array.isArray(dp4Part.rows)) throw new Error("Bagian data pemilih baru tidak lengkap. Data tidak dimuat sebagian.");
       dp4Baru.push.apply(dp4Baru, dp4Part.rows);
     }
@@ -238,20 +238,22 @@
     var logEntries = Object.keys(next.logs).map(function (key) { return [key, next.logs[key]]; });
     var logChunks = chunkPendataanItems(logEntries);
     var dp4Chunks = chunkPendataanItems(next.dp4Baru);
+    var generation = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    var prefix = "current:v" + generation + ":";
     var newKeys = new Set();
     for (var i = 0; i < logChunks.length; i++) {
-      var key = "current:logs:" + String(i).padStart(5, "0");
+      var key = prefix + "logs:" + String(i).padStart(5, "0");
       await api.write("hasil_pendataan", key, { kind: "logs", entries: logChunks[i] });
       newKeys.add(key);
     }
     for (var j = 0; j < dp4Chunks.length; j++) {
-      var dpKey = "current:dp4:" + String(j).padStart(5, "0");
+      var dpKey = prefix + "dp4:" + String(j).padStart(5, "0");
       await api.write("hasil_pendataan", dpKey, { kind: "dp4", rows: dp4Chunks[j] });
       newKeys.add(dpKey);
     }
     // Manifest ditulis terakhir: pembaca hanya menganggap satu versi lengkap sebagai aktif.
     await api.write("hasil_pendataan", "current:manifest", {
-      format: "chunks-v1", logsChunks: logChunks.length, dp4Chunks: dp4Chunks.length,
+      format: "chunks-v1", generation: generation, logsChunks: logChunks.length, dp4Chunks: dp4Chunks.length,
       logsTotal: logEntries.length, dp4Total: next.dp4Baru.length, savedAt: new Date().toISOString()
     });
     newKeys.add("current:manifest");
