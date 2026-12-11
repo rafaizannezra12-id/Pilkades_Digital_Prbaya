@@ -1304,13 +1304,14 @@ function tpsTerisi(tps){
     jumlah>0
   );
 }
-function buatJumlahTPS(){
+async function buatJumlahTPS(){
   const input=document.getElementById('jumlahTPS');
   const jumlah=Number(input.value);
   if(!Number.isInteger(jumlah)||jumlah<1||jumlah>500){
     alert('Masukkan jumlah TPS antara 1 sampai 500.');
     return;
   }
+  const daftarLama=daftarTpsData;
   const terisi=daftarTpsData.filter(tpsTerisi);
   const kosong=daftarTpsData.filter(tps=>!tpsTerisi(tps));
   if(jumlah<terisi.length){
@@ -1351,9 +1352,14 @@ function buatJumlahTPS(){
     }
   }
   daftarTpsData=hasil;
-  saveDaftarTps();
-  render();
-  toast('Daftar '+jumlah+' TPS berhasil diperbarui.');
+  try{
+    await saveDaftarTps();
+    render();
+    toast('Daftar '+jumlah+' TPS berhasil diperbarui.');
+  }catch(err){
+    daftarTpsData=daftarLama;
+    alert('Perubahan jumlah TPS gagal disimpan ke Supabase. '+err.message);
+  }
 }
 function updateTpsField(id,field,value){
   const tps=daftarTpsData.find(x=>x.id===id);
@@ -1595,7 +1601,7 @@ function batalEditTPS(){
   tpsEditAktifId=null;
   render();
 }
-function simpanEditTPS(){
+async function simpanEditTPS(){
   const tps=daftarTpsData.find(x=>x.id===tpsEditAktifId);
   if(!tps)return;
   const wilayah=document.getElementById('editTpsWilayah').value.trim();
@@ -1606,97 +1612,61 @@ if(dpt!=='' && (!Number.isInteger(Number(dpt)) || Number(dpt)<0)){
     alert('Jumlah DPT harus berupa angka yang valid.');
     return;
   }
+  const sebelumnya={wilayah:tps.wilayah,alamat:tps.alamat,kontak:tps.kontak,dpt:tps.dpt};
   tps.wilayah=wilayah;
   tps.alamat=alamat;
   tps.kontak=kontak;
   tps.dpt=dpt;
-  saveDaftarTps();
-  tpsEditAktifId=null;
-  render();
-  toast('Identitas TPS berhasil disimpan.');
+  try{
+    await saveDaftarTps();
+    tpsEditAktifId=null;
+    render();
+    toast('Identitas TPS berhasil disimpan ke Supabase.');
+  }catch(err){
+    Object.assign(tps,sebelumnya);
+    alert('Identitas TPS gagal disimpan ke Supabase. '+err.message);
+  }
 }
 async function muatNamaKetuaTps(){
   const elemen=document.querySelectorAll('[data-tps-ketua]');
   if(!elemen.length)return;
   try{
-    const identitas=await petugasAmbilSemuaIdentitas();
-    const hasil=await Promise.all(
-      daftarTpsData.map(async tps=>{
-        const penugasan=await petugasAmbilPenugasanTPS(tps.id);
-        const tugas=penugasan
-          .filter(p=>p.slotKey==='ketua' && p.status==='Aktif')
-          .sort((a,b)=>
-            String(b.mulaiPada||'').localeCompare(
-              String(a.mulaiPada||'')
-            )
-          )[0];
-        const orang=tugas
-          ?identitas.find(x=>String(x.id)===String(tugas.petugasId))
-          :null;
-        return {
-          id:String(tps.id),
-          nama:orang && orang.nama
-            ?orang.nama
-            :'Belum ditetapkan'
-        };
-      })
-    );
+    // Ambil identitas dan seluruh penugasan sekali, bukan satu request per TPS.
+    const [identitas,rows]=await Promise.all([
+      petugasAmbilSemuaIdentitas(),
+      window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300})
+    ]);
+    const penugasan=rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="penugasan").map(x=>x.data);
+    const petaNama=new Map();
+    daftarTpsData.forEach(tps=>{
+      const tugas=penugasan
+        .filter(p=>String(p.tpsId)===String(tps.id)&&p.slotKey==='ketua'&&p.status==='Aktif')
+        .sort((a,b)=>String(b.mulaiPada||'').localeCompare(String(a.mulaiPada||'')))[0];
+      const orang=tugas?identitas.find(x=>String(x.id)===String(tugas.petugasId)):null;
+      petaNama.set(String(tps.id),orang&&orang.nama?orang.nama:'Belum ditetapkan');
+    });
     if(page!=='Data TPS')return;
-    const petaNama=new Map(
-      hasil.map(x=>[x.id,x.nama])
-    );
     document.querySelectorAll('[data-tps-ketua]').forEach(el=>{
-      const id=el.getAttribute('data-tps-ketua');
-      el.textContent=petaNama.get(id)||'Belum ditetapkan';
+      el.textContent=petaNama.get(el.getAttribute('data-tps-ketua'))||'Belum ditetapkan';
     });
   }catch(err){
     console.error('Gagal memuat nama Ketua KPPS:',err);
-    if(page==='Data TPS'){
-      document.querySelectorAll('[data-tps-ketua]').forEach(el=>{
-        el.textContent='Tidak dapat dimuat';
-      });
-    }
+    if(page==='Data TPS')document.querySelectorAll('[data-tps-ketua]').forEach(el=>{el.textContent='Tidak dapat dimuat';});
   }
 }
 async function muatJumlahAnggotaTps(){
   const input=document.getElementById('editTpsAnggota');
   if(!input)return;
   try{
-    const posisiDihitung=new Set([
-      'anggota1',
-      'anggota2',
-      'anggota3',
-      'anggota4',
-      'anggota5',
-      'anggota6',
-      'ketertiban1',
-      'ketertiban2'
-    ]);
-    const hasil=await Promise.all(
-      daftarTpsData.map(async tps=>{
-        const penugasan=await petugasAmbilPenugasanTPS(tps.id);
-        const posisiTerisi=new Set(
-          penugasan
-            .filter(p=>
-              p.status==='Aktif' &&
-              posisiDihitung.has(p.slotKey)
-            )
-            .map(p=>p.slotKey)
-        );
-        return {
-          id:String(tps.id),
-          jumlah:posisiTerisi.size
-        };
-      })
-    );
+    const posisiDihitung=new Set(['anggota1','anggota2','anggota3','anggota4','anggota5','anggota6','ketertiban1','ketertiban2']);
+    const rows=await window.PilkadesSupabaseData.listAll("penugasan_petugas",{pageSize:300});
+    const penugasan=rows.filter(x=>x&&!x.is_deleted&&x.data&&x.data.record_type==="penugasan").map(x=>x.data);
     if(page!=='Data TPS')return;
-    const dataTPS=hasil.find(
-      x=>x.id===String(tpsEditAktifId)
-    );
+    const posisiTerisi=new Set(penugasan
+      .filter(p=>String(p.tpsId)===String(tpsEditAktifId)&&p.status==='Aktif'&&posisiDihitung.has(p.slotKey))
+      .map(p=>p.slotKey));
     const field=document.getElementById('editTpsAnggota');
-    if(field){
-      field.value=dataTPS ? dataTPS.jumlah : 0;
-    }
+    if(field)field.value=posisiTerisi.size;
   }catch(err){
     console.error('Gagal menghitung jumlah anggota KPPS:',err);
     if(page==='Data TPS'){
@@ -2560,15 +2530,14 @@ async function dptUbahAbsensi(select){
       alert('Data pemilih DPTb tidak ditemukan.');
       return false;
     }
-    const sebelumnya=dataTambahan.absensi;
-    const waktuSebelumnya=dataTambahan.waktuPencoblosan||0;
+    const sebelumnya={absensi:dataTambahan.absensi,waktuPencoblosan:dataTambahan.waktuPencoblosan||0,absensiKoreksiTerbuka:dataTambahan.absensiKoreksiTerbuka,absensiKunciPada:dataTambahan.absensiKunciPada};
     const status=select.value==="Hadir"?"Hadir":"Tidak Hadir";
     if(select._dptAbsensiLockTimer){
       clearTimeout(select._dptAbsensiLockTimer);
       select._dptAbsensiLockTimer=null;
     }
     dataTambahan.waktuPencoblosan=status==="Hadir"
-      ?(sebelumnya==="Hadir" && waktuSebelumnya?waktuSebelumnya:Date.now())
+      ?(sebelumnya.absensi==="Hadir" && sebelumnya.waktuPencoblosan?sebelumnya.waktuPencoblosan:Date.now())
       :0;
     dataTambahan.absensi=status;
     dataTambahan.absensiKoreksiTerbuka=false;
@@ -2603,11 +2572,10 @@ async function dptUbahAbsensi(select){
       }
       return true;
     }catch(e){
-      dataTambahan.absensi=sebelumnya;
-      dataTambahan.waktuPencoblosan=waktuSebelumnya;
+      Object.assign(dataTambahan,sebelumnya);
       await dptbSimpan(daftarTambahan);
       if(select.isConnected){
-        select.value=sebelumnya==="Hadir"?"Hadir":"Tidak Hadir";
+        select.value=sebelumnya.absensi==="Hadir"?"Hadir":"Tidak Hadir";
       }
       alert(
         'PENYIMPANAN GAGAL\n\n'+
@@ -2638,7 +2606,6 @@ async function dptUbahAbsensi(select){
     clearTimeout(select._dptAbsensiLockTimer);
     select._dptAbsensiLockTimer=null;
   }
-  r.absensi=status;
   select.disabled=true;
   try{
     const hasil=await dptSimpanAbsensiSatu(r.id,status);
