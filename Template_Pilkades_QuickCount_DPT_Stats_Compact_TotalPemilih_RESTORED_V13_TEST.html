@@ -1202,12 +1202,20 @@ function aktivitasBaris(row){
   const keterangan=aktivitasLabelDataset(row.dataset_key)+' · '+String(row.record_key||'');
   return '<div class="stage"><div class="stageL"><span class="num">◷</span><div><b>'+escapeTpsText(aktivitasLabelAksi(row.action)+' · '+aktivitasLabelDataset(row.dataset_key))+'</b><small>'+escapeTpsText(nama)+' · '+escapeTpsText(peran)+' · '+escapeTpsText(tps)+'</small><small>'+escapeTpsText(keterangan)+' · '+escapeTpsText(aktivitasWaktu(row.changed_at))+'</small></div></div></div>';
 }
+function aktivitasDurasiTPS(menit){
+  menit=Math.max(0,Number(menit)||0);
+  const jam=Math.floor(menit/60),sisa=menit%60;
+  if(jam&&sisa)return jam+' jam '+sisa+' menit';
+  if(jam)return jam+' jam';
+  return Math.max(1,menit)+' menit';
+}
 function aktivitasPetugasAktif(rows){
-  if(!rows.length)return '<div class="notice">Belum ada petugas yang mengirim sinyal aktif dalam 2 menit terakhir.</div>';
-  return '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'+rows.map(function(p){
-    const lokasi=p.wilayah||'Pusat';
-    return '<div class="notice" style="margin:0;flex:1 1 220px;border-color:#b7e4ca;background:#f0fdf4"><b style="color:#16834a">● AKTIF</b><br><b>'+escapeTpsText(p.nama||'Petugas')+'</b><br><small>'+escapeTpsText(p.peran||'Petugas')+' · '+escapeTpsText(lokasi)+'</small><br><small>Terakhir terdeteksi '+escapeTpsText(aktivitasWaktu(p.last_seen))+'</small></div>';
-  }).join('')+'</div>';
+  const tps=rows.filter(function(p){return p.mode==='kpps'&&/^TPS\\s*\\d+/i.test(String(p.wilayah||''));});
+  if(!tps.length)return '<div class="notice">Belum ada TPS yang terdeteksi aktif.</div>';
+  tps.sort(function(a,b){return String(a.wilayah).localeCompare(String(b.wilayah),undefined,{numeric:true});});
+  return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid #e2e8f0">No TPS</th><th style="text-align:left;padding:9px;border-bottom:1px solid #e2e8f0">Status</th><th style="text-align:left;padding:9px;border-bottom:1px solid #e2e8f0">Durasi</th></tr></thead><tbody>'+tps.map(function(p){
+    return '<tr><td style="padding:10px 9px;border-bottom:1px solid #edf2f7;font-weight:700">'+escapeTpsText(String(p.wilayah).toUpperCase())+'</td><td style="padding:10px 9px;border-bottom:1px solid #edf2f7"><span style="color:#16834a;font-weight:700">● Aktif</span></td><td style="padding:10px 9px;border-bottom:1px solid #edf2f7">'+escapeTpsText(aktivitasDurasiTPS(p.duration_minutes))+'</td></tr>';
+  }).join('')+'</tbody></table></div>';
 }
 async function dashboardMuatAktivitas(){
   const host=document.getElementById('dashboardAktivitasLista');if(!host)return;
@@ -1216,7 +1224,7 @@ async function dashboardMuatAktivitas(){
     if(!document.getElementById('dashboardAktivitasLista'))return;
     const rows=Array.isArray(result.records)?result.records:[];
     const active=Array.isArray(result.active_petugas)?result.active_petugas:[];
-    host.innerHTML='<b style="display:block;margin:0 0 8px">Petugas sedang aktif ('+active.length+')</b>'+aktivitasPetugasAktif(active)+'<b style="display:block;margin:8px 0">Aktivitas Terbaru</b>'+(rows.length?rows.map(aktivitasBaris).join(''):'<div class="notice">Belum ada perubahan operasional terbaru.</div>');
+    host.innerHTML='<b style="display:block;margin:0 0 8px">Aktivitas TPS</b>'+aktivitasPetugasAktif(active);
   }catch(error){
     host.innerHTML='<div class="notice">Riwayat aktivitas gagal dimuat: '+escapeTpsText(error.message||error)+'</div>';
   }
