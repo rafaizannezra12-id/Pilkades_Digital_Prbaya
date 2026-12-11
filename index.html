@@ -1426,14 +1426,35 @@
         });
 
         async function logoutPetugas() {
-            try {
-                if (tokenPetugas) await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"logout"}) });
-            } catch (e) { console.warn("Penutupan sesi:", e.message); }
+            const tokenKeluar = tokenPetugas || sessionStorage.getItem("pilkades_session_token") || sessionStorage.getItem(SESSION_KEY) || "";
+            // Tutup sesi pada kedua layanan yang pernah dipakai aplikasi.
+            if (tokenKeluar) {
+                try {
+                    await panggilApi(OPERATIONS_URL, {
+                        method:"POST", token:tokenKeluar,
+                        body:JSON.stringify({action:"logout"})
+                    });
+                } catch (e) { console.warn("Penutupan sesi operasional:", e.message); }
+                try {
+                    await panggilApi(LOGIN_URL, {
+                        method:"POST", token:tokenKeluar,
+                        body:JSON.stringify({action:"logout"})
+                    });
+                } catch (e) { console.warn("Pencabutan sesi login:", e.message); }
+            }
             petugasAktif = null; tokenPetugas = ""; dptPusat = []; statusHadirMap = {};
-            try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+            // Hapus seluruh kunci sesi bersama yang dipakai portal dan aplikasi utama.
+            try {
+                sessionStorage.removeItem(SESSION_KEY);
+                sessionStorage.removeItem("pilkades_session_token");
+                sessionStorage.removeItem("pilkades_active_user");
+                localStorage.removeItem("pilkades_active_user");
+                localStorage.removeItem("pilkades_session_user");
+                localStorage.removeItem("pilkades_logged_in");
+            } catch (_) {}
             perbaruiTombolPetugasHeader();
             bukaHalamanPublik("beranda");
-            tampilkanToast("Sesi petugas telah diakhiri.");
+            tampilkanToast("Sesi petugas telah diakhiri. Silakan login kembali untuk masuk.");
         }
 
         function perbaruiTombolPetugasHeader() {

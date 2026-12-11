@@ -102,6 +102,15 @@ Deno.serve(async (req: Request) => {
     if (callerError || !caller || String(caller.status || "").toLowerCase() !== "aktif") {
       return reply({ error: "Sesi tidak valid atau akun tidak aktif." }, 401);
     }
+    if (action === "logout") {
+      const { error: revokeError } = await db.from("petugas_sesi")
+        .delete().eq("token_hash", await sha256(token));
+      if (revokeError) {
+        console.error("Logout session revoke:", revokeError.message);
+        return reply({ error: "Sesi gagal ditutup di server." }, 500);
+      }
+      return reply({ success: true });
+    }
     if (action === "me") return reply({ petugas: caller });
 
     const role = String(caller.peran || "").toLowerCase();
