@@ -8286,6 +8286,15 @@ async function handlePageSave(pageKey, shouldClose){
   }
 
   window.pdAmbilSesuaiUntukGenerateDPT = function(){
+    var central = window.PilkadesCentralOperationalStore;
+    if (!central || !central.isReady()) {
+      throw new Error("Penyimpanan pusat Hasil Pendataan belum siap. Generate-DPT ditahan agar tidak membaca data lokal atau sumber lain.");
+    }
+    if (pdHasLocalChanges || (pdSaveQueue && typeof pdSaveQueue.then === "function" && !central.isReady())) {
+      throw new Error("Perubahan Hasil Pendataan belum tersimpan di pusat. Tunggu penyimpanan selesai sebelum Generate-DPT.");
+    }
+    // Satu-satunya daftar sumber adalah log Hasil Pendataan berstatus Sesuai.
+    // DPS hanya dipakai sebagai referensi identitas untuk melengkapi kolom yang tidak diubah.
     return getSesuaiList(false);
   };
 
