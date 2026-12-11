@@ -162,7 +162,7 @@
       isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500 }),
       api.listAll("quick_count", { pageSize: 500 }),
       api.listAll("dpt_koreksi", { pageSize: 500 }),
-      isKpps ? Promise.resolve(null) : api.get("hasil_pendataan", "current"),
+      isKpps ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 1 }),
       isKpps ? Promise.resolve(null) : api.get("penugasan_petugas", "current")
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
@@ -174,9 +174,7 @@
     dptRiwayatRows = unpack(results[4], "dpt_riwayat");
     dptJurnalRows = unpack(results[5], "dpt_jurnal");
     dptCorrectionsRows = unpack(results[7], "dpt_koreksi");
-    pendataanState = results[8] && results[8].data && typeof results[8].data === "object"
-      ? { logs: results[8].data.logs && typeof results[8].data.logs === "object" ? results[8].data.logs : {}, dp4Baru: Array.isArray(results[8].data.dp4Baru) ? results[8].data.dp4Baru : [] }
-      : { logs: {}, dp4Baru: [] };
+    pendataanState = loadPendataanChunks(results[8]);
     assignmentState = results[9] && results[9].data && typeof results[9].data === "object" ? results[9].data : null;
     quickCountMap = {};
     unpack(results[6], "quick_count").forEach(function (row) {
@@ -192,6 +190,81 @@
     w.dispatchEvent(new Event("pilkadesCentralStoreReady"));
     return true;
   }
+  // Hasil pendataan disimpan sebagai beberapa record kecil agar setiap request
+  // tetap jauh di bawah batas payload Edge Function 1 MB.
+  var PENDATAAN_CHUNK_BYTES = 360 * 1024;
+  function chunkPendataanItems(items) {
+    var chunks = [], current = [], currentBytes = 0;
+    (items || []).forEach(function (item) {
+      var itemBytes = new TextEncoder().encode(JSON.stringify(item)).length + 2;
+      if (itemBytes > PENDATAAN_CHUNK_BYTES) throw new Error("Satu bagian hasil pendataan terlalu besar untuk disimpan.");
+      if (current.length && currentBytes + itemBytes > PENDATAAN_CHUNK_BYTES) {
+        chunks.push(current); current = []; currentBytes = 0;
+      }
+      current.push(item); currentBytes += itemBytes;
+    });
+    if (current.length) chunks.push(current);
+    return chunks;
+  }
+  function loadPendataanChunks(rows) {
+    var records = new Map();
+    (rows || []).forEach(function (row) {
+      if (row && !row.is_deleted) records.set(String(row.record_key), row.data || {});
+    });
+    var manifest = records.get("current:manifest");
+    if (!manifest || manifest.format !== "chunks-v1") {
+      var legacy = records.get("current");
+      return legacy && typeof legacy === "object"
+        ? { logs: legacy.logs && typeof legacy.logs === "object" ? legacy.logs : {}, dp4Baru: Array.isArray(legacy.dp4Baru) ? legacy.dp4Baru : [] }
+        : { logs: {}, dp4Baru: [] };
+    }
+    var logs = {}, dp4Baru = [];
+    for (var i = 0; i < Number(manifest.logsChunks || 0); i++) {
+      var logPart = records.get("current:logs:" + String(i).padStart(5, "0"));
+      if (!logPart || !Array.isArray(logPart.entries)) throw new Error("Bagian hasil pendataan log tidak lengkap. Data tidak dimuat sebagian.");
+      logPart.entries.forEach(function (entry) { if (Array.isArray(entry) && entry.length === 2) logs[entry[0]] = entry[1]; });
+    }
+    for (var j = 0; j < Number(manifest.dp4Chunks || 0); j++) {
+      var dp4Part = records.get("current:dp4:" + String(j).padStart(5, "0"));
+      if (!dp4Part || !Array.isArray(dp4Part.rows)) throw new Error("Bagian data pemilih baru tidak lengkap. Data tidak dimuat sebagian.");
+      dp4Baru.push.apply(dp4Baru, dp4Part.rows);
+    }
+    return { logs: logs, dp4Baru: dp4Baru };
+  }
+  async function savePendataanChunks(state) {
+    var next = { logs: state && state.logs && typeof state.logs === "object" ? state.logs : {}, dp4Baru: Array.isArray(state && state.dp4Baru) ? state.dp4Baru : [] };
+    var oldRows = await api.listAll("hasil_pendataan", { pageSize: 1 });
+    var oldKeys = new Set((oldRows || []).filter(function (r) { return r && !r.is_deleted; }).map(function (r) { return String(r.record_key); }));
+    var logEntries = Object.keys(next.logs).map(function (key) { return [key, next.logs[key]]; });
+    var logChunks = chunkPendataanItems(logEntries);
+    var dp4Chunks = chunkPendataanItems(next.dp4Baru);
+    var newKeys = new Set();
+    for (var i = 0; i < logChunks.length; i++) {
+      var key = "current:logs:" + String(i).padStart(5, "0");
+      await api.write("hasil_pendataan", key, { kind: "logs", entries: logChunks[i] });
+      newKeys.add(key);
+    }
+    for (var j = 0; j < dp4Chunks.length; j++) {
+      var dpKey = "current:dp4:" + String(j).padStart(5, "0");
+      await api.write("hasil_pendataan", dpKey, { kind: "dp4", rows: dp4Chunks[j] });
+      newKeys.add(dpKey);
+    }
+    // Manifest ditulis terakhir: pembaca hanya menganggap satu versi lengkap sebagai aktif.
+    await api.write("hasil_pendataan", "current:manifest", {
+      format: "chunks-v1", logsChunks: logChunks.length, dp4Chunks: dp4Chunks.length,
+      logsTotal: logEntries.length, dp4Total: next.dp4Baru.length, savedAt: new Date().toISOString()
+    });
+    newKeys.add("current:manifest");
+    for (var k = 0; k < oldRows.length; k++) {
+      var oldKey = String(oldRows[k].record_key || "");
+      if (!oldRows[k].is_deleted && oldKey !== "current" && oldKey.indexOf("current:") === 0 && !newKeys.has(oldKey)) {
+        await api.remove("hasil_pendataan", oldKey);
+      }
+    }
+    pendataanState = next;
+    return true;
+  }
+
   function packJournal(journal) {
     var meta = Object.assign({}, journal || {});
     var active = Array.isArray(meta.aktifSimpan) ? meta.aktifSimpan : [];
@@ -408,10 +481,7 @@
       saveDptb: async function (rows) { await replace("dptb", rows); dptbRows = rows.slice(); return true; },
       getPendataanState: function () { return { logs: pendataanState.logs, dp4Baru: pendataanState.dp4Baru.slice() }; },
       savePendataanState: async function (state) {
-        var next = { logs: state && state.logs && typeof state.logs === "object" ? state.logs : {}, dp4Baru: Array.isArray(state && state.dp4Baru) ? state.dp4Baru : [] };
-        await api.write("hasil_pendataan", "current", next);
-        pendataanState = next;
-        return true;
+        return savePendataanChunks(state);
       },
       getAssignmentState: function () { return assignmentState; },
       saveAssignmentState: async function (state) {
