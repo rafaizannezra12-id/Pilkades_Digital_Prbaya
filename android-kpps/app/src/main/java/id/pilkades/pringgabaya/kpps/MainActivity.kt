@@ -366,9 +366,9 @@ class MainActivity : Activity() {
         tpsCard.addView(text(tps.optString("dusun", tps.optString("nama", "Desa Pringgabaya")), 13f, MUTED))
         panel.addView(tpsCard, margin(0, 0, 0, 14))
         panel.addView(text("Daftar Pemilih Tetap (DPT)", 17f, NAVY, true), margin(0, 0, 0, 8))
-        panel.addView(statRow("Jumlah DPT", dptStats.first, dptStats.second, BLUE), margin(0, 0, 0, 14))
+        panel.addView(statRow("Jumlah DPT", records.size, dptStats.first, dptStats.second, BLUE), margin(0, 0, 0, 14))
         panel.addView(text("Daftar Pemilih Tambahan (DPTb)", 17f, NAVY, true), margin(0, 0, 0, 8))
-        panel.addView(statRow("Jumlah DPTb", dptbStats.first, dptbStats.second, GREEN))
+        panel.addView(statRow("Jumlah DPTb", dptbRecords.size, dptbStats.first, dptbStats.second, GREEN))
         panel.addView(button("Buka Daftar Hadir", NAVY) { activeTab = "attendance"; renderTab() }, marginFull(0, 16, 0, 0, 52))
         panel.addView(text("Data diperbarui dari Supabase • ${records.size} data pemilih dimuat", 11f, MUTED), margin(0, 14, 0, 0))
     }
@@ -386,8 +386,7 @@ class MainActivity : Activity() {
         return Pair(male, female)
     }
 
-    private fun statRow(totalLabel: String, male: Int, female: Int, accent: Int): LinearLayout {
-        val total = male + female
+    private fun statRow(totalLabel: String, total: Int, male: Int, female: Int, accent: Int): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(statCard(totalLabel, total.toString(), accent), LinearLayout.LayoutParams(0, dp(96), 1f))
