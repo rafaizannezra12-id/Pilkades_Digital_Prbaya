@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "id.pilkades.pringgabaya.calon"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "id.pilkades.pringgabaya.calon"
         minSdk = 26
