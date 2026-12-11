@@ -1147,7 +1147,8 @@
             } finally {
                 daftarHadirPublikMemuat = false;
                 const body = document.getElementById("dynamicSubpageBody");
-                if (body && !document.getElementById("selectTpsDaftarHadir")) {
+                const badge = document.getElementById("subpageBadge");
+                if (body && badge && badge.textContent === "REKAP KEHADIRAN TPS" && !document.getElementById("selectTpsDaftarHadir")) {
                     body.innerHTML = renderHalamanDaftarHadir();
                 }
             }
