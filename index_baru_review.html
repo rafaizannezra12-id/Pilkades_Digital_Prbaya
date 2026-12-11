@@ -684,7 +684,8 @@
             if (!tokenPetugas) return;
             try {
                 const me = await panggilApi(LOGIN_URL + "?action=me", { token:tokenPetugas });
-                petugasAktif = me.petugas;
+                petugasAktif = me.petugas.nama;
+                await muatDptPusat();
                 await muatKehadiranPusat();
                 perbaruiTombolPetugasHeader();
             } catch (_) {
@@ -1030,82 +1031,33 @@
         }
 
         function renderHalamanRekapDps() {
-            const totalJml = DATA_REKAP_DPS.reduce((a, b) => a + b.jml, 0);
-            const totalL = DATA_REKAP_DPS.reduce((a, b) => a + b.l, 0);
-            const totalP = DATA_REKAP_DPS.reduce((a, b) => a + b.p, 0);
-            const totalDp4 = DATA_REKAP_DPS.reduce((a, b) => a + b.dp4, 0);
-            const totalBaru = DATA_REKAP_DPS.reduce((a, b) => a + b.baru, 0);
-            const totalLn = DATA_REKAP_DPS.reduce((a, b) => a + b.ln, 0);
-            const totalDisabilitas = DATA_REKAP_DPS.reduce((a, b) => a + b.disabilitas, 0);
-            const totalPindah = DATA_REKAP_DPS.reduce((a, b) => a + b.pindah, 0);
-            const totalMeninggal = DATA_REKAP_DPS.reduce((a, b) => a + b.meninggal, 0);
-            const totalTotDps = DATA_REKAP_DPS.reduce((a, b) => a + b.totDps, 0);
-
+            const rekap = dataDpsPusat || {};
+            const perDusun = Array.isArray(rekap.per_dusun) ? rekap.per_dusun : [];
+            const totalJml = Number(rekap.total_record || 0);
+            const totalTanpa = Number(rekap.tanpa_alasan || 0);
+            const totalMasalah = Number(rekap.bermasalah || 0);
             return `
                 <div class="mb-6">
-                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
-                        Rekapitulasi Daftar Pemilih Sementara (DPS)
-                    </h2>
-                    <p class="text-sm text-pkd-gray leading-relaxed">
-                        Rincian jumlah pemilih, kategori pemilih, serta total DPS seluruh dusun di Desa Pringgabaya.
-                    </p>
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Rekapitulasi Daftar Pemilih Sementara (DPS)</h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">Rekapitulasi langsung dari penyimpanan pusat SI-PILKADES Pringgabaya.</p>
                 </div>
-
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Total Data DPS</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalJml.toLocaleString("id-ID")}</div></div>
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Tanpa Alasan</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalTanpa.toLocaleString("id-ID")}</div></div>
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Bermasalah</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalMasalah.toLocaleString("id-ID")}</div></div>
+                </div>
                 <div class="overflow-x-auto rounded-2xl border border-gray-200 shadow-sm">
                     <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
-                        <thead>
-                            <tr class="bg-slate-100 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-700">
-                                <th rowspan="2" class="py-3 px-3 border-r border-gray-200 align-middle">DUSUN</th>
-                                <th colspan="3" class="py-2 px-3 border-r border-b border-gray-200 text-center">JML PEMILIH</th>
-                                <th colspan="6" class="py-2 px-3 border-r border-b border-gray-200 text-center">KATEGORI PEMILIH</th>
-                                <th rowspan="2" class="py-3 px-3 text-right align-middle">TOT DPS</th>
-                            </tr>
-                            <tr class="bg-slate-50 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">JML</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">L</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">P</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">DP4</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">PEMILIH BARU</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">LN</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">DISABILITAS</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">PINDAH DOMISILI</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">MENINGGAL</th>
-                            </tr>
-                        </thead>
+                        <thead><tr class="bg-slate-100 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                            <th class="py-3 px-3">DUSUN</th><th class="py-3 px-3 text-right">TOTAL RECORD</th><th class="py-3 px-3 text-right">TANPA ALASAN</th><th class="py-3 px-3 text-right">BERMASALAH</th>
+                        </tr></thead>
                         <tbody class="divide-y divide-gray-200 text-slate-700">
-                            ${DATA_REKAP_DPS.map(row => `
-                                <tr class="hover:bg-slate-50/80 transition-colors">
-                                    <td class="py-2.5 px-3 font-semibold text-pkd-ink border-r border-gray-200">${row.dusun}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.jml)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.l)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.p)}</td>
-                                    <td class="py-2.5 px-2.5 text-right font-bold text-pkd-ink border-r border-gray-200">${formatAngkaDps(row.dp4)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.baru)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.ln)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.disabilitas)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.pindah, true)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.meninggal, true)}</td>
-                                    <td class="py-2.5 px-3 text-right font-extrabold text-pkd-ink">${formatAngkaDps(row.totDps)}</td>
-                                </tr>
-                            `).join("")}
+                            ${perDusun.map(row => `<tr class="hover:bg-slate-50/80 transition-colors"><td class="py-2.5 px-3 font-semibold text-pkd-ink">${row.nama || "Tidak diketahui"}</td><td class="py-2.5 px-3 text-right">${Number(row.total || 0).toLocaleString("id-ID")}</td><td class="py-2.5 px-3 text-right">${Number(row.tanpa_alasan || 0).toLocaleString("id-ID")}</td><td class="py-2.5 px-3 text-right">${Number(row.bermasalah || 0).toLocaleString("id-ID")}</td></tr>`).join("")}
                         </tbody>
-                        <tfoot>
-                            <tr class="bg-slate-100 border-t-2 border-gray-300 font-extrabold text-pkd-ink">
-                                <td class="py-3 px-3 border-r border-gray-200 uppercase">TOTAL</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalJml.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalL.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalP.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalDp4.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalBaru.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalLn.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalDisabilitas.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(totalPindah, true)}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(totalMeninggal, true)}</td>
-                                <td class="py-3 px-3 text-right">${totalTotDps.toLocaleString("id-ID")}</td>
-                            </tr>
-                        </tfoot>
+                        <tfoot><tr class="bg-slate-100 border-t-2 border-gray-300 font-extrabold text-pkd-ink"><td class="py-3 px-3">TOTAL</td><td class="py-3 px-3 text-right">${totalJml.toLocaleString("id-ID")}</td><td class="py-3 px-3 text-right">${totalTanpa.toLocaleString("id-ID")}</td><td class="py-3 px-3 text-right">${totalMasalah.toLocaleString("id-ID")}</td></tr></tfoot>
                     </table>
                 </div>
+                <p class="text-[11px] text-pkd-gray mt-3">Catatan: total record DPS tidak otomatis berarti seluruhnya pemilih valid. Kategori validitas mengikuti hasil verifikasi pada data pusat.</p>
             `;
         }
 
@@ -1157,14 +1109,22 @@
             `;
         }
 
+        function labelTps(tpsId) {
+            const t = dataTpsPusat.find(x => String(x.id || "") === String(tpsId));
+            return t ? String(t.nama || t.label || t.nomor || tpsId) : String(tpsId || "TPS belum ditetapkan");
+        }
         function renderHalamanDaftarHadir() {
-            const daftarTpsUnik = [...new Set(DATA_DPT_SAMPEL.map(w => w.tps))];
-            const listTersaring = DATA_DPT_SAMPEL.filter(w => {
+            const daftarDpt = dptPusat.map(w => ({
+                ...w, nik: w.record_key || w.nik,
+                tps: labelTps(w.tpsId)
+            }));
+            const daftarTpsUnik = [...new Set(daftarDpt.map(w => w.tps))];
+            const listTersaring = daftarDpt.filter(w => {
                 const cocokTps = filterTpsDaftarHadir === "SEMUA" || w.tps === filterTpsDaftarHadir;
                 const q = filterCariDaftarHadir.trim().toLowerCase();
                 const cocokCari = !q ||
                     w.nama.toLowerCase().includes(q) ||
-                    w.nik.includes(q) ||
+                    String(w.nik).toLowerCase().includes(q) ||
                     w.dusun.toLowerCase().includes(q) ||
                     w.tps.toLowerCase().includes(q);
                 return cocokTps && cocokCari;
@@ -1243,6 +1203,7 @@
         }
 
         async function simpanCatatanPemilih(recordKey) {
+            if (!petugasAktif) { bukaLoginDaftarHadirPublik(); return; }
             const inputEl = document.getElementById(`catatan-${recordKey}`);
             if (!inputEl) return;
             try {
@@ -1308,7 +1269,8 @@
                 const result = await panggilApi(LOGIN_URL, { method:"POST", token:SUPABASE_KEY, body:JSON.stringify({action:"login",username,password}) });
                 tokenPetugas = result.token;
                 try { sessionStorage.setItem(SESSION_KEY, tokenPetugas); } catch (_) {}
-                petugasAktif = result.petugas;
+                petugasAktif = result.petugas.nama;
+                await muatDptPusat();
                 await muatKehadiranPusat();
                 tutupModalPetugas();
                 perbaruiTombolPetugasHeader();
