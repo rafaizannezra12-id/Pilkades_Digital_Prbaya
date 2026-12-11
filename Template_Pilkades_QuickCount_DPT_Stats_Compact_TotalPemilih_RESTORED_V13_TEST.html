@@ -2633,9 +2633,15 @@ async function dptSimpanAbsensiSatu(id,status){
   record.absensi=status;
   record.absensiKoreksiTerbuka=false;
   record.absensiKunciPada=status==="Hadir"?Date.now()+3000:0;
-  if(!(await saveDptData())){
-    Object.assign(record,previous);
-    throw new Error("Perubahan absensi gagal disimpan ke Supabase.");
+  try {
+    if (!window.PilkadesCentralOperationalStore ||
+        typeof window.PilkadesCentralOperationalStore.saveDptAttendance !== "function") {
+      throw new Error("Layanan penyimpanan absensi satu-record belum tersedia.");
+    }
+    await window.PilkadesCentralOperationalStore.saveDptAttendance(record);
+  } catch (error) {
+    Object.assign(record, previous);
+    throw error;
   }
   return {berhasil:true,id:id,diminta:status,terbaca:record.absensi,waktuPencoblosan:record.waktuPencoblosan||0};
 }
