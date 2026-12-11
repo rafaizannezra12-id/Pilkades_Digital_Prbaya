@@ -8424,21 +8424,80 @@ async function handlePageSave(pageKey, shouldClose){
     });
   };
 
-  function ensureCentralFinalSnapshot(){
-    var central = window.PilkadesCentralOperationalStore;
-    if (!central || !central.isReady() || typeof window.pdAmbilHasilAkhirPendataan !== "function") return;
-    var saved = central.getPendataanState() || {};
-    if (Array.isArray(saved.rows) && saved.rows.length) return;
-    if (!Array.isArray(window.__dbDpsRows) || !window.__dbDpsRows.length) return;
-    var finalRows = window.pdAmbilHasilAkhirPendataan();
-    if (!finalRows.length) return;
-    pdHasLocalChanges = true;
-    persistPendataanCentral();
+  var pdSnapshotRetryTimer = null;
+  var pdSnapshotRetryCount = 0;
+  var pdSnapshotRetryLimit = 120;
+  var pdSnapshotSaveRunning = false;
+
+  function scheduleCentralFinalSnapshot(){
+    if (pdSnapshotRetryTimer || pdSnapshotRetryCount >= pdSnapshotRetryLimit) return;
+    pdSnapshotRetryTimer = setTimeout(function(){
+      pdSnapshotRetryTimer = null;
+      pdSnapshotRetryCount++;
+      ensureCentralFinalSnapshot();
+    }, 500);
   }
+
+  function ensureCentralFinalSnapshot(){
+    if (pdSnapshotSaveRunning) return;
+    var central = window.PilkadesCentralOperationalStore;
+    if (!central || !central.isReady() ||
+        typeof window.pdAmbilHasilAkhirPendataan !== "function" ||
+        !Array.isArray(window.__dbDpsRows) || !window.__dbDpsRows.length) {
+      scheduleCentralFinalSnapshot();
+      return;
+    }
+
+    var saved = central.getPendataanState() || {};
+    if (Array.isArray(saved.rows) && saved.rows.length) {
+      pdSnapshotRetryCount = 0;
+      if (pdSnapshotRetryTimer) clearTimeout(pdSnapshotRetryTimer);
+      pdSnapshotRetryTimer = null;
+      return;
+    }
+
+    var finalRows;
+    try {
+      finalRows = window.pdAmbilHasilAkhirPendataan();
+    } catch (err) {
+      console.error("Pembentukan snapshot DPS tertunda:", err);
+      scheduleCentralFinalSnapshot();
+      return;
+    }
+    if (!Array.isArray(finalRows) || !finalRows.length) {
+      scheduleCentralFinalSnapshot();
+      return;
+    }
+
+    // Tunggu antrean simpan sebelumnya selesai, lalu simpan ulang dari hasil
+    // perhitungan aplikasi yang sama dengan panel Rekap DPS Hasil Perbaikan.
+    pdSnapshotSaveRunning = true;
+    pdHasLocalChanges = true;
+    persistPendataanCentral().then(function(ok){
+      var latest = central.getPendataanState() || {};
+      if (ok && Array.isArray(latest.rows) && latest.rows.length) {
+        pdSnapshotRetryCount = 0;
+        if (pdSnapshotRetryTimer) clearTimeout(pdSnapshotRetryTimer);
+        pdSnapshotRetryTimer = null;
+      } else {
+        scheduleCentralFinalSnapshot();
+      }
+    }).catch(function(err){
+      console.error("Snapshot rekap DPS belum tersimpan:", err);
+      scheduleCentralFinalSnapshot();
+    }).finally(function(){
+      pdSnapshotSaveRunning = false;
+    });
+  }
+
   window.addEventListener("dpsDatabaseReady", ensureCentralFinalSnapshot);
   window.addEventListener("pilkadesCentralStoreReady", function(){
     Promise.resolve().then(ensureCentralFinalSnapshot);
   });
+  window.addEventListener("pilkadesSessionReady", scheduleCentralFinalSnapshot);
+  // Pemulihan sesi/halaman yang sudah memiliki token juga harus mencoba
+  // membentuk snapshot, meskipun event kesiapan sempat terlewat.
+  scheduleCentralFinalSnapshot();
 
   function openPerbaikanFormForKey(k){
     var found = findEntry(k);
