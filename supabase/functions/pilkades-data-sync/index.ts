@@ -308,6 +308,7 @@ Deno.serve(async (req: Request) => {
       let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at")
         .eq("dataset_key", dataset).eq("record_key", key);
+      if (isCalon) query = query.eq("is_deleted", false);
       if (isKpps && assignedTpsId) {
         query = query.eq("is_deleted", false);
         if (dataset === "daftar_tps") query = query.eq("record_key", assignedTpsId);
