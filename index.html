@@ -1386,20 +1386,14 @@
             try {
                 const result = await panggilApi(LOGIN_URL, { method:"POST", token:SUPABASE_KEY, body:JSON.stringify({action:"login",username,password}) });
                 tokenPetugas = result.token;
-                try { sessionStorage.setItem(SESSION_KEY, tokenPetugas); } catch (_) {}
-                petugasAktif = result.petugas.nama;
-                showLoginFeedback("Login berhasil. Memuat data petugas...", false);
-                await muatDptPusat();
-                await muatKehadiranPusat();
-                tutupModalPetugas();
-                perbaruiTombolPetugasHeader();
-                const modePetugas = String(result.petugas.mode || "").toLowerCase();
-                const peranPetugas = String(result.petugas.peran || "").toLowerCase();
-                const halamanTujuan = modePetugas === "kpps" || /kpps|ketua tps|anggota tps/.test(peranPetugas)
-                    ? "daftarhadir"
-                    : "beranda";
-                await bukaHalamanPublik(halamanTujuan);
-                tampilkanToast("Berhasil masuk sebagai " + result.petugas.nama);
+                try {
+                    sessionStorage.setItem(SESSION_KEY, tokenPetugas);
+                    // Aplikasi utama memakai nama kunci sesi ini untuk memulihkan login.
+                    sessionStorage.setItem("pilkades_session_token", tokenPetugas);
+                } catch (_) {}
+                showLoginFeedback("Login berhasil. Membuka aplikasi utama...", false);
+                // Portal index hanya pintu masuk; seluruh dashboard Panitia dan KPPS berada di aplikasi utama.
+                window.location.href = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html";
             } catch(err) {
                 showLoginFeedback(err && err.message ? err.message : "Login gagal. Periksa koneksi dan coba lagi.", true);
             } finally {
