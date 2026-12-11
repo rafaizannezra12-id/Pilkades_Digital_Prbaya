@@ -63,8 +63,8 @@
     var total = Number(first.total) || 0;
     var offsets = [];
     for (var offset = pageSize; offset < total; offset += pageSize) offsets.push(offset);
-    for (var i = 0; i < offsets.length; i += 5) {
-      var pages = await Promise.all(offsets.slice(i, i + 5).map(function (nextOffset) {
+    for (var i = 0; i < offsets.length; i += 10) {
+      var pages = await Promise.all(offsets.slice(i, i + 10).map(function (nextOffset) {
         return listPage(dataset, { limit: pageSize, offset: nextOffset });
       }));
       pages.forEach(function (page) {
