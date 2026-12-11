@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonObject
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.realtime
+import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.broadcastFlow
 
 class MainActivity : Activity() {
@@ -174,7 +175,7 @@ class MainActivity : Activity() {
     private fun realtime() {
         scope.launch {
             try {
-                val ch = supabase.realtime.createChannel("pilkades:updates") { }; channel = ch
+                val ch = supabase.realtime.channel("pilkades:updates") { }; channel = ch
                 val events = ch.broadcastFlow<JsonObject>(event = "dataset_changed")
                 launch { events.collect {
                     refreshJob?.cancel()
