@@ -510,7 +510,6 @@
         let dataDpsPusat = null;
         let dataCalonPusat = [];
         let dataTpsPusat = [];
-        let catatanPemilihMap = {};
         const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
 
         const DAFTAR_CALON = [
@@ -604,7 +603,6 @@
         let filterCariDaftarHadir = "";
 
         statusHadirMap = {};
-        catatanPemilihMap = {};
         try { tokenPetugas = sessionStorage.getItem(SESSION_KEY) || ""; } catch (_) { tokenPetugas = ""; }
 
         async function panggilApi(url, options = {}) {
@@ -657,7 +655,7 @@
         async function pulihkanSesiPetugas() {
             if (!tokenPetugas) return;
             try {
-                const me = await panggilApi(LOGIN_URL + "?action=me", { token:tokenPetugas });
+                const me = await panggilApi(LOGIN_URL, { method:"POST", token:tokenPetugas, body:JSON.stringify({action:"me"}) });
                 petugasAktif = me.petugas.nama;
                 await muatDptPusat();
                 await muatKehadiranPusat();
