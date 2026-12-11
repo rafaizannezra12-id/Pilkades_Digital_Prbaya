@@ -133,6 +133,11 @@
     return result;
   }
 
+  async function logActivityEvent(eventType) {
+    if (String(eventType || "") !== "dashboard_view") throw new Error("Jenis aktivitas tidak diizinkan.");
+    return request({ action: "event", event_type: String(eventType) });
+  }
+
   async function listActivity(options) {
     options = options || {};
     var limit = Number(options.limit == null ? 30 : options.limit);
@@ -151,6 +156,7 @@
     write: write,
     remove: remove,
     request: request,
-    listActivity: listActivity
+    listActivity: listActivity,
+    logActivityEvent: logActivityEvent
   });
 })(window);
