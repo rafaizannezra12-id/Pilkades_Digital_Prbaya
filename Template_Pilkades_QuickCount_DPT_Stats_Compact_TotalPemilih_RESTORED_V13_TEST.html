@@ -2539,19 +2539,12 @@ function dptTabelHTML(records,showActions,showKppsColumns,nomorAwal=0){
 function dptMainDataTersaring(){
   const state=window.__dptMainState;
   if(!state)return [];
+  // Pertahankan urutan record hasil Generate DPT yang tersimpan di pusat.
+  // Mode Panitia dan KPPS harus membaca urutan sumber yang sama, tanpa sort RT lokal.
   return state.records.filter(item=>{
     const r=item.record;
     return (!state.tpsId||String(r.tpsId)===String(state.tpsId))
       &&(!state.query||item.search.includes(state.query));
-  }).sort((a,b)=>{
-    const rtA=parseInt(String(a.record.rt||'').replace(/\D/g,''),10);
-    const rtB=parseInt(String(b.record.rt||'').replace(/\D/g,''),10);
-    const kosongA=!Number.isFinite(rtA);
-    const kosongB=!Number.isFinite(rtB);
-    if(kosongA&&kosongB)return 0;
-    if(kosongA)return 1;
-    if(kosongB)return -1;
-    return rtA-rtB;
   });
 }function dptMainPaginationHTML(total,page){
   const state=window.__dptMainState;
