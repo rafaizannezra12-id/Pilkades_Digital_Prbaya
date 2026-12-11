@@ -610,7 +610,7 @@ class MainActivity : Activity() {
         val urls = linkedSetOf<String>()
         if (number in 1..5) {
             // Gunakan foto yang sama dengan halaman polling web sebagai sumber utama.
-            urls.add("https://rafaizannezra12-id.github.io/Pilkades_Digital_Prbaya/cal on-$number.jpg".replace(" ", ""))
+            urls.add("https://rafaizannezra12-id.github.io/Pilkades_Digital_Prbaya/calon-$number.jpg")
         }
 
         var declaredPath = candidate.optString("foto").ifBlank { candidate.optString("photo") }.trim()
