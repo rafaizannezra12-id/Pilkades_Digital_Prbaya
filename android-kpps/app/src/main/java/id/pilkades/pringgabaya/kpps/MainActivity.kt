@@ -104,13 +104,13 @@ class MainActivity : Activity() {
         val subtitle = text("Aplikasi Petugas Kelompok Penyelenggara Pemungutan Suara", 14f, MUTED)
         val user = EditText(this).apply {
             hint = "Username petugas"
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = rounded(WHITE, 12)
         }
         val pass = EditText(this).apply {
             hint = "Password"
-            singleLine = true
+            setSingleLine(true)
             inputType = 129
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = rounded(WHITE, 12)
@@ -321,7 +321,7 @@ class MainActivity : Activity() {
         panel.addView(text("${tps.optString("label", "TPS")} • ${records.size} pemilih", 12f, MUTED), margin(0, 3, 0, 12))
         val search = EditText(this).apply {
             hint = "Cari nama atau NIK pemilih"
-            singleLine = true
+            setSingleLine(true)
             setText(searchText)
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = rounded(WHITE, 12)
