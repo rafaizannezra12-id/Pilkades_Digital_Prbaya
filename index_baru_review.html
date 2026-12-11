@@ -711,15 +711,15 @@
                 const suara = stateCounts[c.id] || 0;
                 const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
                 const isSelected = pilihanUser === c.id;
-                const isLocked = Boolean(pilihanUser);
+                const isLocked = true;
 
-                let btnLabel = "Pilih Calon";
+                let btnLabel = "Polling tidak aktif";
                 let btnStyle = "bg-black text-white hover:bg-pkd-blue";
                 if (isSelected) {
                     btnLabel = "Pilihan Anda ✓";
                     btnStyle = "bg-emerald-600 text-white cursor-default";
                 } else if (isLocked) {
-                    btnLabel = "Terkunci";
+                    btnLabel = "Tidak Aktif";
                     btnStyle = "bg-gray-200 text-gray-500 cursor-not-allowed";
                 }
 
