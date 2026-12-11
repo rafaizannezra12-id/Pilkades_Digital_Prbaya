@@ -129,6 +129,7 @@ Deno.serve(async (req: Request) => {
       // tindakan operasional, bukan ribuan baris impor individual.
       const { data: logs, error: logError, count } = await db.from("pilkades_operational_data_audit")
         .select("id,dataset_key,record_key,action,old_data,new_data,changed_by,changed_at", { count: "exact" })
+        .neq("action", "heartbeat")
         .or("dataset_key.eq.app_activity,dataset_key.not.in.(dps,dpt_aktif),and(dataset_key.eq.dpt_aktif,action.eq.update),and(dataset_key.eq.dpt_aktif,action.eq.delete),and(dataset_key.eq.dps,action.eq.update),and(dataset_key.eq.dps,action.eq.delete)")
         .order("changed_at", { ascending: false })
         .range(offset, offset + limit - 1);
