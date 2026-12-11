@@ -1,0 +1,343 @@
+package id.pilkades.pringgabaya.calon
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.JsonObject
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.broadcastFlow
+
+class MainActivity : Activity() {
+    companion object {
+        const val LOGIN = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username"
+        const val DATA = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-data-sync"
+        const val KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+        const val NAVY = 0xFF102C59.toInt()
+        const val BLUE = 0xFF3978E8.toInt()
+        const val BG = 0xFFF2F5FA.toInt()
+        const val MUTED = 0xFF718096.toInt()
+        const val GREEN = 0xFF16845D.toInt()
+        const val RED = 0xFFD9535D.toInt()
+        const val WHITE = Color.WHITE
+    }
+    private val io = Executors.newSingleThreadExecutor()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val dpt = mutableListOf<JSONObject>()
+    private val dptb = mutableListOf<JSONObject>()
+    private val tps = mutableListOf<JSONObject>()
+    private val calon = mutableListOf<JSONObject>()
+    private val quick = mutableListOf<JSONObject>()
+    private var token = ""
+    private var user = JSONObject()
+    private var tab = "home"
+    private var selectedTps = "Semua TPS"
+    private var query = ""
+    private var statusRealtime = "Menghubungkan..."
+    private var busy = false
+    private var lastLoad = 0L
+    private var queued = false
+    private var root: LinearLayout? = null
+    private var body: LinearLayout? = null
+    private var channel: io.github.jan.supabase.realtime.RealtimeChannel? = null
+    private val supabase = createSupabaseClient(supabaseUrl = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co", supabaseKey = KEY) {
+        install(Realtime)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = NAVY; window.navigationBarColor = NAVY
+        token = getPreferences(0).getString("token", "") ?: ""
+        if (token.isBlank()) loginScreen() else verify()
+    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun txt(s: String, size: Float, color: Int = 0xFF24364B.toInt(), bold: Boolean = false) =
+        TextView(this).apply { text = s; textSize = size; setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD) }
+    private fun bg(color: Int, radius: Int) = android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+    private fun card() = LinearLayout(this).apply { orientation = 1; setPadding(dp(14), dp(13), dp(14), dp(13)); background = bg(WHITE, 14); elevation = dp(2).toFloat() }
+    private fun gap(top: Int = 8, bottom: Int = 0) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top); bottomMargin = dp(bottom) }
+    private fun btn(s: String, click: () -> Unit) = Button(this).apply { text = s; isAllCaps = false; textSize = 13f; setTextColor(WHITE); background = bg(NAVY, 11); setOnClickListener { click() } }
+    private fun candidate(u: JSONObject): Boolean {
+        val r = u.optString("peran").trim().lowercase(Locale.ROOT)
+        return u.optString("mode").equals("calon", true) || r in setOf("calon", "calon kepala desa", "calon kades")
+    }
+
+    private fun loginScreen(message: String = "") {
+        val page = LinearLayout(this).apply { orientation = 1; gravity = Gravity.CENTER; setPadding(dp(26), dp(24), dp(26), dp(24)); setBackgroundColor(BG) }
+        page.addView(txt("PILKADES DIGITAL", 12f, BLUE, true))
+        page.addView(txt("PEMANTAUAN CALON", 24f, NAVY, true), gap(6, 8))
+        page.addView(txt("Pilkades Pringgabaya 2026–2027", 14f, MUTED), gap(0, 25))
+        val u = EditText(this).apply { hint = "Username"; setSingleLine(); background = bg(WHITE, 10); setPadding(dp(12), dp(12), dp(12), dp(12)) }
+        val p = EditText(this).apply { hint = "Password"; inputType = 129; setSingleLine(); background = bg(WHITE, 10); setPadding(dp(12), dp(12), dp(12), dp(12)) }
+        val info = txt(message, 13f, RED)
+        page.addView(u, gap(0, 10).apply { height = dp(52) }); page.addView(p, gap(0, 10).apply { height = dp(52) })
+        page.addView(info, gap(0, 10))
+        page.addView(btn("Masuk ke Aplikasi") {
+            if (u.text.isBlank() || p.text.isBlank()) { info.text = "Username dan password wajib diisi."; return@btn }
+            info.text = "Memverifikasi akun..."
+            io.execute {
+                try {
+                    val res = post(LOGIN, JSONObject().put("action", "login").put("username", u.text.toString().trim()).put("password", p.text.toString()), "")
+                    val account = res.optJSONObject("petugas") ?: JSONObject()
+                    if (!candidate(account)) throw Exception("Akun bukan akun Calon. Hubungi Administrator Panitia.")
+                    token = res.getString("token"); user = account
+                    getPreferences(0).edit().putString("token", token).apply()
+                    runOnUiThread { load(true) }
+                } catch (e: Exception) { runOnUiThread { info.text = e.message ?: "Login gagal." } }
+            }
+        }, gap(0, 12).apply { height = dp(52) })
+        page.addView(txt("Akses hanya-baca • Data diperbarui otomatis", 12f, MUTED))
+        setContentView(page)
+    }
+    private fun verify() {
+        io.execute {
+            try {
+                val me = post(LOGIN, JSONObject().put("action", "me"), token)
+                user = me.optJSONObject("petugas") ?: JSONObject()
+                if (!candidate(user)) throw Exception("Akun tidak memiliki akses Calon.")
+                runOnUiThread { load(true) }
+            } catch (_: Exception) {
+                token = ""; getPreferences(0).edit().remove("token").apply()
+                runOnUiThread { loginScreen("Sesi berakhir. Silakan login kembali.") }
+            }
+        }
+    }
+    private fun post(endpoint: String, payload: JSONObject, bearer: String): JSONObject {
+        val c = URL(endpoint).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"; c.connectTimeout = 12000; c.readTimeout = 30000; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("apikey", KEY)
+            c.setRequestProperty("Authorization", "Bearer " + if (bearer.isBlank()) KEY else bearer)
+            c.outputStream.use { it.write(payload.toString().toByteArray()) }
+            val code = c.responseCode
+            val raw = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
+            val result = JSONObject(raw)
+            if (code !in 200..299) throw Exception(result.optString("error", "Permintaan gagal ($code)"))
+            return result
+        } finally { c.disconnect() }
+    }
+    private fun dataset(name: String): List<JSONObject> {
+        val rows = mutableListOf<JSONObject>(); var offset = 0; var total = 0
+        do {
+            val page = post(DATA, JSONObject().put("action", "list").put("dataset", name).put("limit", 500).put("offset", offset), token)
+            val batch = page.optJSONArray("records") ?: JSONArray(); total = page.optInt("total", total)
+            for (i in 0 until batch.length()) batch.optJSONObject(i)?.let { rows.add(it) }
+            offset += batch.length(); if (batch.length() == 0) break
+        } while (offset < total)
+        return rows
+    }
+    private fun load(first: Boolean = false) {
+        if (busy) { queued = true; return }; busy = true
+        if (first) loading("Memuat data pusat...")
+        io.execute {
+            try {
+                val a = dataset("daftar_tps"); val b = dataset("dpt_aktif"); val c = dataset("dptb")
+                val d = dataset("data_calon").sortedBy { data(it).optLong("createdAt", 0) }
+                val e = dataset("quick_count")
+                synchronized(dpt) { tps.clear(); tps.addAll(a); dpt.clear(); dpt.addAll(b); dptb.clear(); dptb.addAll(c); calon.clear(); calon.addAll(d); quick.clear(); quick.addAll(e) }
+                lastLoad = System.currentTimeMillis()
+                runOnUiThread {
+                    busy = false
+                    if (first) { appScreen(); realtime() } else render()
+                    if (queued) { queued = false; load() }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { busy = false; if (first) errorScreen(e.message ?: "Gagal memuat data.") else toast("Pembaruan gagal: " + (e.message ?: "")); if (queued) { queued = false; load() } }
+            }
+        }
+    }
+    private fun loading(s: String) {
+        val v = LinearLayout(this).apply { orientation = 1; gravity = Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(24)); setBackgroundColor(BG) }
+        v.addView(txt("PEMANTAUAN CALON", 22f, NAVY, true)); v.addView(ProgressBar(this), gap(18, 12)); v.addView(txt(s, 14f, MUTED)); setContentView(v)
+    }
+    private fun errorScreen(s: String) {
+        val v = LinearLayout(this).apply { orientation = 1; gravity = Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(24)); setBackgroundColor(BG) }
+        v.addView(txt("Data belum dapat dimuat", 21f, NAVY, true)); v.addView(txt(s, 13f, RED), gap(10, 14))
+        v.addView(btn("Coba lagi") { load(true) }); v.addView(btn("Keluar") { logout() }, gap(10)); setContentView(v)
+    }
+
+    private fun realtime() {
+        scope.launch {
+            try {
+                val ch = supabase.realtime.createChannel("pilkades:updates"); channel = ch
+                val events = ch.broadcastFlow<JsonObject>(event = "dataset_changed")
+                launch { events.collect {
+                    if (System.currentTimeMillis() - lastLoad > 800) {
+                        statusRealtime = "Perubahan diterima • memperbarui"
+                        load()
+                    }
+                } }
+                supabase.realtime.connect()
+                ch.join()
+                statusRealtime = "Terhubung • realtime aktif"; render()
+            } catch (_: Exception) { statusRealtime = "Realtime terputus • menunggu koneksi"; render() }
+        }
+    }
+
+    private fun appScreen() {
+        root = LinearLayout(this).apply { orientation = 1; setBackgroundColor(BG) }
+        val header = LinearLayout(this).apply { orientation = 1; setPadding(dp(17), dp(13), dp(17), dp(13)); setBackgroundColor(NAVY) }
+        header.addView(txt("PILKADES DIGITAL PRINGGABAYA", 10f, 0xFFB9D2FF.toInt(), true))
+        header.addView(txt("PEMANTAUAN CALON", 19f, WHITE, true), gap(3))
+        header.addView(txt(user.optString("nama", "Calon") + " • Akun Pemantauan", 12f, 0xFFE0E9F8.toInt()), gap(4))
+        root!!.addView(header)
+        body = LinearLayout(this).apply { orientation = 1; setPadding(dp(13), dp(13), dp(13), dp(10)) }
+        val scroll = ScrollView(this); scroll.addView(body); root!!.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER; setBackgroundColor(WHITE); elevation = dp(8).toFloat() }
+        listOf(Triple("home","⌂","Beranda"), Triple("monitor","▦","Monitoring TPS"), Triple("hadir","✓","Pemilih Hadir"), Triple("rekap","▤","Rekap TPS"), Triple("total","▥","Total Suara")).forEach { item ->
+            nav.addView(TextView(this).apply {
+                text = item.second + "\n" + item.third; textSize = 8f; gravity = Gravity.CENTER
+                setTextColor(if (tab == item.first) BLUE else MUTED); setPadding(dp(1), dp(6), dp(1), dp(5))
+                setOnClickListener { tab = item.first; render() }
+            }, LinearLayout.LayoutParams(0, dp(60), 1f))
+        }
+        root!!.addView(nav); setContentView(root); render()
+    }
+    private fun data(o: JSONObject) = o.optJSONObject("data") ?: JSONObject()
+    private fun sex(rows: List<JSONObject>): Pair<Int,Int> {
+        var l=0; var p=0
+        rows.forEach { val s=data(it).optString("jenisKelamin",data(it).optString("jk",data(it).optString("JK"))).uppercase(Locale.ROOT); if (s=="L" || s.startsWith("LAKI")) l++ else if (s=="P" || s.startsWith("PEREMPUAN")) p++ }
+        return l to p
+    }
+    private fun percent(a:Int,b:Int) = if (b==0) "0%" else String.format(Locale.US,"%.1f%%",a*100.0/b)
+    private fun title(s:String) = txt(s, 12f, NAVY, true).apply { letterSpacing=.04f }
+    private fun stats(a:String,av:String,b:String,bv:String,c:String,cv:String) = LinearLayout(this).apply {
+        orientation=0
+        listOf(Triple(a,av,BLUE),Triple(b,bv,GREEN),Triple(c,cv,RED)).forEachIndexed { i,x ->
+            val v=card(); v.addView(txt(x.first,9f,MUTED)); v.addView(txt(x.second,17f,x.third,true),gap(5))
+            addView(v,LinearLayout.LayoutParams(0,dp(75),1f).apply { if(i>0) leftMargin=dp(5) })
+        }
+    }
+    private fun status(target:LinearLayout) {
+        val c=card(); c.addView(txt("●  "+statusRealtime,10f,if(statusRealtime.startsWith("Terhubung")) GREEN else MUTED,true)); target.addView(c,gap(0,10))
+    }
+    private fun render() {
+        val v=body ?: return; v.removeAllViews()
+        when(tab) {
+            "home" -> home(v)
+            "monitor" -> monitoring(v)
+            "hadir" -> attendance(v)
+            "rekap" -> recap(v)
+            else -> totalVotes(v)
+        }
+        (root?.getChildAt(2) as? LinearLayout)?.let { nav ->
+            val keys=listOf("home","monitor","hadir","rekap","total")
+            for(i in 0 until nav.childCount) (nav.getChildAt(i) as TextView).setTextColor(if(keys[i]==tab) BLUE else MUTED)
+        }
+    }
+    private fun home(v:LinearLayout) {
+        status(v)
+        v.addView(txt("Ringkasan Pemantauan",21f,NAVY,true)); v.addView(txt("Seluruh TPS • pembaruan otomatis",12f,MUTED),gap(3,12))
+        val a=sex(dpt); val b=sex(dptb); val hadir=dpt.count{data(it).optString("absensi").equals("Hadir",true)}; val hadirB=dptb.count{data(it).optString("absensi").equals("Hadir",true)}
+        v.addView(title("DAFTAR PEMILIH TETAP (DPT)")); v.addView(stats("Jumlah DPT",dpt.size.toString(),"Laki-laki",a.first.toString(),"Perempuan",a.second.toString()),gap(0,9))
+        v.addView(stats("Sudah hadir",hadir.toString(),"Belum hadir",(dpt.size-hadir).toString(),"Kehadiran",percent(hadir,dpt.size)),gap(0,14))
+        v.addView(title("DAFTAR PEMILIH TAMBAHAN (DPTb)")); v.addView(stats("Jumlah DPTb",dptb.size.toString(),"Laki-laki",b.first.toString(),"Perempuan",b.second.toString()),gap(0,9))
+        v.addView(stats("Sudah hadir",hadirB.toString(),"Belum hadir",(dptb.size-hadirB).toString(),"Kehadiran",percent(hadirB,dptb.size)),gap(0,14))
+        v.addView(title("INFORMASI PEMILIHAN")); v.addView(stats("Jumlah TPS",tps.size.toString(),"Jumlah calon",calon.size.toString(),"TPS ada hasil",quick.size.toString()),gap(0,12))
+        v.addView(btn("Keluar dari aplikasi") { logout() },gap(4))
+    }
+    private fun number(d:JSONObject):Int = d.optString("nomor",d.optString("label",d.optString("nama"))).filter{it.isDigit()}.toIntOrNull() ?: 9999
+    private fun monitoring(v:LinearLayout) {
+        status(v); v.addView(txt("Monitoring TPS",22f,NAVY,true)); v.addView(txt("Jumlah pemilih dan status per TPS",12f,MUTED),gap(3,12))
+        tps.sortedBy{number(data(it))}.forEach { row ->
+            val d=data(row); val id=d.optString("id",row.optString("record_key"))
+            val n=dpt.count{data(it).optString("tpsId")==id}; val nb=dptb.count{data(it).optString("tpsId")==id}
+            val hadir=(dpt+dptb).count{data(it).optString("tpsId")==id && data(it).optString("absensi").equals("Hadir",true)}
+            val q=quick.firstOrNull{data(it).optString("tpsId")==id || it.optString("record_key")==id}
+            val c=card(); c.addView(txt(d.optString("label",d.optString("nama","TPS")),16f,NAVY,true))
+            c.addView(txt("DPT $n • DPTb $nb • Hadir $hadir",12f,MUTED),gap(4))
+            c.addView(txt(if(q==null) "Hasil suara belum tersedia" else "Data perhitungan tersedia",11f,if(q==null) MUTED else GREEN),gap(4))
+            v.addView(c,gap(0,8))
+        }
+    }
+    private fun attendance(v:LinearLayout) {
+        status(v); v.addView(txt("Daftar Pemilih Hadir",21f,NAVY,true))
+        val options=listOf("Semua TPS")+tps.sortedBy{number(data(it))}.map{data(it).optString("label",data(it).optString("nama"))}
+        val spinner=Spinner(this); spinner.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,options)
+        spinner.setSelection(options.indexOf(selectedTps).coerceAtLeast(0))
+        spinner.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+            override fun onNothingSelected(p:AdapterView<*>?){}
+            override fun onItemSelected(p:AdapterView<*>?,view:View?,pos:Int,id:Long){selectedTps=options[pos]; attendanceRows(v)}
+        }
+        v.addView(spinner,gap(4,8))
+        val search=EditText(this).apply{hint="Cari nama atau NIK";setSingleLine();setText(query);background=bg(WHITE,10);setPadding(dp(12),dp(10),dp(12),dp(10));addTextChangedListener(object:android.text.TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){}
+            override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){query=s?.toString().orEmpty();attendanceRows(v)}
+            override fun afterTextChanged(s:android.text.Editable?){}
+        })}
+        v.addView(search,gap(0,8)); v.addView(LinearLayout(this).apply{orientation=1;tag="attendance_rows"},gap()); attendanceRows(v)
+    }
+    private fun attendanceRows(v:LinearLayout) {
+        val list=v.findViewWithTag<LinearLayout>("attendance_rows")?:return; list.removeAllViews()
+        val chosen=if(selectedTps=="Semua TPS") "" else tps.firstOrNull{data(it).optString("label",data(it).optString("nama"))==selectedTps}?.let{data(it).optString("id",it.optString("record_key"))} ?: ""
+        val q=query.trim().lowercase(Locale.ROOT); val digits=q.filter{it.isDigit()}
+        val rows=(dpt+dptb).filter{r->
+            val d=data(r); d.optString("absensi").equals("Hadir",true) &&
+            (chosen.isBlank()||d.optString("tpsId")==chosen) &&
+            (q.isBlank()||d.optString("nama").lowercase(Locale.ROOT).contains(q)||(digits.isNotBlank()&&d.optString("nik").filter{it.isDigit()}.contains(digits)))
+        }.sortedByDescending{data(it).optLong("waktuPencoblosan",0)}
+        list.addView(txt(rows.size.toString()+" pemilih hadir",12f,GREEN,true),gap(0,8))
+        rows.take(500).forEach{r->
+            val d=data(r); val id=d.optString("tpsId")
+            val tr=tps.firstOrNull{data(it).optString("id",it.optString("record_key"))==id}
+            val label=tr?.let{data(it).optString("label",data(it).optString("nama"))}?:id
+            val millis=d.optLong("waktuPencoblosan",0)
+            val waktu=if(millis>0) SimpleDateFormat("dd-MM-yyyy HH:mm:ss",Locale("id","ID")).format(Date(millis)) else "Tidak tercatat"
+            val c=card(); c.addView(txt(d.optString("nama","Tanpa nama"),14f,NAVY,true))
+            c.addView(txt(label+" • NIK: "+d.optString("nik","-"),11f,MUTED),gap(3))
+            c.addView(txt("Waktu memilih: "+waktu,11f,GREEN),gap(4)); list.addView(c,gap(0,8))
+        }
+        if(rows.isEmpty()) list.addView(txt("Belum ada pemilih hadir yang cocok.",13f,MUTED))
+    }
+    private fun recap(v:LinearLayout) {
+        status(v); v.addView(txt("Rekap Perhitungan Suara",21f,NAVY,true)); v.addView(txt("Rincian hasil masing-masing TPS",12f,MUTED),gap(3,12))
+        tps.sortedBy{number(data(it))}.forEach{r->
+            val d=data(r); val id=d.optString("id",r.optString("record_key"))
+            val row=quick.firstOrNull{data(it).optString("tpsId")==id||it.optString("record_key")==id}
+            val h=data(row?:JSONObject()).optJSONObject("hasil")?:JSONObject()
+            val c=card(); c.addView(txt(d.optString("label",d.optString("nama")),16f,NAVY,true))
+            calon.forEachIndexed{i,ca->val key=String.format(Locale.US,"%02d",i+1);c.addView(txt(key+" • "+data(ca).optString("nama","Calon")+" : "+h.optInt(key,0)+" suara",12f),gap(4))}
+            c.addView(txt("Tidak sah: "+h.optInt("TIDAK_SAH",0),11f,MUTED),gap(5))
+            val sum=calon.indices.sumOf{h.optInt(String.format(Locale.US,"%02d",it+1),0)}+h.optInt("TIDAK_SAH",0)
+            c.addView(txt("Total tercatat: $sum",12f,BLUE,true),gap(4));v.addView(c,gap(0,9))
+        }
+    }
+    private fun totalVotes(v:LinearLayout) {
+        status(v); v.addView(txt("Total Perolehan Suara",21f,NAVY,true)); v.addView(txt("Akumulasi suara seluruh TPS",12f,MUTED),gap(3,12))
+        val sums=IntArray(calon.size);var invalid=0
+        quick.forEach{val h=data(it).optJSONObject("hasil")?:JSONObject();calon.indices.forEach{i->sums[i]+=h.optInt(String.format(Locale.US,"%02d",i+1),0)};invalid+=h.optInt("TIDAK_SAH",0)}
+        val total=sums.sum()+invalid
+        calon.forEachIndexed{i,ca->
+            val n=sums[i];val c=card();c.addView(txt("CALON NOMOR "+String.format(Locale.US,"%02d",i+1),10f,MUTED,true))
+            c.addView(txt(data(ca).optString("nama","Calon"),16f,NAVY,true),gap(4))
+            c.addView(txt(n.toString()+" suara • "+percent(n,total),22f,BLUE,true),gap(6))
+            c.addView(ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=1000;progress=if(total==0)0 else n*1000/total},gap(6))
+            v.addView(c,gap(0,9))
+        }
+        val c=card();c.addView(txt("SUARA TIDAK SAH",10f,MUTED,true));c.addView(txt(invalid.toString()+" suara",19f,RED,true),gap(5));v.addView(c,gap(0,9))
+        val t=card();t.addView(txt("TOTAL SUARA TERCATAT",10f,MUTED,true));t.addView(txt(total.toString(),27f,NAVY,true),gap(5));v.addView(t)
+    }
+    private fun toast(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
+    private fun logout() {
+        scope.launch {
+            try{withContext(Dispatchers.IO){post(LOGIN,JSONObject().put("action","logout"),token)}}catch(_:Exception){}
+            token="";getPreferences(0).edit().remove("token").apply()
+            try{channel?.let{supabase.realtime.removeChannel(it)}}catch(_:Exception){}
+            loginScreen()
+        }
+    }
+    override fun onDestroy(){super.onDestroy();scope.cancel();io.shutdownNow();try{channel?.let{supabase.realtime.removeChannel(it)}}catch(_:Exception){}}
+}
