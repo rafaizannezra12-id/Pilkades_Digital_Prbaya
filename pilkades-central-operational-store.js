@@ -29,6 +29,10 @@
   function sameValue(a, b) {
     return JSON.stringify(stableValue(a)) === JSON.stringify(stableValue(b));
   }
+  // Cache harus terpisah dari objek UI agar mutasi in-memory tetap terdeteksi.
+  function cloneData(value) {
+    return value == null ? value : JSON.parse(JSON.stringify(value));
+  }
   function keyOf(row) {
     return String(row && row.id != null ? row.id : "").trim();
   }
@@ -65,7 +69,7 @@
       (result.saved || []).forEach(function (row) {
         cache.set(String(row.record_key), {
           record_key: String(row.record_key),
-          data: row.data || next.get(String(row.record_key)),
+          data: cloneData(row.data || next.get(String(row.record_key))),
           version: Number(row.version) || 1,
           is_deleted: false
         });
@@ -86,7 +90,7 @@
       });
     }
     next.forEach(function (record, key) {
-      if (!cache.has(key)) cache.set(key, { record_key: key, data: record, version: 1 });
+      if (!cache.has(key)) cache.set(key, { record_key: key, data: cloneData(record), version: 1 });
     });
     return true;
   }
@@ -163,9 +167,9 @@
     ]);
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
     dptbRows = unpack(results[1], "dptb");
-    dptbMap = new Map((results[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
+    dptbMap = new Map((results[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
     if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
-    dptActiveMap = new Map((results[2] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: row.data, version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
+    dptActiveMap = new Map((results[2] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
     dptArsipRows = unpack(results[3], "dpt_arsip");
     dptRiwayatRows = unpack(results[4], "dpt_riwayat");
     dptJurnalRows = unpack(results[5], "dpt_jurnal");
