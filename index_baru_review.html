@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>SI-PILKADES PRINGGABAYA 2026-2027 — Portal Informasi &amp; Layanan Pemilih</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        pkd: {
+                            black: '#000000',
+                            ink: '#111111',
+                            dark: '#16181D',
+                            gray: '#71717A',
+                            body: '#3F3F46',
+                            blue: '#3B82F6',
+                            light: '#FAFAFA',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Tekstur latar gelap hero */
+        .hero-dark-texture {
+            background-color: #16181D;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 0);
+            background-size: 16px 16px;
+        }
+
+        /* Mencegah highlight tap bawaan di layar sentuh HP */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-white text-pkd-body font-sans antialiased selection:bg-black selection:text-white">
+
+    <!-- 1. TOP UTILITY BAR -->
+    <div class="bg-black text-white text-[11px] py-2 px-4 sm:px-8">
+        <div class="max-w-6xl mx-auto flex items-center justify-between md:justify-end gap-4">
+            <span class="text-gray-300 tracking-wide truncate">SI-PILKADES PRINGGABAYA 2026-2027</span>
+            <span class="hidden sm:inline text-gray-600">|</span>
+            <div class="flex items-center gap-3 shrink-0">
+                <span class="hidden sm:inline text-gray-400">Ikuti info resmi di</span>
+                <button type="button" onclick="salinTeksPolling('wa')" aria-label="WhatsApp" class="text-white hover:text-gray-400 transition-colors">
+                    <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.07 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.74 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.46-8.42zm-8.45 18.3h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.43-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.9 9.88z"/></svg>
+                </button>
+                <button type="button" onclick="bukaBagikanSosmed('fb')" aria-label="Facebook" class="text-white hover:text-gray-400 transition-colors">
+                    <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>
+                </button>
+                <button type="button" onclick="salinTeksPolling('ig')" aria-label="Instagram" class="text-white hover:text-gray-400 transition-colors">
+                    <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4z"/></svg>
+                </button>
+                <button type="button" onclick="salinTeksPolling('tt')" aria-label="TikTok" class="text-white hover:text-gray-400 transition-colors">
+                    <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1z"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. MAIN HEADER -->
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 sm:px-8 h-20 flex items-center justify-between gap-4">
+            <button type="button" onclick="bukaHalamanPublik('beranda')" class="flex items-center gap-3 text-left focus:outline-none group shrink-0">
+                <div class="w-11 h-11 rounded-full bg-black text-white flex items-center justify-center font-display font-extrabold text-sm tracking-tighter group-hover:scale-105 transition-transform">
+                    PKD.
+                </div>
+                <div class="hidden sm:block">
+                    <div class="font-display font-extrabold text-xs tracking-tight text-pkd-ink uppercase">SI-PILKADES PRINGGABAYA</div>
+                    <div class="text-[11px] text-pkd-gray">Periode 2026&ndash;2027 &bull; Lombok Timur</div>
+                </div>
+            </button>
+
+            <nav class="hidden lg:flex items-center text-[13.5px] font-medium text-gray-800" aria-label="Navigasi Utama">
+                <button type="button" id="navPubBeranda" onclick="bukaHalamanPublik('beranda')" class="nav-link px-4 py-2 font-bold text-black hover:text-pkd-blue transition-colors">Beranda</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubCalon" onclick="bukaHalamanPublik('calon')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Profil Calon</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubDpt" onclick="bukaHalamanPublik('dpt')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Cek DPT</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubRekapDps" onclick="bukaHalamanPublik('rekapdps')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Rekap DPS</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubQuickCount" onclick="bukaHalamanPublik('quickcount')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Quick Count</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubDaftarHadir" onclick="bukaHalamanPublik('daftarhadir')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Daftar Hadir</button>
+                <span class="h-4 w-[1px] bg-gray-200 mr-3"></span>
+                <button type="button" id="btnLoginPetugasDesktop" onclick="bukaLoginDaftarHadirPublik()" class="px-4 py-2 rounded-full bg-black text-white text-xs font-bold tracking-wide hover:bg-pkd-blue transition-colors">
+                    Login Petugas
+                </button>
+            </nav>
+
+            <div class="flex lg:hidden items-center gap-2">
+                <button type="button" id="btnLoginPetugasMobile" onclick="bukaLoginDaftarHadirPublik()" class="px-3.5 py-2 rounded-full bg-black text-white text-xs font-bold tracking-wide hover:bg-pkd-blue transition-colors">
+                    Login Petugas
+                </button>
+                <button type="button" id="mobileMenuToggle" aria-label="Menu Utama" class="p-2.5 text-gray-900 hover:bg-gray-100 rounded-full transition-colors">
+                    <svg id="hamburgerIcon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                    <svg id="closeMenuIcon" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div id="mobileNavDrawer" class="hidden lg:hidden border-t border-gray-100 bg-white px-6 py-3 space-y-1 shadow-lg animate-fade-in">
+            <button type="button" onclick="bukaHalamanPublik('beranda'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-bold text-gray-900 border-b border-gray-100">Beranda &amp; Polling</button>
+            <button type="button" onclick="bukaHalamanPublik('calon'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Profil Calon Kepala Desa</button>
+            <button type="button" onclick="bukaHalamanPublik('dpt'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Cek DPT &amp; Lokasi TPS</button>
+            <button type="button" onclick="bukaHalamanPublik('rekapdps'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Rekapitulasi DPS per Dusun</button>
+            <button type="button" onclick="bukaHalamanPublik('quickcount'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Quick Count &amp; Perolehan Suara</button>
+            <button type="button" onclick="bukaHalamanPublik('daftarhadir'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800">Daftar Hadir Pemilih</button>
+        </div>
+    </header>
+
+    <!-- 3. HERO SECTION EDITORIAL 2 KOLOM -->
+    <section id="viewPubBeranda" class="max-w-6xl mx-auto px-4 sm:px-8 pt-6 sm:pt-10 pb-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 bg-[#FAFAFA] lg:bg-transparent">
+
+            <!-- Kolom Kiri (6 Kolom): Kartu Visual Gelap Bertekstur -->
+            <div class="lg:col-span-6 hero-dark-texture relative overflow-hidden min-h-[340px] sm:min-h-[410px] p-6 sm:p-9 flex flex-col justify-between select-none">
+                <div class="relative z-20 max-w-[260px]">
+                    <span class="inline-block text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300 mb-2">PORTAL DESA PRINGGABAYA</span>
+                    <h2 class="font-display font-extrabold text-white text-3xl sm:text-[36px] leading-[1.08] tracking-tight">
+                        Pilkades<br>Pringgabaya<br>2026&ndash;2027
+                    </h2>
+                </div>
+
+                <div class="relative z-10 mt-6 sm:mt-0 h-56 sm:h-64 w-full">
+                    <div class="w-32 sm:w-36 h-56 bg-[#0B0D12] rounded-[20px] border-[3px] border-gray-700 p-2.5 shadow-2xl absolute -bottom-10 left-0 sm:left-2 -rotate-[24deg] flex flex-col justify-between">
+                        <div>
+                            <div class="w-8 h-1 bg-gray-700 rounded-full mx-auto mb-3"></div>
+                            <div class="text-white font-display font-bold text-xs leading-tight">Polling<br><span class="text-blue-400">Real-Time</span></div>
+                        </div>
+                        <div class="h-20 rounded-lg bg-gradient-to-tr from-blue-600 via-indigo-500 to-sky-400 opacity-95 p-2 flex items-end">
+                            <span class="text-[7px] text-white font-semibold leading-tight">5 Kandidat Kepala Desa Pringgabaya</span>
+                        </div>
+                    </div>
+
+                    <div class="w-32 sm:w-36 h-56 bg-[#16181D]/90 rounded-[20px] border border-gray-500/70 p-3 shadow-xl absolute -bottom-12 left-24 sm:left-32 -rotate-[24deg] flex flex-col justify-between">
+                        <div class="w-2 h-2 rounded-full border border-gray-500 mx-auto"></div>
+                        <div class="text-[8px] font-mono tracking-wider text-gray-300 uppercase leading-relaxed">
+                            TRANSPARAN<br>TERINTEGRASI<br>MASTER DATA<br>DEMOKRATIS<br>PRINGGABAYA
+                        </div>
+                    </div>
+
+                    <div class="w-32 sm:w-36 h-60 bg-white rounded-[20px] border-[3px] border-gray-300 p-2.5 shadow-2xl absolute -bottom-6 left-48 sm:left-56 -rotate-[24deg] flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-[8px] font-bold text-gray-900">PKD.</span>
+                                <span class="w-3 h-0.5 bg-gray-800"></span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1 my-2">
+                                <div class="h-6 rounded-t-full bg-amber-400"></div>
+                                <div class="h-6 rounded-full bg-blue-500"></div>
+                                <div class="h-6 rounded-b-full bg-emerald-400"></div>
+                            </div>
+                            <div class="text-center font-display font-extrabold text-[11px] text-gray-900">Cek DPT</div>
+                        </div>
+                        <div class="text-[8px] text-gray-600 leading-tight border-t border-gray-100 pt-1.5">
+                            Cek status hak pilih &amp; lokasi TPS Anda
+                        </div>
+                    </div>
+
+                    <div class="w-32 sm:w-36 h-60 bg-[#3B82F6] rounded-[20px] border-[3px] border-gray-200 p-3 shadow-2xl absolute -top-12 -right-4 sm:right-2 -rotate-[24deg] flex flex-col justify-between text-white">
+                        <div class="space-y-1 text-[10px] font-display font-bold leading-tight mt-2">
+                            <div>Polling Warga</div>
+                            <div>Profil Calon</div>
+                            <div>Cek DPT</div>
+                            <div>Quick Count</div>
+                            <div class="underline decoration-white/70">Daftar Hadir</div>
+                        </div>
+                        <div class="h-12 rounded-xl bg-amber-100/95 p-2 flex items-center justify-center">
+                            <span class="text-[9px] font-extrabold text-gray-900">2027&ndash;2035</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kolom Kanan (6 Kolom): Judul H1 & Tombol Bagikan -->
+            <div class="lg:col-span-6 bg-[#FAFAFA] px-5 py-8 sm:p-12 lg:p-14 flex flex-col justify-center">
+                <div class="mb-3">
+                    <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-pkd-blue">
+                        TRANSPARAN &bull; TERINTEGRASI MASTER DATA &bull; DEMOKRATIS
+                    </span>
+                </div>
+
+                <h1 class="font-display font-extrabold text-[27px] sm:text-[35px] lg:text-[38px] text-pkd-ink leading-[1.16] tracking-tight mb-4">
+                    Pemilihan Kepala Desa Pringgabaya Periode 2027&ndash;2035
+                </h1>
+
+                <div class="flex flex-wrap items-center gap-3 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.08em] text-pkd-gray mb-6">
+                    <span>PANITIA PILKADES DESA PRINGGABAYA</span>
+                    <span class="text-gray-300">|</span>
+                    <span>LAYANAN PEMILIH &amp; KPPS</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 mb-7">
+                    <a href="#arena-polling" class="px-5 py-3 rounded-xl bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-pkd-blue transition-colors">
+                        Ikut Polling Warga
+                    </a>
+                    <button type="button" onclick="bukaHalamanPublik('dpt')" class="px-5 py-3 rounded-xl bg-white border border-gray-300 text-pkd-ink text-xs font-bold uppercase tracking-wider hover:border-black transition-colors">
+                        Cek Status DPT
+                    </button>
+                </div>
+
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-pkd-gray mb-2.5">Bagikan Portal &amp; Polling Warga:</div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="salinTeksPolling('wa')" aria-label="Bagikan ke WhatsApp" title="WhatsApp" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-emerald-600 transition-colors active:scale-95">
+                            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.07 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.74 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.46-8.42zm-8.45 18.3h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.43-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.9 9.88zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.5s1.07 2.9 1.22 3.1c.15.2 2.11 3.22 5.11 4.52.71.31 1.27.49 1.7.63.72.23 1.37.2 1.89.12.58-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
+                        </button>
+                        <button type="button" onclick="bukaBagikanSosmed('fb')" aria-label="Bagikan ke Facebook" title="Facebook" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-blue-600 transition-colors active:scale-95">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>
+                        </button>
+                        <button type="button" onclick="salinTeksPolling('ig')" aria-label="Bagikan ke Instagram" title="Instagram" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-pink-600 transition-colors active:scale-95">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4z"/></svg>
+                        </button>
+                        <button type="button" onclick="salinTeksPolling('tt')" aria-label="Bagikan ke TikTok" title="TikTok" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-gray-700 transition-colors active:scale-95">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1z"/></svg>
+                        </button>
+                        <button type="button" onclick="salinTeksPolling('copy')" aria-label="Salin Tautan" title="Salin Tautan" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-pkd-blue transition-colors active:scale-95">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. TATA LETAK EDITORIAL 2 KOLOM -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-8 pt-4 pb-20">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+
+            <!-- Kolom Kiri / Tengah (8 Kolom): Konten Beranda & Halaman Dinamis -->
+            <div class="lg:col-span-8">
+
+                <!-- Tampilan Beranda -->
+                <div id="berandaMainContent" class="space-y-12">
+                    <article class="text-[15.5px] sm:text-[16.5px] leading-[1.8] text-pkd-body border-b border-gray-200 pb-8">
+                        <p>
+                            Selamat datang di portal resmi <strong class="font-bold text-pkd-ink">SI-PILKADES PRINGGABAYA 2026&ndash;2027</strong>. Melalui laman ini, seluruh warga Desa Pringgabaya dapat berpartisipasi dalam <strong class="font-bold text-pkd-ink">Polling Resmi Warga</strong>, mengenal visi dan misi kelima calon kepala desa, memastikan status terdaftar pada Daftar Pemilih Tetap (DPT), serta memantau rekapitulasi kehadiran dan perolehan suara secara transparan langsung dari ponsel maupun komputer.
+                        </p>
+                    </article>
+
+                    <!-- Arena Polling Resmi Warga Pringgabaya -->
+                    <section id="arena-polling" class="scroll-mt-24">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-pkd-blue">PARTISIPASI PUBLIK REAL-TIME</span>
+                                <h2 class="font-display font-extrabold text-2xl sm:text-[28px] text-pkd-ink tracking-tight mt-0.5">
+                                    Polling Calon Kepala Desa Pringgabaya
+                                </h2>
+                            </div>
+                            <span id="pollSyncBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 text-[11px] font-semibold text-gray-700">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Terhubung ke Server Rekap
+                            </span>
+                        </div>
+
+                        <p class="text-sm text-pkd-gray mb-5">
+                            Pilih salah satu kandidat di bawah ini. Setiap perangkat hanya dapat memberikan 1 suara dan hasil langsung tersinkronisasi dengan database rekapitulasi.
+                        </p>
+
+                        <div id="pollUserBanner" class="hidden mb-5 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs sm:text-sm font-semibold flex items-center justify-between gap-2">
+                            <span id="pollUserBannerText">Suara Anda telah tercatat dan terkunci.</span>
+                            <span class="text-[11px] uppercase tracking-wider font-bold text-emerald-700">Terkunci</span>
+                        </div>
+
+                        <div id="calonPollingGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+                        <div class="mt-6 p-5 rounded-2xl bg-[#FAFAFA] border border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div class="text-center sm:text-left">
+                                <div id="totalSemuaSuaraText" class="font-display font-extrabold text-base sm:text-lg text-pkd-ink">
+                                    Total Semua Suara Masuk: 0 Suara
+                                </div>
+                                <p class="text-xs text-pkd-gray mt-0.5">Sebarkan polling ke Grup WA, Facebook, Instagram &amp; TikTok warga Pringgabaya</p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" onclick="salinTeksPolling('wa')" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors">
+                                    WhatsApp
+                                </button>
+                                <button type="button" onclick="bukaBagikanSosmed('fb')" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors">
+                                    Facebook
+                                </button>
+                                <button type="button" onclick="salinTeksPolling('copy')" class="px-3.5 py-2 rounded-xl bg-black text-white text-xs font-bold hover:bg-gray-800 transition-colors">
+                                    Salin Link
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Tampilan Halaman Dinamis -->
+                <div id="dynamicSubpageView" class="hidden animate-fade-in">
+                    <div class="mb-6 flex items-center justify-between gap-3 border-b border-gray-200 pb-4">
+                        <button type="button" onclick="bukaHalamanPublik('beranda')" class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-pkd-ink hover:text-pkd-blue transition-colors">
+                            <span>&larr; Kembali ke Beranda &amp; Polling</span>
+                        </button>
+                        <span id="subpageBadge" class="text-[11px] font-bold uppercase tracking-widest text-pkd-blue">LAYANAN PUBLIK</span>
+                    </div>
+                    <div id="dynamicSubpageBody"></div>
+                </div>
+            </div>
+
+            <!-- Kolom Kanan (4 Kolom): Sidebar Layanan Cepat & Info TPS -->
+            <aside class="lg:col-span-4 lg:sticky lg:top-28 border-t lg:border-t-0 pt-8 lg:pt-2 border-gray-200">
+                <div class="bg-white">
+                    <div class="flex items-center justify-between mb-5">
+                        <h3 class="font-display font-bold text-[15px] text-pkd-ink leading-snug">
+                            Layanan Cepat &amp;<br class="hidden lg:inline"> Info TPS Pringgabaya
+                        </h3>
+                        <button type="button" id="toggleSidebarBtn" class="inline-flex items-center gap-1 text-[11px] font-medium text-pkd-gray hover:text-black transition-colors">
+                            <span id="toggleSidebarText">Sembunyikan</span>
+                            <svg id="toggleSidebarIcon" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div id="sidebarContentList" class="space-y-4">
+                        <button type="button" onclick="bukaHalamanPublik('dpt')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-[#16181D] p-1.5 flex flex-col justify-between overflow-hidden rounded-lg">
+                                <span class="text-[6px] font-bold text-white leading-tight uppercase">Cek Status<br>DPT &amp; TPS</span>
+                                <div class="w-6 h-1.5 bg-blue-400 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Cek Nama &amp; Nomor TPS Pemilih Desa Pringgabaya
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">Pencarian NIK / Nama Warga</span>
+                            </div>
+                        </button>
+
+                        <button type="button" onclick="bukaHalamanPublik('calon')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-[#F3F4F6] p-1.5 flex flex-col justify-between overflow-hidden rounded-lg border border-gray-200">
+                                <span class="text-[6px] font-bold text-gray-900 leading-tight uppercase">5 Kandidat<br>Kades</span>
+                                <div class="w-6 h-1.5 bg-amber-400 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Profil Lengkap &amp; Visi Misi 5 Calon Kepala Desa
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">No. Urut 1 s/d 5</span>
+                            </div>
+                        </button>
+
+                        <button type="button" onclick="bukaHalamanPublik('rekapdps')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-black p-1.5 flex flex-col justify-between overflow-hidden rounded-lg">
+                                <span class="text-[6px] font-bold text-white leading-tight uppercase">Rekap DPS<br>Per Dusun</span>
+                                <div class="w-6 h-1.5 bg-emerald-400 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Rekapitulasi Daftar Pemilih Sementara (DPS) per Wilayah Dusun
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">Data Laki-laki &amp; Perempuan</span>
+                            </div>
+                        </button>
+
+                        <button type="button" onclick="bukaHalamanPublik('quickcount')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-[#1E3A8A] p-1.5 flex flex-col justify-between overflow-hidden rounded-lg">
+                                <span class="text-[6px] font-bold text-white leading-tight uppercase">Quick Count<br>Suara</span>
+                                <div class="w-6 h-1.5 bg-amber-300 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Pantauan Quick Count &amp; Persentase Perolehan Suara
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">Rekap Suara Terkini</span>
+                            </div>
+                        </button>
+
+                        <button type="button" onclick="bukaHalamanPublik('daftarhadir')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-emerald-950 p-1.5 flex flex-col justify-between overflow-hidden rounded-lg">
+                                <span class="text-[6px] font-bold text-emerald-200 leading-tight uppercase">Daftar Hadir<br>Pemilih</span>
+                                <div class="w-6 h-1.5 bg-emerald-400 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Daftar Hadir Pemilih &amp; Verifikasi Kehadiran TPS
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">Rekap &amp; Akses Petugas KPPS</span>
+                            </div>
+                        </button>
+
+                        <div class="mt-5 p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200 space-y-2.5">
+                            <div class="text-[10px] font-bold uppercase tracking-widest text-pkd-blue">INFO PELAKSANAAN</div>
+                            <div class="text-xs font-bold text-pkd-ink">Waktu Pemungutan Suara</div>
+                            <p class="text-xs text-pkd-gray leading-relaxed">
+                                Pukul 07.00 &ndash; 13.00 WITA di masing-masing TPS Desa Pringgabaya. Bawa KTP-el / Surat Pemberitahuan (Model C6).
+                            </p>
+                            <div class="pt-2 border-t border-gray-200 flex items-center justify-between">
+                                <span class="text-[11px] font-semibold text-pkd-ink">Petugas KPPS?</span>
+                                <button type="button" onclick="bukaLoginDaftarHadirPublik()" class="text-[11px] font-bold text-pkd-blue hover:underline">
+                                    Masuk Portal &rarr;
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- 5. FOOTER -->
+    <footer class="bg-black text-white py-10 px-4 sm:px-8">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center font-display font-extrabold text-xs tracking-tighter">
+                    PKD.
+                </div>
+                <div>
+                    <div class="text-xs font-bold text-white">SI-PILKADES PRINGGABAYA 2026&ndash;2027</div>
+                    <div class="text-[11px] text-gray-400">Kecamatan Pringgabaya, Kabupaten Lombok Timur, NTB</div>
+                </div>
+            </div>
+            <div class="flex flex-wrap justify-center gap-5 text-xs text-gray-400">
+                <button type="button" onclick="bukaHalamanPublik('beranda')" class="hover:text-white transition-colors">Beranda</button>
+                <button type="button" onclick="bukaHalamanPublik('calon')" class="hover:text-white transition-colors">Profil Calon</button>
+                <button type="button" onclick="bukaHalamanPublik('dpt')" class="hover:text-white transition-colors">Cek DPT</button>
+                <button type="button" onclick="bukaHalamanPublik('rekapdps')" class="hover:text-white transition-colors">Rekap DPS</button>
+                <button type="button" onclick="bukaHalamanPublik('quickcount')" class="hover:text-white transition-colors">Quick Count</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 6. MODAL LOGIN PETUGAS KPPS -->
+    <div id="modalLoginPetugas" class="fixed inset-0 z-50 hidden">
+        <div id="backdropLoginPetugas" class="fixed inset-0 bg-black/65 transition-opacity"></div>
+        <div class="fixed inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center p-0 sm:p-4 pointer-events-none">
+            <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl pointer-events-auto animate-fade-in">
+                <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-pkd-blue">AKSES PANITIA &amp; KPPS</span>
+                        <h3 class="font-display font-extrabold text-lg text-pkd-ink">Login Petugas</h3>
+                    </div>
+                    <button type="button" onclick="tutupModalPetugas()" class="p-2 text-gray-500 hover:text-black rounded-full" aria-label="Tutup">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <form id="formLoginPetugas" class="p-6 space-y-4">
+                    <div>
+                        <label for="inputUsernamePetugas" class="block text-xs font-bold text-pkd-ink mb-1.5">Username</label>
+                        <input type="text" id="inputUsernamePetugas" placeholder="Masukkan username petugas" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-black focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="inputPinPetugas" class="block text-xs font-bold text-pkd-ink mb-1.5">Kode Akses / PIN Petugas</label>
+                        <input type="password" id="inputPinPetugas" placeholder="Masukkan PIN (contoh: 2026)" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-black focus:outline-none">
+                    </div>
+                    <div class="pt-2">
+                        <button type="submit" class="w-full py-3 px-4 rounded-xl bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-pkd-blue transition-colors">
+                            LOGIN
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFIKASI -->
+    <div id="toastMsg" role="status" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+        <div class="bg-black text-white text-xs font-semibold px-5 py-3 rounded-full shadow-xl tracking-wide">
+            <span id="toastText">Pesan notifikasi</span>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. KONFIGURASI ENDPOINT & DATA 5 CALON KEPALA DESA PRINGGABAYA
+        // =========================================================================
+        const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
+        const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
+        const STORAGE_HADIR_KEY = "pilkades_pringgabaya_daftar_hadir_v1";
+        const STORAGE_CATATAN_KEY = "pilkades_pringgabaya_catatan_pemilih_v1";
+
+        const DAFTAR_CALON = [
+            {
+                id: "calon-1",
+                no: 1,
+                nama: "MUSTAKIM",
+                kunci: ["mustakim"],
+                foto: "./calon-1.jpg",
+                jabatan: "Tokoh Masyarakat & Penggerak Pembangunan Desa",
+                visi: "Mewujudkan Desa Pringgabaya yang Mandiri, Transparan, dan Sejahtera Berbasis Gotong Royong.",
+                misi: [
+                    "Meningkatkan transparansi pengelolaan anggaran dana desa secara terbuka kepada masyarakat.",
+                    "Memperkuat infrastruktur pertanian, irigasi, dan pemberdayaan UMKM pemuda desa.",
+                    "Meningkatkan kualitas pelayanan administrasi desa yang cepat dan bebas pungutan."
+                ]
+            },
+            {
+                id: "calon-2",
+                no: 2,
+                nama: "SUTIMAN, SH",
+                kunci: ["sutiman"],
+                foto: "./calon-2.jpg",
+                jabatan: "Praktisi Hukum & Pemerhati Tata Kelola Pemerintahan",
+                visi: "Tata Kelola Pemerintahan Desa yang Bersih, Adil, dan Berkeadilan Sosial bagi Seluruh Warga.",
+                misi: [
+                    "Menegakkan tertib administrasi dan kepastian layanan hukum masyarakat desa.",
+                    "Mendorong program pelatihan keterampilan kerja dan bantuan modal usaha kecil.",
+                    "Memperkuat sinergi antar-dusun dalam menjaga keamanan dan ketertiban lingkungan."
+                ]
+            },
+            {
+                id: "calon-3",
+                no: 3,
+                nama: "GUPRAN, A.Md.Kep",
+                kunci: ["gupran"],
+                foto: "./calon-3.jpg",
+                jabatan: "Tenaga Kesehatan & Aktivis Sosial Kemasyarakatan",
+                visi: "Pringgabaya Sehat, Cerdas, dan Peduli melalui Pelayanan Dasar yang Merata di Setiap Dusun.",
+                misi: [
+                    "Optimalisasi layanan Posyandu, kesehatan ibu-anak, serta lansia di seluruh dusun.",
+                    "Menyediakan layanan ambulans siaga desa dan respon cepat darurat warga.",
+                    "Mendukung kegiatan kepemudaan, olahraga, dan pelestarian nilai keagamaan."
+                ]
+            },
+            {
+                id: "calon-4",
+                no: 4,
+                nama: "LL HERMAN SUGANDI, ST.SH",
+                kunci: ["herman", "sugandi"],
+                foto: "./calon-4.jpg",
+                jabatan: "Akademisi Teknik & Hukum / Konsultan Pembangunan",
+                visi: "Modernisasi Infrastruktur & Digitalisasi Layanan Desa Pringgabaya Menuju Desa Maju.",
+                misi: [
+                    "Percepatan pembangunan infrastruktur jalan lingkungan dan drainase berbasis pemerataan dusun.",
+                    "Digitalisasi sistem pelayanan surat-menyurat desa agar dapat diakses dari rumah warga.",
+                    "Mengembangkan potensi ekonomi pesisir, perdagangan, dan kemandirian BUMDes."
+                ]
+            },
+            {
+                id: "calon-5",
+                no: 5,
+                nama: "LALU SUDI, S.Pd",
+                kunci: ["lalu sudi", "sudi"],
+                foto: "./calon-5.jpg",
+                jabatan: "Pendidik & Pembina Generasi Muda Pringgabaya",
+                visi: "Membangun Sumber Daya Manusia Unggul, Berakhlak Mulia, dan Berdaya Saing.",
+                misi: [
+                    "Program beasiswa stimulan dan dukungan sarana pendidikan bagi pelajar berprestasi kurang mampu.",
+                    "Pemberdayaan majelis taklim, lembaga adat, serta kelompok seni budaya lokal.",
+                    "Menciptakan iklim musyawarah desa yang inklusif dan aspiratif di setiap pengambilan keputusan."
+                ]
+            }
+        ];
+
+        const ALIAS_CALON_ID = {
+            "9e8c4c5f-7c16-4d5c-9a8a-d36774b237ff": "calon-4"
+        };
+
+        const DATA_DPT_SAMPEL = [
+            { nik: "5203091204850001", nama: "AHMAD ZAINUDDIN", jk: "L", dusun: "Pringgabaya Utara", rt: "002", tps: "TPS 01" },
+            { nik: "5203095408900002", nama: "SITI AMINAH", jk: "P", dusun: "Pringgabaya Utara", rt: "002", tps: "TPS 01" },
+            { nik: "5203091803780003", nama: "MUHAMMAD RIDWAN", jk: "L", dusun: "Pringgabaya Selatan", rt: "004", tps: "TPS 02" },
+            { nik: "5203096111950004", nama: "NURUL HIDAYAH", jk: "P", dusun: "Pringgabaya Selatan", rt: "001", tps: "TPS 02" },
+            { nik: "5203090507820005", nama: "LALU HENDRA WIJAYA", jk: "L", dusun: "Pringgabaya Timuk", rt: "003", tps: "TPS 03" },
+            { nik: "5203094902920006", nama: "BAIQ RINA ASTUTI", jk: "P", dusun: "Pringgabaya Timuk", rt: "003", tps: "TPS 03" },
+            { nik: "5203092309880007", nama: "SYAMSUL HADI", jk: "L", dusun: "Batuyang", rt: "001", tps: "TPS 04" },
+            { nik: "5203096706940008", nama: "MARIANA ULFA", jk: "P", dusun: "Batuyang", rt: "002", tps: "TPS 04" },
+            { nik: "5203091101810009", nama: "ZULKARNAEN", jk: "L", dusun: "Apitaik", rt: "005", tps: "TPS 05" },
+            { nik: "5203095812970010", nama: "FITRIANI", jk: "P", dusun: "Apitaik", rt: "005", tps: "TPS 05" }
+        ];
+
+        const DATA_REKAP_DPS = [
+            { dusun: "Belawong Daya", jml: 843, l: 418, p: 425, dp4: 780, baru: 3, ln: 52, disabilitas: 8, pindah: -1, meninggal: 0, totDps: 842 },
+            { dusun: "Belawong Lauk", jml: 533, l: 244, p: 289, dp4: 465, baru: 25, ln: 41, disabilitas: 2, pindah: -6, meninggal: 0, totDps: 527 },
+            { dusun: "Belawong Tengak", jml: 594, l: 287, p: 307, dp4: 551, baru: 0, ln: 35, disabilitas: 8, pindah: 0, meninggal: 0, totDps: 594 },
+            { dusun: "Dasan Bantek", jml: 350, l: 172, p: 178, dp4: 336, baru: 0, ln: 6, disabilitas: 8, pindah: 0, meninggal: 0, totDps: 350 },
+            { dusun: "Dasan Dao", jml: 515, l: 251, p: 264, dp4: 504, baru: 0, ln: 7, disabilitas: 4, pindah: 0, meninggal: -3, totDps: 512 },
+            { dusun: "Dasan Lendang", jml: 1013, l: 489, p: 524, dp4: 960, baru: 0, ln: 49, disabilitas: 4, pindah: 0, meninggal: 0, totDps: 1013 },
+            { dusun: "Embur", jml: 396, l: 196, p: 200, dp4: 380, baru: 0, ln: 16, disabilitas: 0, pindah: 0, meninggal: 0, totDps: 396 },
+            { dusun: "Embur Daya", jml: 572, l: 266, p: 306, dp4: 546, baru: 0, ln: 21, disabilitas: 5, pindah: 0, meninggal: 0, totDps: 572 },
+            { dusun: "Jejangka Daya", jml: 753, l: 365, p: 388, dp4: 707, baru: 0, ln: 36, disabilitas: 10, pindah: -1, meninggal: 0, totDps: 752 },
+            { dusun: "Jejangka Lauk", jml: 708, l: 345, p: 363, dp4: 637, baru: 0, ln: 66, disabilitas: 5, pindah: -1, meninggal: 0, totDps: 707 },
+            { dusun: "Karang Kapitan", jml: 479, l: 237, p: 242, dp4: 426, baru: 15, ln: 32, disabilitas: 6, pindah: -2, meninggal: -1, totDps: 476 },
+            { dusun: "Ketapang", jml: 591, l: 285, p: 306, dp4: 542, baru: 0, ln: 44, disabilitas: 5, pindah: 0, meninggal: -6, totDps: 585 },
+            { dusun: "Mekar Sandat", jml: 500, l: 241, p: 259, dp4: 442, baru: 37, ln: 21, disabilitas: 0, pindah: 0, meninggal: 0, totDps: 500 },
+            { dusun: "Montongsari", jml: 492, l: 242, p: 250, dp4: 472, baru: 3, ln: 16, disabilitas: 1, pindah: 0, meninggal: 0, totDps: 492 },
+            { dusun: "Otak Desa", jml: 293, l: 150, p: 143, dp4: 257, baru: 22, ln: 12, disabilitas: 2, pindah: 0, meninggal: -2, totDps: 291 },
+            { dusun: "Padamara", jml: 363, l: 175, p: 188, dp4: 347, baru: 0, ln: 16, disabilitas: 0, pindah: -1, meninggal: -1, totDps: 361 },
+            { dusun: "Pekosong", jml: 658, l: 332, p: 326, dp4: 599, baru: 47, ln: 8, disabilitas: 4, pindah: -10, meninggal: -2, totDps: 646 },
+            { dusun: "Puncangsari", jml: 716, l: 335, p: 381, dp4: 677, baru: 0, ln: 29, disabilitas: 10, pindah: -1, meninggal: 0, totDps: 715 },
+            { dusun: "Sari Goge", jml: 623, l: 310, p: 313, dp4: 599, baru: 0, ln: 23, disabilitas: 1, pindah: 0, meninggal: 0, totDps: 623 },
+            { dusun: "Seimbang", jml: 556, l: 266, p: 290, dp4: 519, baru: 0, ln: 30, disabilitas: 7, pindah: 0, meninggal: 0, totDps: 556 }
+        ];
+
+        let stateCounts = {
+            "calon-1": 0,
+            "calon-2": 0,
+            "calon-3": 0,
+            "calon-4": 0,
+            "calon-5": 0
+        };
+        let petugasAktif = null;
+        let statusHadirMap = {};
+        let catatanPemilihMap = {};
+        let filterTpsDaftarHadir = "SEMUA";
+        let filterCariDaftarHadir = "";
+
+        try {
+            statusHadirMap = JSON.parse(localStorage.getItem(STORAGE_HADIR_KEY) || "{}");
+        } catch (_) {
+            statusHadirMap = {};
+        }
+
+        try {
+            catatanPemilihMap = JSON.parse(localStorage.getItem(STORAGE_CATATAN_KEY) || "{}");
+        } catch (_) {
+            catatanPemilihMap = {};
+        }
+
+        // =========================================================================
+        // 2. FUNGSI NORMALISASI ID, LOCALSTORAGE PILIHAN & SINKRONISASI GOOGLE SHEETS
+        // =========================================================================
+        function normalisasiCalonId(rawId, rawNama) {
+            const idStr = String(rawId || "").trim().toLowerCase();
+            const namaStr = String(rawNama || "").trim().toLowerCase();
+            if (ALIAS_CALON_ID[idStr]) return ALIAS_CALON_ID[idStr];
+            const m = idStr.match(/(?:calon[-_\s]*)?([1-5])$/);
+            if (m) return "calon-" + m[1];
+            for (const c of DAFTAR_CALON) {
+                if (c.kunci.some((k) => namaStr.includes(k))) return c.id;
+            }
+            return idStr;
+        }
+
+        function ambilPilihanLokal() {
+            try { return localStorage.getItem(STORAGE_CHOICE_KEY) || ""; } catch (_) { return ""; }
+        }
+
+        function simpanPilihanLokal(calonId) {
+            try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
+        }
+
+        function renderKartuPolling() {
+            const grid = document.getElementById("calonPollingGrid");
+            const totalText = document.getElementById("totalSemuaSuaraText");
+            const userBanner = document.getElementById("pollUserBanner");
+            const userBannerText = document.getElementById("pollUserBannerText");
+            if (!grid) return;
+
+            const totalSuara = Object.values(stateCounts).reduce((a, b) => a + b, 0);
+            const pilihanUser = ambilPilihanLokal();
+
+            if (pilihanUser) {
+                const calonTerpilih = DAFTAR_CALON.find(c => c.id === pilihanUser);
+                userBanner.classList.remove("hidden");
+                userBannerText.textContent = calonTerpilih
+                    ? `Pilihan Anda: No. Urut ${calonTerpilih.no} — ${calonTerpilih.nama}`
+                    : "Pilihan Anda telah tersimpan dan terkunci.";
+            } else {
+                userBanner.classList.add("hidden");
+            }
+
+            grid.innerHTML = DAFTAR_CALON.map((c) => {
+                const suara = stateCounts[c.id] || 0;
+                const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
+                const isSelected = pilihanUser === c.id;
+                const isLocked = Boolean(pilihanUser);
+
+                let btnLabel = "Pilih Calon";
+                let btnStyle = "bg-black text-white hover:bg-pkd-blue";
+                if (isSelected) {
+                    btnLabel = "Pilihan Anda ✓";
+                    btnStyle = "bg-emerald-600 text-white cursor-default";
+                } else if (isLocked) {
+                    btnLabel = "Terkunci";
+                    btnStyle = "bg-gray-200 text-gray-500 cursor-not-allowed";
+                }
+
+                return `
+                    <div class="rounded-2xl border ${isSelected ? 'border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-50/20' : 'border-gray-200 bg-white'} p-5 flex flex-col justify-between text-center shadow-sm hover:shadow-md transition-all">
+                        <div>
+                            <div class="inline-block px-2.5 py-0.5 rounded-full bg-gray-100 text-[10px] font-bold uppercase tracking-wider text-pkd-ink mb-3">
+                                No. Urut ${c.no}
+                            </div>
+
+                            <div class="w-24 h-24 rounded-full mx-auto mb-3.5 overflow-hidden border-2 ${isSelected ? 'border-emerald-500' : 'border-gray-900'} bg-gray-900 flex items-center justify-center relative">
+                                <img src="${c.foto}" alt="${c.nama}" class="w-full h-full object-cover object-top"
+                                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                <div style="display:none;" class="w-full h-full items-center justify-center bg-gradient-to-br from-gray-800 to-black text-white font-display font-extrabold text-2xl">
+                                    0${c.no}
+                                </div>
+                            </div>
+
+                            <h3 class="font-display font-extrabold text-[15px] text-pkd-ink leading-snug mb-1">
+                                ${c.nama}
+                            </h3>
+                            <p class="text-[11px] text-pkd-gray line-clamp-2 mb-4">${c.jabatan}</p>
+                        </div>
+
+                        <div>
+                            <div class="text-xs font-extrabold text-pkd-ink mb-1.5">
+                                Total Suara: <span class="text-pkd-blue">${suara}</span> (${persen}%)
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-gray-100 overflow-hidden mb-4">
+                                <div class="h-full ${isSelected ? 'bg-emerald-500' : 'bg-black'} rounded-full transition-all duration-500" style="width: ${persen}%"></div>
+                            </div>
+                            <button type="button"
+                                onclick="pilihCalonPolling('${c.id}')"
+                                ${isLocked ? 'disabled' : ''}
+                                class="w-full py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors ${btnStyle}">
+                                ${btnLabel}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            if (totalText) {
+                totalText.textContent = `Total Semua Suara Masuk: ${totalSuara} Suara`;
+            }
+        }
+
+        function muatRekapJSONP() {
+            return new Promise((resolve) => {
+                const cbName = "__pilkadesRekapCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+                const script = document.createElement("script");
+                const timer = setTimeout(() => { cleanup(); resolve(null); }, 7000);
+                function cleanup() {
+                    clearTimeout(timer);
+                    try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                }
+                window[cbName] = function (payload) { cleanup(); resolve(payload); };
+                script.src = `${POLL_ENDPOINT}?callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
+                script.async = true;
+                script.onerror = () => { cleanup(); resolve(null); };
+                document.body.appendChild(script);
+            });
+        }
+
+        async function sinkronkanRekap() {
+            const badge = document.getElementById("pollSyncBadge");
+            const data = await muatRekapJSONP();
+            if (data && data.ok && data.counts) {
+                const nextCounts = { "calon-1": 0, "calon-2": 0, "calon-3": 0, "calon-4": 0, "calon-5": 0 };
+                Object.keys(data.counts).forEach((k) => {
+                    const cid = normalisasiCalonId(k, "");
+                    if (cid in nextCounts) {
+                        nextCounts[cid] += Number(data.counts[k]) || 0;
+                    }
+                });
+                stateCounts = nextCounts;
+                renderKartuPolling();
+                if (badge) {
+                    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Tersinkron Real-Time`;
+                }
+            }
+        }
+
+        async function pilihCalonPolling(calonId) {
+            if (ambilPilihanLokal()) {
+                tampilkanToast("Anda sudah memberikan suara pada perangkat ini.");
+                return;
+            }
+            const calon = DAFTAR_CALON.find(c => c.id === calonId);
+            if (!calon) return;
+
+            simpanPilihanLokal(calon.id);
+            stateCounts[calon.id] = (stateCounts[calon.id] || 0) + 1;
+            renderKartuPolling();
+            tampilkanToast(`Terima kasih! Suara Anda untuk ${calon.nama} telah tercatat.`);
+
+            try {
+                await fetch(POLL_ENDPOINT, {
+                    method: "POST",
+                    mode: "no-cors",
+                    redirect: "follow",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({
+                        calonId: calon.id,
+                        calonNama: calon.nama,
+                        src: "web-polling",
+                        ua: navigator.userAgent
+                    })
+                });
+            } catch (err) {
+                console.error("Gagal mengirim suara:", err);
+            }
+
+            setTimeout(sinkronkanRekap, 1200);
+        }
+
+        // =========================================================================
+        // 3. NAVIGASI & RENDER HALAMAN LAYANAN PUBLIK
+        // =========================================================================
+        function bukaHalamanPublik(halaman) {
+            const berandaContent = document.getElementById("berandaMainContent");
+            const subpageView = document.getElementById("dynamicSubpageView");
+            const subpageBody = document.getElementById("dynamicSubpageBody");
+            const subpageBadge = document.getElementById("subpageBadge");
+
+            document.querySelectorAll(".nav-link").forEach(btn => {
+                btn.classList.remove("font-bold", "text-black");
+            });
+
+            if (halaman === "beranda") {
+                berandaContent.classList.remove("hidden");
+                subpageView.classList.add("hidden");
+                const navBtn = document.getElementById("navPubBeranda");
+                if (navBtn) navBtn.classList.add("font-bold", "text-black");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                return;
+            }
+
+            berandaContent.classList.add("hidden");
+            subpageView.classList.remove("hidden");
+
+            if (halaman === "calon") {
+                document.getElementById("navPubCalon")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = "PROFIL KANDIDAT 2027–2035";
+                subpageBody.innerHTML = renderHalamanProfilCalon();
+            } else if (halaman === "dpt") {
+                document.getElementById("navPubDpt")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = "VERIFIKASI HAK PILIH";
+                subpageBody.innerHTML = renderHalamanCekDpt();
+            } else if (halaman === "rekapdps") {
+                document.getElementById("navPubRekapDps")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = "DATA PEMILIH SEMENTARA";
+                subpageBody.innerHTML = renderHalamanRekapDps();
+            } else if (halaman === "quickcount") {
+                document.getElementById("navPubQuickCount")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = "PANTAUAN PEROLEHAN SUARA";
+                subpageBody.innerHTML = renderHalamanQuickCount();
+            } else if (halaman === "daftarhadir") {
+                document.getElementById("navPubDaftarHadir")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = petugasAktif ? `MODE PETUGAS: ${petugasAktif}` : "REKAP KEHADIRAN TPS";
+                subpageBody.innerHTML = renderHalamanDaftarHadir();
+            }
+
+            subpageView.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        function renderHalamanProfilCalon() {
+            return `
+                <div class="mb-8">
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
+                        Profil, Visi &amp; Misi Calon Kepala Desa Pringgabaya
+                    </h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">
+                        Kenali kelima calon kepala desa beserta program prioritas masing-masing sebelum menentukan pilihan Anda.
+                    </p>
+                </div>
+                <div class="space-y-6">
+                    ${DAFTAR_CALON.map(c => `
+                        <div class="p-6 rounded-2xl border border-gray-200 bg-white hover:border-black transition-colors">
+                            <div class="flex flex-col sm:flex-row items-start gap-5">
+                                <div class="w-20 h-20 rounded-2xl overflow-hidden bg-gray-900 border-2 border-black shrink-0 flex items-center justify-center">
+                                    <img src="${c.foto}" alt="${c.nama}" class="w-full h-full object-cover object-top"
+                                        onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                    <div style="display:none;" class="w-full h-full items-center justify-center text-white font-display font-extrabold text-xl">0${c.no}</div>
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-black text-white text-[10px] font-bold uppercase tracking-wider">Nomor Urut ${c.no}</span>
+                                        <span class="text-xs font-medium text-pkd-gray">${c.jabatan}</span>
+                                    </div>
+                                    <h3 class="font-display font-extrabold text-xl text-pkd-ink mb-3">${c.nama}</h3>
+                                    <div class="p-3.5 rounded-xl bg-[#FAFAFA] border border-gray-200 mb-3">
+                                        <div class="text-[10px] font-bold uppercase tracking-widest text-pkd-blue mb-1">VISI UTAMA</div>
+                                        <p class="text-xs sm:text-sm font-semibold text-pkd-ink leading-relaxed">"${c.visi}"</p>
+                                    </div>
+                                    <div>
+                                        <div class="text-[10px] font-bold uppercase tracking-widest text-pkd-gray mb-1.5">MISI &amp; PROGRAM PRIORITAS</div>
+                                        <ul class="space-y-1.5 text-xs sm:text-sm text-pkd-body list-disc pl-5">
+                                            ${c.misi.map(m => `<li>${m}</li>`).join("")}
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join("")}
+                </div>
+            `;
+        }
+
+        function renderHalamanCekDpt() {
+            return `
+                <div class="mb-6">
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
+                        Cek status daftar pemilih &amp; TPS
+                    </h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">
+                        Masukkan catata perubahan identitas jika ada kesalahan dalam penulisan NIK, Nama dan status lainnya
+                    </p>
+                </div>
+
+                <div class="p-5 sm:p-6 rounded-2xl bg-[#FAFAFA] border border-gray-200 mb-6">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="inputCariDpt" oninput="prosesCariDpt()" placeholder="Ketik Nama atau NIK (contoh: AHMAD atau 520309)..."
+                            class="flex-1 px-4 py-3 rounded-xl bg-white border border-gray-300 text-sm focus:border-black focus:outline-none">
+                        <button type="button" onclick="prosesCariDpt()" class="px-6 py-3 rounded-xl bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-pkd-blue transition-colors">
+                            Cari Data Pemilih
+                        </button>
+                    </div>
+                    <div class="mt-2.5 flex flex-wrap gap-2 text-[11px] text-pkd-gray">
+                        <span>Contoh pencarian cepat:</span>
+                        <button type="button" onclick="isiContohDpt('AHMAD')" class="underline font-semibold text-pkd-ink">Ahmad</button>
+                        <button type="button" onclick="isiContohDpt('SITI')" class="underline font-semibold text-pkd-ink">Siti Aminah</button>
+                        <button type="button" onclick="isiContohDpt('LALU')" class="underline font-semibold text-pkd-ink">Lalu Hendra</button>
+                        <button type="button" onclick="isiContohDpt('ZULKARNAEN')" class="underline font-semibold text-pkd-ink">Zulkarnaen</button>
+                    </div>
+                </div>
+
+                <div id="hasilCariDptBox" class="space-y-3">
+                    ${renderDaftarKartuDpt(DATA_DPT_SAMPEL.slice(0, 4))}
+                </div>
+            `;
+        }
+
+        function isiContohDpt(kata) {
+            const inp = document.getElementById("inputCariDpt");
+            if (inp) {
+                inp.value = kata;
+                prosesCariDpt();
+            }
+        }
+
+        function prosesCariDpt() {
+            const inp = document.getElementById("inputCariDpt");
+            const box = document.getElementById("hasilCariDptBox");
+            if (!inp || !box) return;
+
+            const q = inp.value.trim().toLowerCase();
+            if (!q) {
+                box.innerHTML = renderDaftarKartuDpt(DATA_DPT_SAMPEL.slice(0, 4));
+                return;
+            }
+
+            const hasil = DATA_DPT_SAMPEL.filter(item =>
+                item.nama.toLowerCase().includes(q) ||
+                item.nik.includes(q) ||
+                item.dusun.toLowerCase().includes(q)
+            );
+
+            if (hasil.length === 0) {
+                box.innerHTML = `
+                    <div class="p-6 rounded-2xl border border-gray-200 text-center">
+                        <div class="font-display font-bold text-base text-pkd-ink mb-1">Data Tidak Ditemukan</div>
+                        <p class="text-xs text-pkd-gray">Pastikan ejaan nama atau 16 digit NIK sesuai KTP-el, atau hubungi Sekretariat PPS Desa Pringgabaya.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            box.innerHTML = renderDaftarKartuDpt(hasil);
+        }
+
+        function renderDaftarKartuDpt(list) {
+            return list.map(w => {
+                const nikMask = w.nik.slice(0, 8) + "****" + w.nik.slice(-4);
+                const catatanTersimpan = catatanPemilihMap[w.nik] || "";
+                return `
+                    <div class="p-4 sm:p-5 rounded-2xl border border-gray-200 bg-white space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <div class="font-display font-bold text-sm sm:text-base text-pkd-ink">${w.nama}</div>
+                                <div class="text-xs text-pkd-gray mt-0.5">
+                                    NIK: <span class="font-mono">${nikMask}</span> &bull; JK: ${w.jk} &bull; Dusun ${w.dusun} (RT ${w.rt})
+                                </div>
+                            </div>
+                            <span class="self-start sm:self-center px-3 py-1 rounded-full bg-black text-white text-xs font-bold tracking-wide shrink-0">
+                                ${w.tps}
+                            </span>
+                        </div>
+                        <div class="pt-3 border-t border-gray-100 flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="catatan-${w.nik}" value="${catatanTersimpan.replace(/"/g, "&quot;")}"
+                                placeholder="Tulis catatan perubahan identitas (NIK, Nama, status)..."
+                                class="flex-1 px-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-black focus:outline-none">
+                            <button type="button" onclick="simpanCatatanPemilih('${w.nik}')"
+                                class="px-4 py-2 rounded-xl bg-black text-white text-xs font-bold hover:bg-pkd-blue transition-colors shrink-0">
+                                Simpan
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function formatAngkaDps(val, isKurung = false) {
+            if (!val) return "-";
+            if (isKurung && val < 0) {
+                return `(${Math.abs(val).toLocaleString("id-ID")})`;
+            }
+            return val.toLocaleString("id-ID");
+        }
+
+        function renderHalamanRekapDps() {
+            const totalJml = DATA_REKAP_DPS.reduce((a, b) => a + b.jml, 0);
+            const totalL = DATA_REKAP_DPS.reduce((a, b) => a + b.l, 0);
+            const totalP = DATA_REKAP_DPS.reduce((a, b) => a + b.p, 0);
+            const totalDp4 = DATA_REKAP_DPS.reduce((a, b) => a + b.dp4, 0);
+            const totalBaru = DATA_REKAP_DPS.reduce((a, b) => a + b.baru, 0);
+            const totalLn = DATA_REKAP_DPS.reduce((a, b) => a + b.ln, 0);
+            const totalDisabilitas = DATA_REKAP_DPS.reduce((a, b) => a + b.disabilitas, 0);
+            const totalPindah = DATA_REKAP_DPS.reduce((a, b) => a + b.pindah, 0);
+            const totalMeninggal = DATA_REKAP_DPS.reduce((a, b) => a + b.meninggal, 0);
+            const totalTotDps = DATA_REKAP_DPS.reduce((a, b) => a + b.totDps, 0);
+
+            return `
+                <div class="mb-6">
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
+                        Rekapitulasi Daftar Pemilih Sementara (DPS)
+                    </h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">
+                        Rincian jumlah pemilih, kategori pemilih, serta total DPS seluruh dusun di Desa Pringgabaya.
+                    </p>
+                </div>
+
+                <div class="overflow-x-auto rounded-2xl border border-gray-200 shadow-sm">
+                    <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                                <th rowspan="2" class="py-3 px-3 border-r border-gray-200 align-middle">DUSUN</th>
+                                <th colspan="3" class="py-2 px-3 border-r border-b border-gray-200 text-center">JML PEMILIH</th>
+                                <th colspan="6" class="py-2 px-3 border-r border-b border-gray-200 text-center">KATEGORI PEMILIH</th>
+                                <th rowspan="2" class="py-3 px-3 text-right align-middle">TOT DPS</th>
+                            </tr>
+                            <tr class="bg-slate-50 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                                <th class="py-2 px-2.5 text-right border-r border-gray-200">JML</th>
+                                <th class="py-2 px-2.5 text-right border-r border-gray-200">L</th>
+                                <th class="py-2 px-2.5 text-right border-r border-gray-200">P</th>
+                                <th class="py-2 px-2.5 text-right border-r border-gray-200">DP4</th>
+                                <th class="py-2 px-2.5 text-right border-r border-gray-200">PEMILIH BARU</th>
+                                <th class="py-2 px-2.5 text-right border-r border-gray-200">LN</th>
+                                <th class="py-2 px-2.5 text-right border-r border-gray-200">DISABILITAS</th>
+                                <th class="py-2 px-2.5 text-right border-r border-gray-200">PINDAH DOMISILI</th>
+                                <th class="py-2 px-2.5 text-right border-r border-gray-200">MENINGGAL</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 text-slate-700">
+                            ${DATA_REKAP_DPS.map(row => `
+                                <tr class="hover:bg-slate-50/80 transition-colors">
+                                    <td class="py-2.5 px-3 font-semibold text-pkd-ink border-r border-gray-200">${row.dusun}</td>
+                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.jml)}</td>
+                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.l)}</td>
+                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.p)}</td>
+                                    <td class="py-2.5 px-2.5 text-right font-bold text-pkd-ink border-r border-gray-200">${formatAngkaDps(row.dp4)}</td>
+                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.baru)}</td>
+                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.ln)}</td>
+                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.disabilitas)}</td>
+                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.pindah, true)}</td>
+                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.meninggal, true)}</td>
+                                    <td class="py-2.5 px-3 text-right font-extrabold text-pkd-ink">${formatAngkaDps(row.totDps)}</td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-slate-100 border-t-2 border-gray-300 font-extrabold text-pkd-ink">
+                                <td class="py-3 px-3 border-r border-gray-200 uppercase">TOTAL</td>
+                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalJml.toLocaleString("id-ID")}</td>
+                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalL.toLocaleString("id-ID")}</td>
+                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalP.toLocaleString("id-ID")}</td>
+                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalDp4.toLocaleString("id-ID")}</td>
+                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalBaru.toLocaleString("id-ID")}</td>
+                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalLn.toLocaleString("id-ID")}</td>
+                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalDisabilitas.toLocaleString("id-ID")}</td>
+                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(totalPindah, true)}</td>
+                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(totalMeninggal, true)}</td>
+                                <td class="py-3 px-3 text-right">${totalTotDps.toLocaleString("id-ID")}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            `;
+        }
+
+        function renderHalamanQuickCount() {
+            const totalSuara = Object.values(stateCounts).reduce((a, b) => a + b, 0);
+            return `
+                <div class="mb-6">
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
+                        Quick Count &amp; Pantauan Suara Masuk
+                    </h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">
+                        Visualisasi langsung perolehan suara masuk dari data rekapitulasi server SI-PILKADES Pringgabaya.
+                    </p>
+                </div>
+
+                <div class="p-5 rounded-2xl bg-[#16181D] text-white mb-6 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">TOTAL SUARA TERHITUNG</div>
+                        <div class="font-display font-extrabold text-2xl sm:text-3xl mt-1">${totalSuara.toLocaleString("id-ID")} Suara</div>
+                    </div>
+                    <button type="button" onclick="sinkronkanRekap(); bukaHalamanPublik('quickcount');" class="px-4 py-2.5 rounded-xl bg-white text-black text-xs font-bold uppercase tracking-wider hover:bg-blue-400 hover:text-white transition-colors">
+                        Segarkan Data
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    ${DAFTAR_CALON.map(c => {
+                        const suara = stateCounts[c.id] || 0;
+                        const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
+                        return `
+                            <div class="p-4 sm:p-5 rounded-2xl border border-gray-200 bg-white">
+                                <div class="flex items-center justify-between gap-3 mb-2">
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-8 h-8 rounded-full bg-black text-white font-display font-extrabold text-xs flex items-center justify-center shrink-0">0${c.no}</span>
+                                        <div>
+                                            <div class="font-display font-extrabold text-sm sm:text-base text-pkd-ink">${c.nama}</div>
+                                            <div class="text-[11px] text-pkd-gray">${suara.toLocaleString("id-ID")} suara</div>
+                                        </div>
+                                    </div>
+                                    <div class="font-display font-extrabold text-lg text-pkd-blue">${persen}%</div>
+                                </div>
+                                <div class="w-full h-3 rounded-full bg-gray-100 overflow-hidden">
+                                    <div class="h-full bg-black rounded-full transition-all duration-500" style="width: ${persen}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join("")}
+                </div>
+            `;
+        }
+
+        function renderHalamanDaftarHadir() {
+            const daftarTpsUnik = [...new Set(DATA_DPT_SAMPEL.map(w => w.tps))];
+            const listTersaring = DATA_DPT_SAMPEL.filter(w => {
+                const cocokTps = filterTpsDaftarHadir === "SEMUA" || w.tps === filterTpsDaftarHadir;
+                const q = filterCariDaftarHadir.trim().toLowerCase();
+                const cocokCari = !q ||
+                    w.nama.toLowerCase().includes(q) ||
+                    w.nik.includes(q) ||
+                    w.dusun.toLowerCase().includes(q) ||
+                    w.tps.toLowerCase().includes(q);
+                return cocokTps && cocokCari;
+            });
+
+            const jumlahHadir = listTersaring.filter(w => statusHadirMap[w.nik]).length;
+
+            return `
+                <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-1">
+                            Daftar Hadir Pemilih TPS
+                        </h2>
+                        <p class="text-sm text-pkd-gray">
+                            ${petugasAktif
+                                ? `Anda masuk sebagai Petugas <strong class="text-pkd-ink">${petugasAktif}</strong>. Ketuk tombol status untuk menandai kehadiran pemilih.`
+                                : "Pantau rekap kehadiran pemilih berdasarkan TPS atau pencarian nama/NIK."}
+                        </p>
+                    </div>
+                    ${petugasAktif
+                        ? `<button type="button" onclick="logoutPetugas()" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">Keluar Petugas</button>`
+                        : ""
+                    }
+                </div>
+
+                <div class="p-4 sm:p-5 rounded-2xl bg-[#FAFAFA] border border-gray-200 mb-6 flex flex-col sm:flex-row gap-3">
+                    <select id="selectTpsDaftarHadir" onchange="ubahFilterDaftarHadir()" aria-label="Filter TPS"
+                        class="sm:w-44 px-3.5 py-2.5 rounded-xl bg-white border border-gray-300 text-sm font-semibold text-pkd-ink focus:border-black focus:outline-none">
+                        <option value="SEMUA" ${filterTpsDaftarHadir === "SEMUA" ? "selected" : ""}>Semua TPS</option>
+                        ${daftarTpsUnik.map(tps => `
+                            <option value="${tps}" ${filterTpsDaftarHadir === tps ? "selected" : ""}>${tps}</option>
+                        `).join("")}
+                    </select>
+                    <input type="text" id="inputCariDaftarHadir" value="${filterCariDaftarHadir}" oninput="ubahFilterDaftarHadir()"
+                        placeholder="Cari nama pemilih, NIK, atau dusun..."
+                        class="flex-1 px-4 py-2.5 rounded-xl bg-white border border-gray-300 text-sm focus:border-black focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mb-6">
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Pemilih Ditampilkan</div>
+                        <div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${listTersaring.length} Orang</div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Tercatat Hadir</div>
+                        <div class="font-display font-extrabold text-2xl text-emerald-900 mt-1">${jumlahHadir} Orang</div>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    ${listTersaring.length > 0 ? listTersaring.map(w => {
+                        const hadir = Boolean(statusHadirMap[w.nik]);
+                        return `
+                            <div class="p-4 rounded-2xl border ${hadir ? 'border-emerald-300 bg-emerald-50/40' : 'border-gray-200 bg-white'} flex items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-display font-bold text-sm text-pkd-ink">${w.nama}</div>
+                                    <div class="text-xs text-pkd-gray">${w.tps} &bull; Dusun ${w.dusun}</div>
+                                </div>
+                                ${petugasAktif
+                                    ? `<button type="button" onclick="toggleStatusHadir('${w.nik}')" class="px-4 py-2 rounded-xl text-xs font-bold transition-colors ${hadir ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-pkd-ink hover:bg-black hover:text-white'}">
+                                        ${hadir ? 'Hadir ✓' : 'Tandai Hadir'}
+                                       </button>`
+                                    : `<span class="px-3 py-1.5 rounded-full text-[11px] font-bold ${hadir ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}">
+                                        ${hadir ? 'Sudah Hadir ✓' : 'Belum Hadir'}
+                                       </span>`
+                                }
+                            </div>
+                        `;
+                    }).join("") : `
+                        <div class="p-6 rounded-2xl border border-gray-200 text-center text-xs text-pkd-gray">
+                            Tidak ada data daftar hadir yang sesuai dengan filter TPS atau kata kunci pencarian.
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function simpanCatatanPemilih(nik) {
+            const inputEl = document.getElementById(`catatan-${nik}`);
+            if (!inputEl) return;
+            catatanPemilihMap[nik] = inputEl.value.trim();
+            try {
+                localStorage.setItem(STORAGE_CATATAN_KEY, JSON.stringify(catatanPemilihMap));
+            } catch (_) {}
+            tampilkanToast("Catatan pemilih berhasil disimpan.");
+        }
+
+        function ubahFilterDaftarHadir() {
+            const selectEl = document.getElementById("selectTpsDaftarHadir");
+            const inputEl = document.getElementById("inputCariDaftarHadir");
+            if (selectEl) filterTpsDaftarHadir = selectEl.value;
+            if (inputEl) filterCariDaftarHadir = inputEl.value;
+
+            const subpageBody = document.getElementById("dynamicSubpageBody");
+            if (subpageBody) {
+                const cursorPos = inputEl ? inputEl.selectionStart : null;
+                subpageBody.innerHTML = renderHalamanDaftarHadir();
+                const nextInput = document.getElementById("inputCariDaftarHadir");
+                if (nextInput && document.activeElement !== nextInput && inputEl && document.activeElement === inputEl) {
+                    nextInput.focus();
+                    if (typeof cursorPos === "number") {
+                        nextInput.setSelectionRange(cursorPos, cursorPos);
+                    }
+                }
+            }
+        }
+
+        function toggleStatusHadir(nik) {
+            if (!petugasAktif) {
+                bukaLoginDaftarHadirPublik();
+                return;
+            }
+            statusHadirMap[nik] = !statusHadirMap[nik];
+            try {
+                localStorage.setItem(STORAGE_HADIR_KEY, JSON.stringify(statusHadirMap));
+            } catch (_) {}
+            bukaHalamanPublik("daftarhadir");
+            tampilkanToast(statusHadirMap[nik] ? "Kehadiran pemilih dicatat." : "Status kehadiran dibatalkan.");
+        }
+
+        // =========================================================================
+        // 4. MODAL LOGIN PETUGAS & INTERAKSI UI LAINNYA
+        // =========================================================================
+        function bukaLoginDaftarHadirPublik() {
+            if (petugasAktif) {
+                bukaHalamanPublik("daftarhadir");
+                return;
+            }
+            document.getElementById("modalLoginPetugas").classList.remove("hidden");
+        }
+
+        function tutupModalPetugas() {
+            document.getElementById("modalLoginPetugas").classList.add("hidden");
+        }
+
+        document.getElementById("backdropLoginPetugas").addEventListener("click", tutupModalPetugas);
+
+        document.getElementById("formLoginPetugas").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const username = document.getElementById("inputUsernamePetugas").value.trim();
+            const pin = document.getElementById("inputPinPetugas").value.trim();
+            if (pin === "2026" || pin.length >= 4) {
+                petugasAktif = username;
+                tutupModalPetugas();
+                perbaruiTombolPetugasHeader();
+                bukaHalamanPublik("daftarhadir");
+                tampilkanToast(`Berhasil masuk sebagai ${username}`);
+            } else {
+                tampilkanToast("PIN tidak valid. Gunakan PIN 2026.");
+            }
+        });
+
+        function logoutPetugas() {
+            petugasAktif = null;
+            perbaruiTombolPetugasHeader();
+            bukaHalamanPublik("daftarhadir");
+            tampilkanToast("Anda telah keluar dari mode Petugas KPPS.");
+        }
+
+        function perbaruiTombolPetugasHeader() {
+            const dBtn = document.getElementById("btnLoginPetugasDesktop");
+            const mBtn = document.getElementById("btnLoginPetugasMobile");
+            const label = petugasAktif ? "Panel KPPS ✓" : "Login Petugas";
+            if (dBtn) dBtn.textContent = label;
+            if (mBtn) mBtn.textContent = label;
+        }
+
+        const toggleSidebarBtn = document.getElementById("toggleSidebarBtn");
+        const toggleSidebarText = document.getElementById("toggleSidebarText");
+        const toggleSidebarIcon = document.getElementById("toggleSidebarIcon");
+        const sidebarContentList = document.getElementById("sidebarContentList");
+        let sidebarVisible = true;
+
+        toggleSidebarBtn.addEventListener("click", () => {
+            sidebarVisible = !sidebarVisible;
+            if (sidebarVisible) {
+                sidebarContentList.classList.remove("hidden");
+                toggleSidebarText.textContent = "Sembunyikan";
+                toggleSidebarIcon.style.transform = "rotate(0deg)";
+            } else {
+                sidebarContentList.classList.add("hidden");
+                toggleSidebarText.textContent = "Tampilkan";
+                toggleSidebarIcon.style.transform = "rotate(180deg)";
+            }
+        });
+
+        const mobileMenuToggle = document.getElementById("mobileMenuToggle");
+        const mobileNavDrawer = document.getElementById("mobileNavDrawer");
+        const hamburgerIcon = document.getElementById("hamburgerIcon");
+        const closeMenuIcon = document.getElementById("closeMenuIcon");
+
+        function tutupMenuMobile() {
+            mobileNavDrawer.classList.add("hidden");
+            hamburgerIcon.classList.remove("hidden");
+            closeMenuIcon.classList.add("hidden");
+        }
+
+        mobileMenuToggle.addEventListener("click", () => {
+            const isHidden = mobileNavDrawer.classList.contains("hidden");
+            mobileNavDrawer.classList.toggle("hidden", !isHidden);
+            hamburgerIcon.classList.toggle("hidden", isHidden);
+            closeMenuIcon.classList.toggle("hidden", !isHidden);
+        });
+
+        function salinTeksPolling(platform) {
+            const url = window.location.href;
+            const teks = `Ikuti Polling Resmi Calon Kepala Desa Pringgabaya Periode 2027-2035 & Cek Status DPT Anda di sini: ${url}`;
+            const temp = document.createElement("textarea");
+            temp.value = platform === "copy" ? url : teks;
+            temp.style.position = "fixed";
+            temp.style.opacity = "0";
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand("copy");
+                if (platform === "wa") {
+                    tampilkanToast("Teks & tautan polling disalin! Siap ditempel ke Grup WhatsApp.");
+                } else if (platform === "ig") {
+                    tampilkanToast("Tautan disalin! Siap dibagikan ke Instagram Story / Bio.");
+                } else if (platform === "tt") {
+                    tampilkanToast("Tautan disalin! Siap ditempel ke TikTok.");
+                } else {
+                    tampilkanToast("Tautan portal Pilkades berhasil disalin!");
+                }
+            } catch (_) {
+                tampilkanToast("Gagal menyalin tautan.");
+            }
+            document.body.removeChild(temp);
+        }
+
+        function bukaBagikanSosmed(platform) {
+            const url = encodeURIComponent(window.location.href);
+            if (platform === "fb") {
+                window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, "_blank", "noopener,noreferrer");
+            }
+        }
+
+        let toastTimer;
+        function tampilkanToast(pesan) {
+            const toast = document.getElementById("toastMsg");
+            const text = document.getElementById("toastText");
+            if (!toast || !text) return;
+            text.textContent = pesan;
+            toast.classList.remove("opacity-0", "translate-y-2");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add("opacity-0", "translate-y-2");
+            }, 3000);
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            renderKartuPolling();
+            sinkronkanRekap();
+        });
+    </script>
+</body>
+</html>
