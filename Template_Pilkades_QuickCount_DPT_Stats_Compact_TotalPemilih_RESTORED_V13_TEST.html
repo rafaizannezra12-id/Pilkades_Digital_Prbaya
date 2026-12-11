@@ -1230,19 +1230,35 @@ async function dashboardMuatAktivitas(){
   }
 }
 var __kppsHeartbeatTimer=null;
-function kirimHeartbeatKpps(){
-  if(mode!=='kpps'||!window.PilkadesSupabaseData||document.visibilityState==='hidden')return;
-  window.PilkadesSupabaseData.logActivityEvent('heartbeat').catch(function(error){console.warn('Heartbeat KPPS gagal:',error);});
+var __kppsHeartbeatInFlight=false;
+function modeKppsAktif(){
+  const active=window.__pilkadesActiveUser||window.currentUser||null;
+  return mode==='kpps'||String(active&&active.mode||'').trim().toLowerCase()==='kpps';
+}
+async function kirimHeartbeatKpps(){
+  if(!modeKppsAktif()||!window.PilkadesSupabaseData||document.visibilityState==='hidden'||__kppsHeartbeatInFlight)return;
+  __kppsHeartbeatInFlight=true;
+  try{
+    const result=await window.PilkadesSupabaseData.logActivityEvent('heartbeat');
+    if(!result||result.recorded!==true)throw new Error('Server belum mengonfirmasi pencatatan status aktif KPPS.');
+    console.debug('Heartbeat KPPS tercatat:',result);
+  }catch(error){
+    console.error('Heartbeat KPPS gagal dikirim ke Supabase:',error);
+  }finally{
+    __kppsHeartbeatInFlight=false;
+  }
 }
 function mulaiHeartbeatKpps(){
   if(__kppsHeartbeatTimer)clearInterval(__kppsHeartbeatTimer);
-  if(mode!=='kpps')return;
+  if(!modeKppsAktif())return;
   kirimHeartbeatKpps();
-  __kppsHeartbeatTimer=setInterval(kirimHeartbeatKpps,45000);
+  __kppsHeartbeatTimer=setInterval(kirimHeartbeatKpps,30000);
 }
 document.addEventListener('visibilitychange',function(){
-  if(document.visibilityState==='visible'&&mode==='kpps')kirimHeartbeatKpps();
+  if(document.visibilityState==='visible'&&modeKppsAktif())kirimHeartbeatKpps();
 });
+window.addEventListener('online',function(){if(modeKppsAktif())kirimHeartbeatKpps();});
+window.addEventListener('pilkades:page-changed',function(){if(modeKppsAktif())kirimHeartbeatKpps();});
 var __panitiaActivityRefreshTimer=setInterval(function(){if(mode==='office'&&page==='Dashboard Monitoring')dashboardMuatAktivitas();},30000);
 async function logAktivitasMuat(){
   const host=document.getElementById('logAktivitasDaftar');if(!host)return;
