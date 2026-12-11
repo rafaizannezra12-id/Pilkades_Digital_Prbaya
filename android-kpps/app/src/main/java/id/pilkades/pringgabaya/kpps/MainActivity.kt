@@ -49,6 +49,10 @@ class MainActivity : Activity() {
     private var loading = false
     private var loadedTotal = 0
     private var searchBox: EditText? = null
+    private val candidates = mutableListOf<JSONObject>()
+    private var quickCountRecord = JSONObject()
+    private var quickCountVersion = 0L
+    private var quickCountSaving = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -189,6 +193,36 @@ class MainActivity : Activity() {
                     runOnUiThread { showLoading("Memuat data pemilih $offset dari $total...") }
                     if (batch.length() == 0) break
                 } while (offset < total)
+
+                val candidatePage = post(DATA_URL, JSONObject().put("action", "list")
+                    .put("dataset", "data_calon").put("limit", 100).put("offset", 0), token)
+                val candidateRows = candidatePage.optJSONArray("records") ?: JSONArray()
+                val loadedCandidates = mutableListOf<JSONObject>()
+                for (i in 0 until candidateRows.length()) {
+                    val candidate = candidateRows.optJSONObject(i) ?: continue
+                    val candidateData = candidate.optJSONObject("data") ?: continue
+                    loadedCandidates.add(JSONObject(candidate.toString()))
+                }
+                loadedCandidates.sortBy { it.optJSONObject("data")?.optLong("createdAt", 0L) ?: 0L }
+
+                val quickPage = post(DATA_URL, JSONObject().put("action", "list")
+                    .put("dataset", "quick_count").put("limit", 10).put("offset", 0), token)
+                val quickRows = quickPage.optJSONArray("records") ?: JSONArray()
+                val assignedTpsId = tps.optString("id").trim()
+                val savedQuickRow = quickRows.optJSONObject(0)
+                val quickData = savedQuickRow?.optJSONObject("data")
+                if (quickData != null && quickData.optString("tpsId") != assignedTpsId) {
+                    throw IllegalStateException("Hasil suara yang diterima tidak sesuai dengan TPS penugasan.")
+                }
+                val loadedQuickRecord = if (savedQuickRow != null) {
+                    JSONObject(savedQuickRow.toString())
+                } else {
+                    JSONObject().put("record_key", assignedTpsId)
+                        .put("version", 0L)
+                        .put("data", JSONObject().put("tpsId", assignedTpsId)
+                            .put("hasil", JSONObject()).put("jadwal", JSONObject()))
+                }
+
                 synchronized(records) {
                     records.clear()
                     records.addAll(all)
@@ -196,6 +230,10 @@ class MainActivity : Activity() {
                     all.forEach { versions[it.optString("record_key")] = it.optLong("version", 1L) }
                     loadedTotal = total
                 }
+                candidates.clear()
+                candidates.addAll(loadedCandidates)
+                quickCountRecord = loadedQuickRecord
+                quickCountVersion = loadedQuickRecord.optLong("version", 0L)
                 runOnUiThread { showApp() }
             } catch (e: Exception) {
                 runOnUiThread { showError(e.message ?: "Gagal memuat data TPS.") }
@@ -256,16 +294,21 @@ class MainActivity : Activity() {
             elevation = dp(8).toFloat()
             gravity = Gravity.CENTER
         }
-        listOf("home" to "Beranda", "attendance" to "Daftar Hadir", "recap" to "Rekap TPS").forEach { (key, label) ->
+        listOf(
+            Triple("home", "⌂", "Beranda"),
+            Triple("attendance", "✓", "Daftar Hadir"),
+            Triple("quick_count", "▥", "Perhitungan Suara"),
+            Triple("recap", "▤", "Rekap TPS")
+        ).forEach { (key, symbol, label) ->
             val item = TextView(this).apply {
-                text = (if (key == "home") "⌂\n" else if (key == "attendance") "✓\n" else "▤\n") + label
-                textSize = 11f
+                text = "$symbol\n$label"
+                textSize = 9f
                 gravity = Gravity.CENTER
                 setTextColor(if (activeTab == key) BLUE else MUTED)
-                setPadding(dp(4), dp(9), dp(4), dp(8))
+                setPadding(dp(2), dp(7), dp(2), dp(6))
                 setOnClickListener { activeTab = key; renderTab() }
             }
-            nav.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f))
+            nav.addView(item, LinearLayout.LayoutParams(0, dp(62), 1f))
         }
         root!!.addView(nav)
         setContentView(root)
@@ -278,12 +321,14 @@ class MainActivity : Activity() {
         when (activeTab) {
             "home" -> renderHome(panel)
             "attendance" -> renderAttendance(panel)
+            "quick_count" -> renderQuickCount(panel)
             else -> renderRecap(panel)
         }
         (root?.getChildAt(2) as? LinearLayout)?.let { nav ->
+            val keys = listOf("home", "attendance", "quick_count", "recap")
             for (i in 0 until nav.childCount) {
                 val v = nav.getChildAt(i) as TextView
-                v.setTextColor(if (i == listOf("home", "attendance", "recap").indexOf(activeTab)) BLUE else MUTED)
+                v.setTextColor(if (i == keys.indexOf(activeTab)) BLUE else MUTED)
             }
         }
     }
@@ -409,6 +454,134 @@ class MainActivity : Activity() {
         }
         toast("Menyimpan kehadiran...")
         renderTab()
+    }
+
+    private fun renderQuickCount(panel: LinearLayout) {
+        val assignedTpsId = tps.optString("id")
+        val quickData = quickCountRecord.optJSONObject("data") ?: JSONObject()
+        val hasil = quickData.optJSONObject("hasil") ?: JSONObject()
+        val sah = candidates.indices.sumOf { index ->
+            hasil.optInt(String.format("%02d", index + 1), 0).coerceAtLeast(0)
+        }
+        val tidakSah = hasil.optInt("TIDAK_SAH", 0).coerceAtLeast(0)
+        val totalSuara = sah + tidakSah
+        val hadir = records.count { data(it).optString("absensi") == "Hadir" }
+
+        panel.addView(text("Perhitungan Suara", 22f, NAVY, true))
+        panel.addView(text("${tps.optString("label", "TPS")} • Hasil tersimpan terpusat di Supabase",
+            12f, MUTED), margin(0, 3, 0, 14))
+
+        val summary = card()
+        summary.addView(text("TOTAL SUARA MASUK", 10f, MUTED, true))
+        summary.addView(text(totalSuara.toString(), 32f, NAVY, true), margin(0, 3, 0, 2))
+        summary.addView(text("Suara sah: $sah   •   Tidak sah: $tidakSah", 12f, MUTED))
+        summary.addView(text("Pemilih hadir: $hadir   •   Selisih: ${totalSuara - hadir}",
+            12f, if (totalSuara == hadir) GREEN else RED, true), margin(0, 6, 0, 0))
+        panel.addView(summary, margin(0, 0, 0, 12))
+
+        panel.addView(text("Perolehan suara calon", 16f, NAVY, true), margin(0, 0, 0, 8))
+        if (candidates.isEmpty()) {
+            val empty = card()
+            empty.addView(text("Data calon belum tersedia di Supabase.", 14f, RED, true))
+            empty.addView(text("Panitia perlu memastikan master Data Calon sudah diterbitkan sebelum penghitungan.", 12f, MUTED),
+                margin(0, 6, 0, 0))
+            panel.addView(empty)
+        } else {
+            candidates.take(5).forEachIndexed { index, row ->
+                val candidate = data(row)
+                val number = String.format("%02d", index + 1)
+                val key = row.optString("record_key").ifBlank { candidate.optString("id") }
+                val votes = hasil.optInt(number, 0).coerceAtLeast(0)
+                val item = card()
+                item.addView(text("CALON $number", 10f, BLUE, true))
+                item.addView(text(candidate.optString("nama", "Nama calon belum diisi"),
+                    16f, NAVY, true), margin(0, 5, 0, 8))
+                item.addView(text("Perolehan suara", 10f, MUTED))
+                item.addView(text(votes.toString(), 28f, NAVY, true), margin(0, 2, 0, 8))
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(button("− Kurangi", RED) {
+                    if (key.isBlank()) toast("ID calon tidak valid.")
+                    else changeCandidateVote(number, -1)
+                }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                actions.addView(button("+ Tambah", GREEN) {
+                    if (key.isBlank()) toast("ID calon tidak valid.")
+                    else changeCandidateVote(number, 1)
+                }, marginWeight(8, 0, 0, 0, 1f, 46))
+                item.addView(actions)
+                panel.addView(item, margin(0, 0, 0, 9))
+            }
+        }
+
+        val invalid = card()
+        invalid.addView(text("SUARA BATAL / TIDAK SAH", 11f, MUTED, true))
+        invalid.addView(text(tidakSah.toString(), 27f, NAVY, true), margin(0, 4, 0, 8))
+        val invalidActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        invalidActions.addView(button("− Kurangi", RED) { changeCandidateVote("TIDAK_SAH", -1) },
+            LinearLayout.LayoutParams(0, dp(46), 1f))
+        invalidActions.addView(button("+ Tambah", GREEN) { changeCandidateVote("TIDAK_SAH", 1) },
+            marginWeight(8, 0, 0, 0, 1f, 46))
+        invalid.addView(invalidActions)
+        panel.addView(invalid, margin(0, 0, 0, 10))
+
+        if (quickCountSaving) {
+            panel.addView(text("Menyimpan perubahan suara ke Supabase...", 12f, BLUE, true))
+        }
+        panel.addView(text("ID TPS pusat: $assignedTpsId • Versi data: $quickCountVersion",
+            10f, MUTED), margin(0, 10, 0, 0))
+    }
+
+    private fun changeCandidateVote(key: String, delta: Int) {
+        if (quickCountSaving) {
+            toast("Tunggu penyimpanan sebelumnya selesai.")
+            return
+        }
+        val previous = JSONObject(quickCountRecord.toString())
+        val currentData = quickCountRecord.optJSONObject("data") ?: JSONObject()
+        val nextData = JSONObject(currentData.toString())
+        val hasil = JSONObject(nextData.optJSONObject("hasil")?.toString() ?: "{}")
+        val current = hasil.optInt(key, 0).coerceAtLeast(0)
+        val next = current + delta
+        if (next < 0) {
+            toast("Jumlah suara tidak boleh kurang dari nol.")
+            return
+        }
+        hasil.put(key, next)
+        nextData.put("tpsId", tps.optString("id"))
+        nextData.put("hasil", hasil)
+        if (!nextData.has("jadwal")) nextData.put("jadwal", JSONObject())
+        quickCountRecord.put("data", nextData)
+        quickCountSaving = true
+        renderTab()
+
+        io.execute {
+            try {
+                val body = JSONObject().put("action", "upsert").put("dataset", "quick_count")
+                    .put("records", JSONArray().put(JSONObject()
+                        .put("record_key", tps.optString("id"))
+                        .put("expected_version", quickCountVersion)
+                        .put("data", nextData)))
+                val result = post(DATA_URL, body, token)
+                if (result.optInt("conflict_count") > 0) {
+                    throw IllegalStateException("Hasil suara berubah di perangkat lain. Muat ulang data sebelum melanjutkan.")
+                }
+                val saved = result.optJSONArray("saved")?.optJSONObject(0)
+                    ?: throw IllegalStateException("Penyimpanan hasil suara belum terverifikasi.")
+                quickCountVersion = saved.optLong("version", quickCountVersion + 1L)
+                quickCountRecord.put("version", quickCountVersion)
+                runOnUiThread {
+                    quickCountSaving = false
+                    toast("Perolehan suara berhasil disimpan.")
+                    renderTab()
+                }
+            } catch (e: Exception) {
+                quickCountRecord = previous
+                runOnUiThread {
+                    quickCountSaving = false
+                    toast(e.message ?: "Gagal menyimpan hasil suara.")
+                    renderTab()
+                }
+            }
+        }
     }
 
     private fun renderRecap(panel: LinearLayout) {
