@@ -173,7 +173,7 @@ class MainActivity : Activity() {
     private fun realtime() {
         scope.launch {
             try {
-                val ch = supabase.pluginManager.getPlugin(Realtime).channel("pilkades:updates"); channel = ch
+                val ch = supabase.pluginManager.getPlugin(Realtime).channel("pilkades:updates") { }; channel = ch
                 val events = ch.broadcastFlow<JsonObject>(event = "dataset_changed")
                 launch { events.collect {
                     refreshJob?.cancel()
