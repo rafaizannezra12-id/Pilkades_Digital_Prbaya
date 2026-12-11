@@ -1226,7 +1226,7 @@
 
                 <div class="space-y-2.5">
                     ${listTersaring.length > 0 ? listTersaring.map(w => {
-                        const hadir = Boolean(statusHadirMap[w.nik]);
+                        const hadir = Boolean(statusHadirMap[w.nik] ?? w.hadir);
                         return `
                             <div class="p-4 rounded-2xl border ${hadir ? 'border-emerald-300 bg-emerald-50/40' : 'border-gray-200 bg-white'} flex items-center justify-between gap-3">
                                 <div>
