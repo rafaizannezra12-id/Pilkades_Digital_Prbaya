@@ -35,6 +35,11 @@ on:
         required: true
         type: boolean
         default: false
+      deploy_operations_function:
+        description: "Deploy Edge Function pilkades-public-operations (DPT, kehadiran, catatan pemilih)"
+        required: true
+        type: boolean
+        default: false
       deploy_media_function:
         description: "Deploy Edge Function pilkades-media-storage untuk file calon"
         required: true
@@ -130,6 +135,20 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: supabase functions deploy pilkades-public-vote --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+
+      - name: Deploy operational function after merge to main
+        if: ${{ github.event_name == 'push' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pilkades-public-operations --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+
+      - name: Deploy operational function (manual opt-in)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_operations_function }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pilkades-public-operations --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
 
       - name: Deploy public data function after merge to main
         if: ${{ github.event_name == 'push' }}

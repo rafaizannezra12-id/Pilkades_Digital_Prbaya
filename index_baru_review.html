@@ -474,8 +474,8 @@
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-black focus:outline-none">
                     </div>
                     <div>
-                        <label for="inputPinPetugas" class="block text-xs font-bold text-pkd-ink mb-1.5">Kode Akses / PIN Petugas</label>
-                        <input type="password" id="inputPinPetugas" placeholder="Masukkan PIN (contoh: 2026)" required
+                        <label for="inputPinPetugas" class="block text-xs font-bold text-pkd-ink mb-1.5">Password Petugas</label>
+                        <input type="password" id="inputPinPetugas" placeholder="Masukkan password akun petugas" required
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-black focus:outline-none">
                     </div>
                     <div class="pt-2">
@@ -499,10 +499,18 @@
         // =========================================================================
         // 1. KONFIGURASI ENDPOINT & DATA 5 CALON KEPALA DESA PRINGGABAYA
         // =========================================================================
-        const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
+        const SUPABASE_URL = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
+        const PUBLIC_DATA_URL = SUPABASE_URL + "/functions/v1/pilkades-public-data";
+        const LOGIN_URL = SUPABASE_URL + "/functions/v1/login-username";
+        const OPERATIONS_URL = SUPABASE_URL + "/functions/v1/pilkades-public-operations";
+        const SESSION_KEY = "pilkades_petugas_session_v1";
+        let tokenPetugas = "";
+        let dptPusat = [];
+        let dataDpsPusat = null;
+        let dataCalonPusat = [];
+        let dataTpsPusat = [];
         const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
-        const STORAGE_HADIR_KEY = "pilkades_pringgabaya_daftar_hadir_v1";
-        const STORAGE_CATATAN_KEY = "pilkades_pringgabaya_catatan_pemilih_v1";
 
         const DAFTAR_CALON = [
             {
@@ -581,42 +589,6 @@
             "9e8c4c5f-7c16-4d5c-9a8a-d36774b237ff": "calon-4"
         };
 
-        const DATA_DPT_SAMPEL = [
-            { nik: "5203091204850001", nama: "AHMAD ZAINUDDIN", jk: "L", dusun: "Pringgabaya Utara", rt: "002", tps: "TPS 01" },
-            { nik: "5203095408900002", nama: "SITI AMINAH", jk: "P", dusun: "Pringgabaya Utara", rt: "002", tps: "TPS 01" },
-            { nik: "5203091803780003", nama: "MUHAMMAD RIDWAN", jk: "L", dusun: "Pringgabaya Selatan", rt: "004", tps: "TPS 02" },
-            { nik: "5203096111950004", nama: "NURUL HIDAYAH", jk: "P", dusun: "Pringgabaya Selatan", rt: "001", tps: "TPS 02" },
-            { nik: "5203090507820005", nama: "LALU HENDRA WIJAYA", jk: "L", dusun: "Pringgabaya Timuk", rt: "003", tps: "TPS 03" },
-            { nik: "5203094902920006", nama: "BAIQ RINA ASTUTI", jk: "P", dusun: "Pringgabaya Timuk", rt: "003", tps: "TPS 03" },
-            { nik: "5203092309880007", nama: "SYAMSUL HADI", jk: "L", dusun: "Batuyang", rt: "001", tps: "TPS 04" },
-            { nik: "5203096706940008", nama: "MARIANA ULFA", jk: "P", dusun: "Batuyang", rt: "002", tps: "TPS 04" },
-            { nik: "5203091101810009", nama: "ZULKARNAEN", jk: "L", dusun: "Apitaik", rt: "005", tps: "TPS 05" },
-            { nik: "5203095812970010", nama: "FITRIANI", jk: "P", dusun: "Apitaik", rt: "005", tps: "TPS 05" }
-        ];
-
-        const DATA_REKAP_DPS = [
-            { dusun: "Belawong Daya", jml: 843, l: 418, p: 425, dp4: 780, baru: 3, ln: 52, disabilitas: 8, pindah: -1, meninggal: 0, totDps: 842 },
-            { dusun: "Belawong Lauk", jml: 533, l: 244, p: 289, dp4: 465, baru: 25, ln: 41, disabilitas: 2, pindah: -6, meninggal: 0, totDps: 527 },
-            { dusun: "Belawong Tengak", jml: 594, l: 287, p: 307, dp4: 551, baru: 0, ln: 35, disabilitas: 8, pindah: 0, meninggal: 0, totDps: 594 },
-            { dusun: "Dasan Bantek", jml: 350, l: 172, p: 178, dp4: 336, baru: 0, ln: 6, disabilitas: 8, pindah: 0, meninggal: 0, totDps: 350 },
-            { dusun: "Dasan Dao", jml: 515, l: 251, p: 264, dp4: 504, baru: 0, ln: 7, disabilitas: 4, pindah: 0, meninggal: -3, totDps: 512 },
-            { dusun: "Dasan Lendang", jml: 1013, l: 489, p: 524, dp4: 960, baru: 0, ln: 49, disabilitas: 4, pindah: 0, meninggal: 0, totDps: 1013 },
-            { dusun: "Embur", jml: 396, l: 196, p: 200, dp4: 380, baru: 0, ln: 16, disabilitas: 0, pindah: 0, meninggal: 0, totDps: 396 },
-            { dusun: "Embur Daya", jml: 572, l: 266, p: 306, dp4: 546, baru: 0, ln: 21, disabilitas: 5, pindah: 0, meninggal: 0, totDps: 572 },
-            { dusun: "Jejangka Daya", jml: 753, l: 365, p: 388, dp4: 707, baru: 0, ln: 36, disabilitas: 10, pindah: -1, meninggal: 0, totDps: 752 },
-            { dusun: "Jejangka Lauk", jml: 708, l: 345, p: 363, dp4: 637, baru: 0, ln: 66, disabilitas: 5, pindah: -1, meninggal: 0, totDps: 707 },
-            { dusun: "Karang Kapitan", jml: 479, l: 237, p: 242, dp4: 426, baru: 15, ln: 32, disabilitas: 6, pindah: -2, meninggal: -1, totDps: 476 },
-            { dusun: "Ketapang", jml: 591, l: 285, p: 306, dp4: 542, baru: 0, ln: 44, disabilitas: 5, pindah: 0, meninggal: -6, totDps: 585 },
-            { dusun: "Mekar Sandat", jml: 500, l: 241, p: 259, dp4: 442, baru: 37, ln: 21, disabilitas: 0, pindah: 0, meninggal: 0, totDps: 500 },
-            { dusun: "Montongsari", jml: 492, l: 242, p: 250, dp4: 472, baru: 3, ln: 16, disabilitas: 1, pindah: 0, meninggal: 0, totDps: 492 },
-            { dusun: "Otak Desa", jml: 293, l: 150, p: 143, dp4: 257, baru: 22, ln: 12, disabilitas: 2, pindah: 0, meninggal: -2, totDps: 291 },
-            { dusun: "Padamara", jml: 363, l: 175, p: 188, dp4: 347, baru: 0, ln: 16, disabilitas: 0, pindah: -1, meninggal: -1, totDps: 361 },
-            { dusun: "Pekosong", jml: 658, l: 332, p: 326, dp4: 599, baru: 47, ln: 8, disabilitas: 4, pindah: -10, meninggal: -2, totDps: 646 },
-            { dusun: "Puncangsari", jml: 716, l: 335, p: 381, dp4: 677, baru: 0, ln: 29, disabilitas: 10, pindah: -1, meninggal: 0, totDps: 715 },
-            { dusun: "Sari Goge", jml: 623, l: 310, p: 313, dp4: 599, baru: 0, ln: 23, disabilitas: 1, pindah: 0, meninggal: 0, totDps: 623 },
-            { dusun: "Seimbang", jml: 556, l: 266, p: 290, dp4: 519, baru: 0, ln: 30, disabilitas: 7, pindah: 0, meninggal: 0, totDps: 556 }
-        ];
-
         let stateCounts = {
             "calon-1": 0,
             "calon-2": 0,
@@ -626,24 +598,76 @@
         };
         let petugasAktif = null;
         let statusHadirMap = {};
-        let catatanPemilihMap = {};
+
         let filterTpsDaftarHadir = "SEMUA";
         let filterCariDaftarHadir = "";
 
-        try {
-            statusHadirMap = JSON.parse(localStorage.getItem(STORAGE_HADIR_KEY) || "{}");
-        } catch (_) {
-            statusHadirMap = {};
-        }
+        statusHadirMap = {};
+        try { tokenPetugas = sessionStorage.getItem(SESSION_KEY) || ""; } catch (_) { tokenPetugas = ""; }
 
-        try {
-            catatanPemilihMap = JSON.parse(localStorage.getItem(STORAGE_CATATAN_KEY) || "{}");
-        } catch (_) {
-            catatanPemilihMap = {};
+        async function panggilApi(url, options = {}) {
+            const headers = { "Content-Type": "application/json", "apikey": SUPABASE_KEY, ...(options.headers || {}) };
+            if (options.token || tokenPetugas) headers.Authorization = "Bearer " + (options.token || tokenPetugas);
+            const response = await fetch(url, { ...options, headers });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(payload.error || "Permintaan ke penyimpanan pusat gagal.");
+            return payload;
+        }
+        async function muatDataPublik() {
+            const payload = await panggilApi(PUBLIC_DATA_URL);
+            const data = payload.data || {};
+            dataDpsPusat = data.dps || null;
+            dataCalonPusat = (data.data_calon || []).map(x => x.data || {});
+            DAFTAR_CALON.forEach(c => {
+                const target = String(c.nama || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+                const match = dataCalonPusat.find(x => {
+                    const name = String(x.nama || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+                    return name && (name.includes(target) || target.includes(name));
+                });
+                if (match && match.foto) c.foto = match.foto;
+            });
+            dataTpsPusat = (data.daftar_tps || []).map(x => x.data || {});
+            const quick = data.quick_count || [];
+            const next = { "calon-1":0, "calon-2":0, "calon-3":0, "calon-4":0, "calon-5":0 };
+            quick.forEach(row => {
+                const d = row.data || {};
+                const id = normalisasiCalonId("calon-" + String(d.calon_nomor || "").replace(/^0/,""), "");
+                if (id in next) next[id] += Number(d.suara || 0);
+            });
+            stateCounts = next;
+            renderKartuPolling();
+        }
+        async function muatDptPusat() {
+            const rows = [];
+            for (let offset = 0; ; offset += 500) {
+                const result = await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"dpt_list",limit:500,offset}) });
+                rows.push(...(result.records || []));
+                if (rows.length >= Number(result.total || 0) || !(result.records || []).length) break;
+            }
+            dptPusat = rows;
+            return rows;
+        }
+        async function muatKehadiranPusat() {
+            const result = await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"attendance_list"}) });
+            statusHadirMap = {};
+            (result.records || []).forEach(r => { if (r.hadir) statusHadirMap[r.dpt_record_key] = true; });
+        }
+        async function pulihkanSesiPetugas() {
+            if (!tokenPetugas) return;
+            try {
+                const me = await panggilApi(LOGIN_URL, { method:"POST", token:tokenPetugas, body:JSON.stringify({action:"me"}) });
+                petugasAktif = me.petugas.nama;
+                await muatDptPusat();
+                await muatKehadiranPusat();
+                perbaruiTombolPetugasHeader();
+            } catch (_) {
+                tokenPetugas = ""; petugasAktif = null;
+                try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+            }
         }
 
         // =========================================================================
-        // 2. FUNGSI NORMALISASI ID, LOCALSTORAGE PILIHAN & SINKRONISASI GOOGLE SHEETS
+        // 2. FUNGSI NORMALISASI ID & SINKRONISASI DATA SUPABASE
         // =========================================================================
         function normalisasiCalonId(rawId, rawNama) {
             const idStr = String(rawId || "").trim().toLowerCase();
@@ -657,13 +681,9 @@
             return idStr;
         }
 
-        function ambilPilihanLokal() {
-            try { return localStorage.getItem(STORAGE_CHOICE_KEY) || ""; } catch (_) { return ""; }
-        }
+        function ambilPilihanLokal() { return ""; }
 
-        function simpanPilihanLokal(calonId) {
-            try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
-        }
+        function simpanPilihanLokal(calonId) { /* polling publik tidak mengunci suara lokal */ }
 
         function renderKartuPolling() {
             const grid = document.getElementById("calonPollingGrid");
@@ -689,15 +709,15 @@
                 const suara = stateCounts[c.id] || 0;
                 const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
                 const isSelected = pilihanUser === c.id;
-                const isLocked = Boolean(pilihanUser);
+                const isLocked = true;
 
-                let btnLabel = "Pilih Calon";
+                let btnLabel = "Polling tidak aktif";
                 let btnStyle = "bg-black text-white hover:bg-pkd-blue";
                 if (isSelected) {
                     btnLabel = "Pilihan Anda ✓";
                     btnStyle = "bg-emerald-600 text-white cursor-default";
                 } else if (isLocked) {
-                    btnLabel = "Terkunci";
+                    btnLabel = "Tidak Aktif";
                     btnStyle = "bg-gray-200 text-gray-500 cursor-not-allowed";
                 }
 
@@ -745,22 +765,17 @@
             }
         }
 
-        function muatRekapJSONP() {
-            return new Promise((resolve) => {
-                const cbName = "__pilkadesRekapCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-                const script = document.createElement("script");
-                const timer = setTimeout(() => { cleanup(); resolve(null); }, 7000);
-                function cleanup() {
-                    clearTimeout(timer);
-                    try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-                    if (script.parentNode) script.parentNode.removeChild(script);
-                }
-                window[cbName] = function (payload) { cleanup(); resolve(payload); };
-                script.src = `${POLL_ENDPOINT}?callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
-                script.async = true;
-                script.onerror = () => { cleanup(); resolve(null); };
-                document.body.appendChild(script);
-            });
+        async function muatRekapJSONP() {
+            try {
+                const result = await panggilApi(PUBLIC_DATA_URL);
+                const counts = {};
+                (result.data?.quick_count || []).forEach(row => {
+                    const d = row.data || {};
+                    const id = normalisasiCalonId("calon-" + String(d.calon_nomor || "").replace(/^0/,""), "");
+                    if (id) counts[id] = (counts[id] || 0) + Number(d.suara || 0);
+                });
+                return { ok:true, counts };
+            } catch (e) { console.error(e); return null; }
         }
 
         async function sinkronkanRekap() {
@@ -790,29 +805,8 @@
             const calon = DAFTAR_CALON.find(c => c.id === calonId);
             if (!calon) return;
 
-            simpanPilihanLokal(calon.id);
-            stateCounts[calon.id] = (stateCounts[calon.id] || 0) + 1;
-            renderKartuPolling();
-            tampilkanToast(`Terima kasih! Suara Anda untuk ${calon.nama} telah tercatat.`);
-
-            try {
-                await fetch(POLL_ENDPOINT, {
-                    method: "POST",
-                    mode: "no-cors",
-                    redirect: "follow",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    body: JSON.stringify({
-                        calonId: calon.id,
-                        calonNama: calon.nama,
-                        src: "web-polling",
-                        ua: navigator.userAgent
-                    })
-                });
-            } catch (err) {
-                console.error("Gagal mengirim suara:", err);
-            }
-
-            setTimeout(sinkronkanRekap, 1200);
+            tampilkanToast("Polling publik tidak aktif pada halaman ini. Hasil resmi hanya berasal dari rekapitulasi TPS.");
+            return;
         }
 
         // =========================================================================
@@ -937,7 +931,7 @@
                 </div>
 
                 <div id="hasilCariDptBox" class="space-y-3">
-                    ${renderDaftarKartuDpt(DATA_DPT_SAMPEL.slice(0, 4))}
+                    <div class="p-5 rounded-2xl border border-gray-200 text-sm text-pkd-gray">Masukkan nama atau minimal 8 digit awal NIK untuk mencari data DPT pusat.</div>
                 </div>
             `;
         }
@@ -950,40 +944,29 @@
             }
         }
 
-        function prosesCariDpt() {
+        let timerCariDpt = null;
+        async function prosesCariDpt() {
             const inp = document.getElementById("inputCariDpt");
             const box = document.getElementById("hasilCariDptBox");
             if (!inp || !box) return;
-
-            const q = inp.value.trim().toLowerCase();
-            if (!q) {
-                box.innerHTML = renderDaftarKartuDpt(DATA_DPT_SAMPEL.slice(0, 4));
-                return;
-            }
-
-            const hasil = DATA_DPT_SAMPEL.filter(item =>
-                item.nama.toLowerCase().includes(q) ||
-                item.nik.includes(q) ||
-                item.dusun.toLowerCase().includes(q)
-            );
-
-            if (hasil.length === 0) {
-                box.innerHTML = `
-                    <div class="p-6 rounded-2xl border border-gray-200 text-center">
-                        <div class="font-display font-bold text-base text-pkd-ink mb-1">Data Tidak Ditemukan</div>
-                        <p class="text-xs text-pkd-gray">Pastikan ejaan nama atau 16 digit NIK sesuai KTP-el, atau hubungi Sekretariat PPS Desa Pringgabaya.</p>
-                    </div>
-                `;
-                return;
-            }
-
-            box.innerHTML = renderDaftarKartuDpt(hasil);
+            const q = inp.value.trim();
+            if (!q) { box.innerHTML = '<div class="p-5 rounded-2xl border border-gray-200 text-sm text-pkd-gray">Masukkan nama atau NIK untuk mencari DPT pusat.</div>'; return; }
+            if (q.length < 3 && q.replace(/\D/g,"").length < 8) return;
+            box.innerHTML = '<div class="p-5 text-sm text-pkd-gray">Menghubungkan ke data DPT pusat...</div>';
+            clearTimeout(timerCariDpt);
+            timerCariDpt = setTimeout(async () => {
+                try {
+                    const result = await panggilApi(PUBLIC_DATA_URL + "?action=search_dpt&q=" + encodeURIComponent(q));
+                    const rows = (result.records || []).map(r => ({ nik:r.record_key, nik_mask:r.nik_mask, nama:r.nama, jk:r.jk, dusun:r.dusun, rt:r.rt, tps:r.tps, status:r.status }));
+                    box.innerHTML = rows.length ? renderDaftarKartuDpt(rows) : '<div class="p-6 rounded-2xl border border-gray-200 text-center text-sm">Data tidak ditemukan.</div>';
+                } catch(e) { box.innerHTML = '<div class="p-5 text-sm text-red-600">' + e.message + '</div>'; }
+            }, 350);
         }
 
         function renderDaftarKartuDpt(list) {
             return list.map(w => {
-                const nikMask = w.nik.slice(0, 8) + "****" + w.nik.slice(-4);
-                const catatanTersimpan = catatanPemilihMap[w.nik] || "";
+                const nikMask = w.nik_mask || "";
+                const catatanTersimpan = "";
                 return `
                     <div class="p-4 sm:p-5 rounded-2xl border border-gray-200 bg-white space-y-3">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -998,7 +981,7 @@
                             </span>
                         </div>
                         <div class="pt-3 border-t border-gray-100 flex flex-col sm:flex-row gap-2">
-                            <input type="text" id="catatan-${w.nik}" value="${catatanTersimpan.replace(/"/g, "&quot;")}"
+                            <input type="text" id="catatan-${w.nik}" value="${catatanTersimpan}"
                                 placeholder="Tulis catatan perubahan identitas (NIK, Nama, status)..."
                                 class="flex-1 px-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-black focus:outline-none">
                             <button type="button" onclick="simpanCatatanPemilih('${w.nik}')"
@@ -1020,82 +1003,33 @@
         }
 
         function renderHalamanRekapDps() {
-            const totalJml = DATA_REKAP_DPS.reduce((a, b) => a + b.jml, 0);
-            const totalL = DATA_REKAP_DPS.reduce((a, b) => a + b.l, 0);
-            const totalP = DATA_REKAP_DPS.reduce((a, b) => a + b.p, 0);
-            const totalDp4 = DATA_REKAP_DPS.reduce((a, b) => a + b.dp4, 0);
-            const totalBaru = DATA_REKAP_DPS.reduce((a, b) => a + b.baru, 0);
-            const totalLn = DATA_REKAP_DPS.reduce((a, b) => a + b.ln, 0);
-            const totalDisabilitas = DATA_REKAP_DPS.reduce((a, b) => a + b.disabilitas, 0);
-            const totalPindah = DATA_REKAP_DPS.reduce((a, b) => a + b.pindah, 0);
-            const totalMeninggal = DATA_REKAP_DPS.reduce((a, b) => a + b.meninggal, 0);
-            const totalTotDps = DATA_REKAP_DPS.reduce((a, b) => a + b.totDps, 0);
-
+            const rekap = dataDpsPusat || {};
+            const perDusun = Array.isArray(rekap.per_dusun) ? rekap.per_dusun : [];
+            const totalJml = Number(rekap.total_record || 0);
+            const totalTanpa = Number(rekap.tanpa_alasan || 0);
+            const totalMasalah = Number(rekap.bermasalah || 0);
             return `
                 <div class="mb-6">
-                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
-                        Rekapitulasi Daftar Pemilih Sementara (DPS)
-                    </h2>
-                    <p class="text-sm text-pkd-gray leading-relaxed">
-                        Rincian jumlah pemilih, kategori pemilih, serta total DPS seluruh dusun di Desa Pringgabaya.
-                    </p>
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Rekapitulasi Daftar Pemilih Sementara (DPS)</h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">Rekapitulasi langsung dari penyimpanan pusat SI-PILKADES Pringgabaya.</p>
                 </div>
-
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Total Data DPS</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalJml.toLocaleString("id-ID")}</div></div>
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Tanpa Alasan</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalTanpa.toLocaleString("id-ID")}</div></div>
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Bermasalah</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalMasalah.toLocaleString("id-ID")}</div></div>
+                </div>
                 <div class="overflow-x-auto rounded-2xl border border-gray-200 shadow-sm">
                     <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
-                        <thead>
-                            <tr class="bg-slate-100 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-700">
-                                <th rowspan="2" class="py-3 px-3 border-r border-gray-200 align-middle">DUSUN</th>
-                                <th colspan="3" class="py-2 px-3 border-r border-b border-gray-200 text-center">JML PEMILIH</th>
-                                <th colspan="6" class="py-2 px-3 border-r border-b border-gray-200 text-center">KATEGORI PEMILIH</th>
-                                <th rowspan="2" class="py-3 px-3 text-right align-middle">TOT DPS</th>
-                            </tr>
-                            <tr class="bg-slate-50 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">JML</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">L</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">P</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">DP4</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">PEMILIH BARU</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">LN</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">DISABILITAS</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">PINDAH DOMISILI</th>
-                                <th class="py-2 px-2.5 text-right border-r border-gray-200">MENINGGAL</th>
-                            </tr>
-                        </thead>
+                        <thead><tr class="bg-slate-100 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                            <th class="py-3 px-3">DUSUN</th><th class="py-3 px-3 text-right">TOTAL RECORD</th><th class="py-3 px-3 text-right">TANPA ALASAN</th><th class="py-3 px-3 text-right">BERMASALAH</th>
+                        </tr></thead>
                         <tbody class="divide-y divide-gray-200 text-slate-700">
-                            ${DATA_REKAP_DPS.map(row => `
-                                <tr class="hover:bg-slate-50/80 transition-colors">
-                                    <td class="py-2.5 px-3 font-semibold text-pkd-ink border-r border-gray-200">${row.dusun}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.jml)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.l)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.p)}</td>
-                                    <td class="py-2.5 px-2.5 text-right font-bold text-pkd-ink border-r border-gray-200">${formatAngkaDps(row.dp4)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.baru)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.ln)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.disabilitas)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.pindah, true)}</td>
-                                    <td class="py-2.5 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(row.meninggal, true)}</td>
-                                    <td class="py-2.5 px-3 text-right font-extrabold text-pkd-ink">${formatAngkaDps(row.totDps)}</td>
-                                </tr>
-                            `).join("")}
+                            ${perDusun.map(row => `<tr class="hover:bg-slate-50/80 transition-colors"><td class="py-2.5 px-3 font-semibold text-pkd-ink">${row.nama || "Tidak diketahui"}</td><td class="py-2.5 px-3 text-right">${Number(row.total || 0).toLocaleString("id-ID")}</td><td class="py-2.5 px-3 text-right">${Number(row.tanpa_alasan || 0).toLocaleString("id-ID")}</td><td class="py-2.5 px-3 text-right">${Number(row.bermasalah || 0).toLocaleString("id-ID")}</td></tr>`).join("")}
                         </tbody>
-                        <tfoot>
-                            <tr class="bg-slate-100 border-t-2 border-gray-300 font-extrabold text-pkd-ink">
-                                <td class="py-3 px-3 border-r border-gray-200 uppercase">TOTAL</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalJml.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalL.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalP.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalDp4.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalBaru.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalLn.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${totalDisabilitas.toLocaleString("id-ID")}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(totalPindah, true)}</td>
-                                <td class="py-3 px-2.5 text-right border-r border-gray-200">${formatAngkaDps(totalMeninggal, true)}</td>
-                                <td class="py-3 px-3 text-right">${totalTotDps.toLocaleString("id-ID")}</td>
-                            </tr>
-                        </tfoot>
+                        <tfoot><tr class="bg-slate-100 border-t-2 border-gray-300 font-extrabold text-pkd-ink"><td class="py-3 px-3">TOTAL</td><td class="py-3 px-3 text-right">${totalJml.toLocaleString("id-ID")}</td><td class="py-3 px-3 text-right">${totalTanpa.toLocaleString("id-ID")}</td><td class="py-3 px-3 text-right">${totalMasalah.toLocaleString("id-ID")}</td></tr></tfoot>
                     </table>
                 </div>
+                <p class="text-[11px] text-pkd-gray mt-3">Catatan: total record DPS tidak otomatis berarti seluruhnya pemilih valid. Kategori validitas mengikuti hasil verifikasi pada data pusat.</p>
             `;
         }
 
@@ -1147,14 +1081,36 @@
             `;
         }
 
+        function labelTps(tpsId) {
+            const t = dataTpsPusat.find(x => String(x.id || "") === String(tpsId));
+            return t ? String(t.nomor || t.no || t.nama || t.label || tpsId) : String(tpsId || "TPS belum ditetapkan");
+        }
         function renderHalamanDaftarHadir() {
-            const daftarTpsUnik = [...new Set(DATA_DPT_SAMPEL.map(w => w.tps))];
-            const listTersaring = DATA_DPT_SAMPEL.filter(w => {
+            if (!petugasAktif) {
+                return `
+                    <div class="mb-6">
+                        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Daftar Hadir Pemilih TPS</h2>
+                        <p class="text-sm text-pkd-gray leading-relaxed">Halaman daftar hadir hanya dapat diakses oleh petugas yang telah masuk menggunakan akun resmi.</p>
+                    </div>
+                    <div class="p-6 sm:p-8 rounded-2xl border border-gray-200 bg-white text-center">
+                        <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3"><span class="text-xl">🔒</span></div>
+                        <div class="font-display font-bold text-base text-pkd-ink mb-2">Login Petugas Diperlukan</div>
+                        <p class="text-xs text-pkd-gray mb-4">Masuk menggunakan username dan password petugas untuk melihat DPT sesuai kewenangan serta mencatat kehadiran ke penyimpanan pusat.</p>
+                        <button type="button" onclick="bukaLoginDaftarHadirPublik()" class="px-5 py-2.5 rounded-xl bg-black text-white text-xs font-bold">Login Petugas</button>
+                    </div>
+                `;
+            }
+            const daftarDpt = dptPusat.map(w => ({
+                ...w, nik: w.record_key || w.nik,
+                tps: labelTps(w.tpsId)
+            }));
+            const daftarTpsUnik = [...new Set(daftarDpt.map(w => w.tps))];
+            const listTersaring = daftarDpt.filter(w => {
                 const cocokTps = filterTpsDaftarHadir === "SEMUA" || w.tps === filterTpsDaftarHadir;
                 const q = filterCariDaftarHadir.trim().toLowerCase();
                 const cocokCari = !q ||
                     w.nama.toLowerCase().includes(q) ||
-                    w.nik.includes(q) ||
+                    String(w.nik).toLowerCase().includes(q) ||
                     w.dusun.toLowerCase().includes(q) ||
                     w.tps.toLowerCase().includes(q);
                 return cocokTps && cocokCari;
@@ -1232,14 +1188,15 @@
             `;
         }
 
-        function simpanCatatanPemilih(nik) {
-            const inputEl = document.getElementById(`catatan-${nik}`);
+        async function simpanCatatanPemilih(recordKey) {
+            if (!petugasAktif) { bukaLoginDaftarHadirPublik(); return; }
+            const inputEl = document.getElementById(`catatan-${recordKey}`);
             if (!inputEl) return;
-            catatanPemilihMap[nik] = inputEl.value.trim();
             try {
-                localStorage.setItem(STORAGE_CATATAN_KEY, JSON.stringify(catatanPemilihMap));
-            } catch (_) {}
-            tampilkanToast("Catatan pemilih berhasil disimpan.");
+                await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"note_save",dpt_record_key:recordKey,catatan:inputEl.value.trim()}) });
+                tampilkanToast("Catatan tersimpan di penyimpanan pusat.");
+                inputEl.value = "";
+            } catch(e) { tampilkanToast(e.message); }
         }
 
         function ubahFilterDaftarHadir() {
@@ -1262,17 +1219,15 @@
             }
         }
 
-        function toggleStatusHadir(nik) {
-            if (!petugasAktif) {
-                bukaLoginDaftarHadirPublik();
-                return;
-            }
-            statusHadirMap[nik] = !statusHadirMap[nik];
+        async function toggleStatusHadir(recordKey) {
+            if (!petugasAktif) { bukaLoginDaftarHadirPublik(); return; }
+            const next = !statusHadirMap[recordKey];
             try {
-                localStorage.setItem(STORAGE_HADIR_KEY, JSON.stringify(statusHadirMap));
-            } catch (_) {}
-            bukaHalamanPublik("daftarhadir");
-            tampilkanToast(statusHadirMap[nik] ? "Kehadiran pemilih dicatat." : "Status kehadiran dibatalkan.");
+                await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"attendance_set",dpt_record_key:recordKey,hadir:next}) });
+                statusHadirMap[recordKey] = next;
+                bukaHalamanPublik("daftarhadir");
+                tampilkanToast(next ? "Kehadiran tersimpan di pusat." : "Kehadiran dibatalkan di pusat.");
+            } catch(e) { tampilkanToast(e.message); }
         }
 
         // =========================================================================
@@ -1292,26 +1247,33 @@
 
         document.getElementById("backdropLoginPetugas").addEventListener("click", tutupModalPetugas);
 
-        document.getElementById("formLoginPetugas").addEventListener("submit", (e) => {
+        document.getElementById("formLoginPetugas").addEventListener("submit", async (e) => {
             e.preventDefault();
             const username = document.getElementById("inputUsernamePetugas").value.trim();
-            const pin = document.getElementById("inputPinPetugas").value.trim();
-            if (pin === "2026" || pin.length >= 4) {
-                petugasAktif = username;
+            const password = document.getElementById("inputPinPetugas").value;
+            try {
+                const result = await panggilApi(LOGIN_URL, { method:"POST", token:SUPABASE_KEY, body:JSON.stringify({action:"login",username,password}) });
+                tokenPetugas = result.token;
+                try { sessionStorage.setItem(SESSION_KEY, tokenPetugas); } catch (_) {}
+                petugasAktif = result.petugas.nama;
+                await muatDptPusat();
+                await muatKehadiranPusat();
                 tutupModalPetugas();
                 perbaruiTombolPetugasHeader();
-                bukaHalamanPublik("daftarhadir");
-                tampilkanToast(`Berhasil masuk sebagai ${username}`);
-            } else {
-                tampilkanToast("PIN tidak valid. Gunakan PIN 2026.");
-            }
+                await bukaHalamanPublik("daftarhadir");
+                tampilkanToast("Berhasil masuk sebagai " + result.petugas.nama);
+            } catch(err) { tampilkanToast(err.message); }
         });
 
-        function logoutPetugas() {
-            petugasAktif = null;
+        async function logoutPetugas() {
+            try {
+                if (tokenPetugas) await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"logout"}) });
+            } catch (e) { console.warn("Penutupan sesi:", e.message); }
+            petugasAktif = null; tokenPetugas = ""; dptPusat = []; statusHadirMap = {};
+            try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
             perbaruiTombolPetugasHeader();
             bukaHalamanPublik("daftarhadir");
-            tampilkanToast("Anda telah keluar dari mode Petugas KPPS.");
+            tampilkanToast("Sesi petugas telah diakhiri.");
         }
 
         function perbaruiTombolPetugasHeader() {
@@ -1405,8 +1367,10 @@
             }, 3000);
         }
 
-        window.addEventListener("DOMContentLoaded", () => {
+        window.addEventListener("DOMContentLoaded", async () => {
             renderKartuPolling();
+            try { await muatDataPublik(); } catch (e) { console.error("Data publik:", e); }
+            await pulihkanSesiPetugas();
             sinkronkanRekap();
         });
     </script>
