@@ -277,8 +277,11 @@ Deno.serve(async (req: Request) => {
       let query = db.from("pilkades_operational_data")
         .select("record_key, data, version, is_deleted, updated_by, updated_at", { count: "exact" })
         .eq("dataset_key", dataset);
+      // Secara default hanya kirim record aktif. Tombstone tetap tersedia khusus
+      // untuk operasi sinkronisasi Panitia yang secara eksplisit memintanya.
+      const includeDeleted = body.include_deleted === true && isAdminPanitia;
+      if (!includeDeleted || isKpps) query = query.eq("is_deleted", false);
       if (isKpps && assignedTpsId) {
-        query = query.eq("is_deleted", false);
         if (dataset === "daftar_tps") query = query.eq("record_key", assignedTpsId);
         else if (dataset !== "data_calon") query = query.contains("data", { tpsId: assignedTpsId });
       }
