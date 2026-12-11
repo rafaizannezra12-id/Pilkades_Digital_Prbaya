@@ -5887,7 +5887,7 @@ window.qcMuatDataCalonQuickCount = async function(){
     '#d46f83'
   ];
   // Angka ini hanya data ilustrasi, bukan hasil pemilihan.
-  const suaraSimulasi = [524,437,287,0,0];
+  const suaraSimulasi = [0,0,0,0,0];
   const hasil = await Promise.all(daftar.map(async (c,index)=>{
     const media = await calonAmbilMedia(c.id + ':foto');
     const fotoUrl = media && media.blob
