@@ -1044,6 +1044,15 @@
 
         function renderHalamanRekapDps() {
             const rekap = dataDpsPusat || {};
+            if (rekap.snapshot_ready === false) {
+                return `
+                    <div class="mb-6">
+                        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Rekapitulasi Daftar Pemilih Sementara (DPS)</h2>
+                        <p class="text-sm text-pkd-gray leading-relaxed">Rekap hasil perbaikan sedang disiapkan dari penyimpanan pusat Hasil Pendataan. Angka akan ditampilkan setelah snapshot awal tersimpan.</p>
+                    </div>
+                    <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Data rekap belum tersedia. Silakan buka aplikasi Panitia setelah pembaruan diterapkan agar hasil pendataan tersimpan sebagai sumber rekap publik.</div>
+                `;
+            }
             const perDusun = (Array.isArray(rekap.per_dusun) ? rekap.per_dusun : [])
                 .filter(row => String(row.nama || "").trim().toLowerCase() !== "tidak diketahui");
 
