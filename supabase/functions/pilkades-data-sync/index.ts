@@ -153,11 +153,15 @@ Deno.serve(async (req: Request) => {
         .order("changed_at", { ascending: false })
         .limit(200);
       if (heartbeatError) return reply({ error: "Gagal membaca status aktif petugas." }, 500);
-      const latestByPetugas = new Map<string, any>();
+      const heartbeatByPetugas = new Map<string, any[]>();
       (heartbeats || []).forEach((row: any) => {
         const id = String(row.changed_by || "");
-        if (id && !latestByPetugas.has(id)) latestByPetugas.set(id, row);
+        if (!id) return;
+        if (!heartbeatByPetugas.has(id)) heartbeatByPetugas.set(id, []);
+        heartbeatByPetugas.get(id)!.push(row);
       });
+      const latestByPetugas = new Map<string, any>();
+      heartbeatByPetugas.forEach((rows, id) => { if (rows.length) latestByPetugas.set(id, rows[0]); });
       const activeIds = Array.from(latestByPetugas.keys());
       const { data: activeActors, error: activeActorError } = activeIds.length
         ? await db.from("petugas").select("id,nama,peran,mode,wilayah,status").in("id", activeIds)
@@ -169,10 +173,19 @@ Deno.serve(async (req: Request) => {
         const lastSeen = new Date(heartbeat.changed_at).getTime();
         const isActive = Number.isFinite(lastSeen) && now - lastSeen <= 120000 &&
           String(actor.status || "").trim().toLowerCase() === "aktif";
+        const trail = heartbeatByPetugas.get(String(actor.id)) || [];
+        let startedAt = lastSeen;
+        for (let i = 1; i < trail.length; i++) {
+          const previous = new Date(trail[i - 1].changed_at).getTime();
+          const current = new Date(trail[i].changed_at).getTime();
+          if (!Number.isFinite(previous) || !Number.isFinite(current) || previous - current > 120000) break;
+          startedAt = current;
+        }
         return {
           id: actor.id, nama: actor.nama, peran: actor.peran, mode: actor.mode,
           wilayah: actor.wilayah, status: isActive ? "Aktif" : "Tidak aktif",
           last_seen: heartbeat.changed_at,
+          duration_minutes: isActive ? Math.max(0, Math.floor((lastSeen - startedAt) / 60000)) : 0,
         };
       }).filter((actor: any) => actor.status === "Aktif");
       return reply({
