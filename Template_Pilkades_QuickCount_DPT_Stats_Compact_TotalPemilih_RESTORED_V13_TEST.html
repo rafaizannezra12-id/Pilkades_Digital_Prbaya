@@ -1259,6 +1259,12 @@ document.addEventListener('visibilitychange',function(){
 });
 window.addEventListener('online',function(){if(modeKppsAktif())kirimHeartbeatKpps();});
 window.addEventListener('pilkades:page-changed',function(){if(modeKppsAktif())kirimHeartbeatKpps();});
+window.addEventListener('pilkadesSessionReady',function(){
+  if(modeKppsAktif()){
+    mulaiHeartbeatKpps();
+    kirimHeartbeatKpps();
+  }
+});
 var __panitiaActivityRefreshTimer=setInterval(function(){if(mode==='office'&&page==='Dashboard Monitoring')dashboardMuatAktivitas();},30000);
 async function logAktivitasMuat(){
   const host=document.getElementById('logAktivitasDaftar');if(!host)return;
