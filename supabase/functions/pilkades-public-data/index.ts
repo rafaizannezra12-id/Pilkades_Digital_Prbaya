@@ -101,6 +101,57 @@ Deno.serve(async (req: Request) => {
       return reply({ ok: true, records, total_match: count || 0, limit: 15 });
     }
 
+    // Public read-only attendance roster. It returns names, dusun and TPS only;
+    // full NIK and all write operations remain inaccessible to anonymous visitors.
+    if (action === "attendance_public_list") {
+      const limit = Math.min(500, Math.max(1, Number(params.get("limit") || 500)));
+      const offset = Math.max(0, Number(params.get("offset") || 0));
+      const { data: rows, error, count } = await db.from("pilkades_operational_data")
+        .select("record_key,data", { count: "exact" })
+        .eq("dataset_key", "dpt_aktif").eq("is_deleted", false)
+        .order("record_key", { ascending: true }).range(offset, offset + limit - 1);
+      if (error) {
+        console.error("Public attendance roster:", error.message);
+        return reply({ error: "Gagal membaca daftar pemilih." }, 500);
+      }
+      const keys = (rows || []).map((row) => String(row.record_key));
+      const tpsIds = [...new Set((rows || []).map((row) => {
+        const d = isObject(row.data) ? row.data : {};
+        return String(d.tpsId || "");
+      }).filter(Boolean))];
+      const [{ data: attendance, error: attendanceError }, { data: tpsRows, error: tpsError }] = await Promise.all([
+        keys.length ? db.from("pilkades_kehadiran_pemilih").select("dpt_record_key,hadir").in("dpt_record_key", keys) : Promise.resolve({ data: [], error: null }),
+        db.from("pilkades_operational_data").select("record_key,data")
+          .eq("dataset_key", "daftar_tps").eq("is_deleted", false).limit(100),
+      ]);
+      if (attendanceError || tpsError) {
+        console.error("Public attendance references:", attendanceError?.message || tpsError?.message);
+        return reply({ error: "Gagal membaca status kehadiran atau referensi TPS." }, 500);
+      }
+      const hadirByKey = new Map<string, boolean>();
+      for (const item of attendance || []) hadirByKey.set(String(item.dpt_record_key), item.hadir === true);
+      const tpsById = new Map<string, string>();
+      for (const row of tpsRows || []) {
+        const d = isObject(row.data) ? row.data : {};
+        const id = String(d.id || row.record_key || "");
+        const label = String(d.nomor || d.no || d.nama || d.label || id);
+        if (id) tpsById.set(id, label);
+      }
+      const records = (rows || []).map((row) => {
+        const d = isObject(row.data) ? row.data : {};
+        const key = String(row.record_key);
+        const tpsId = String(d.tpsId || "");
+        return {
+          record_key: key,
+          nama: String(d.nama || ""),
+          dusun: String(d.dusun || ""),
+          tps: tpsById.get(tpsId) || tpsId || "TPS belum ditetapkan",
+          hadir: hadirByKey.get(key) === true,
+        };
+      });
+      return reply({ ok: true, records, total: count || 0, limit, offset });
+    }
+
     const datasets = ["data_calon", "daftar_tps", "quick_count", "dps", "hasil_pendataan", "dpt_aktif"];
     const output: Record<string, unknown> = {};
     for (const dataset of datasets) {
