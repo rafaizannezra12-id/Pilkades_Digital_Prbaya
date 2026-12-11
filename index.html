@@ -589,6 +589,10 @@
             "9e8c4c5f-7c16-4d5c-9a8a-d36774b237ff": "calon-4"
         };
 
+        const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
+        const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
+        let dataRekapPollingTerakhir = null;
+        let pollingSedangMengirim = false;
         let stateCounts = {
             "calon-1": 0,
             "calon-2": 0,
@@ -627,15 +631,9 @@
                 if (match && match.foto) c.foto = match.foto;
             });
             dataTpsPusat = (data.daftar_tps || []).map(x => x.data || {});
-            const quick = data.quick_count || [];
-            const next = { "calon-1":0, "calon-2":0, "calon-3":0, "calon-4":0, "calon-5":0 };
-            quick.forEach(row => {
-                const d = row.data || {};
-                const id = normalisasiCalonId("calon-" + String(d.calon_nomor || "").replace(/^0/,""), "");
-                if (id in next) next[id] += Number(d.suara || 0);
-            });
-            stateCounts = next;
+            // Polling publik memakai Google Apps Script tersendiri, tidak membaca Quick Count.
             renderKartuPolling();
+            sinkronkanRekapPolling();
         }
         async function muatDptPusat() {
             const rows = [];
@@ -681,9 +679,15 @@
             return idStr;
         }
 
-        function ambilPilihanLokal() { return ""; }
+        function ambilPilihanLokal() {
+            try { return localStorage.getItem(STORAGE_CHOICE_KEY) || ""; }
+            catch (_) { return ""; }
+        }
 
-        function simpanPilihanLokal(calonId) { /* polling publik tidak mengunci suara lokal */ }
+        function simpanPilihanLokal(calonId) {
+            try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); }
+            catch (_) {}
+        }
 
         function renderKartuPolling() {
             const grid = document.getElementById("calonPollingGrid");
@@ -709,7 +713,7 @@
                 const suara = stateCounts[c.id] || 0;
                 const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
                 const isSelected = pilihanUser === c.id;
-                const isLocked = true;
+                const isLocked = Boolean(pilihanUser);
 
                 let btnLabel = "Polling tidak aktif";
                 let btnStyle = "bg-black text-white hover:bg-pkd-blue";
@@ -765,48 +769,82 @@
             }
         }
 
-        async function muatRekapJSONP() {
-            try {
-                const result = await panggilApi(PUBLIC_DATA_URL);
-                const counts = {};
-                (result.data?.quick_count || []).forEach(row => {
-                    const d = row.data || {};
-                    const id = normalisasiCalonId("calon-" + String(d.calon_nomor || "").replace(/^0/,""), "");
-                    if (id) counts[id] = (counts[id] || 0) + Number(d.suara || 0);
-                });
-                return { ok:true, counts };
-            } catch (e) { console.error(e); return null; }
+        function muatRekapPollingJSONP() {
+            return new Promise((resolve) => {
+                const callbackName = "__pilkadesPollingCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+                const script = document.createElement("script");
+                const timer = setTimeout(() => { cleanup(); resolve(null); }, 7000);
+                function cleanup() {
+                    clearTimeout(timer);
+                    try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                }
+                window[callbackName] = (payload) => { cleanup(); resolve(payload); };
+                script.src = POLL_ENDPOINT + "?callback=" + encodeURIComponent(callbackName) + "&t=" + Date.now();
+                script.async = true;
+                script.onerror = () => { cleanup(); resolve(null); };
+                document.body.appendChild(script);
+            });
         }
 
-        async function sinkronkanRekap() {
+        async function sinkronkanRekapPolling() {
             const badge = document.getElementById("pollSyncBadge");
-            const data = await muatRekapJSONP();
-            if (data && data.ok && data.counts) {
-                const nextCounts = { "calon-1": 0, "calon-2": 0, "calon-3": 0, "calon-4": 0, "calon-5": 0 };
-                Object.keys(data.counts).forEach((k) => {
-                    const cid = normalisasiCalonId(k, "");
-                    if (cid in nextCounts) {
-                        nextCounts[cid] += Number(data.counts[k]) || 0;
-                    }
-                });
-                stateCounts = nextCounts;
-                renderKartuPolling();
-                if (badge) {
-                    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Tersinkron Real-Time`;
-                }
+            const data = await muatRekapPollingJSONP();
+            if (!data || !data.ok || !data.counts) {
+                if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Rekap polling belum dapat dimuat';
+                return;
             }
+            dataRekapPollingTerakhir = data;
+            const nextCounts = { "calon-1":0, "calon-2":0, "calon-3":0, "calon-4":0, "calon-5":0 };
+            Object.keys(data.counts).forEach((key) => {
+                const id = normalisasiCalonId(key, "");
+                if (id in nextCounts) nextCounts[id] += Number(data.counts[key]) || 0;
+            });
+            stateCounts = nextCounts;
+            renderKartuPolling();
+            if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Tersinkron ke Server Polling';
+        }
+
+        async function kirimSuaraPolling(calon) {
+            try {
+                await fetch(POLL_ENDPOINT, {
+                    method: "POST",
+                    mode: "no-cors",
+                    redirect: "follow",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({
+                        calonId: calon.id,
+                        calonNama: calon.nama,
+                        src: "web-polling",
+                        ua: navigator.userAgent
+                    })
+                });
+            } catch (error) {
+                console.error("Gagal mengirim suara polling:", error);
+            }
+            setTimeout(sinkronkanRekapPolling, 1000);
         }
 
         async function pilihCalonPolling(calonId) {
+            if (pollingSedangMengirim) return;
             if (ambilPilihanLokal()) {
-                tampilkanToast("Anda sudah memberikan suara pada perangkat ini.");
+                tampilkanToast("Anda sudah memberikan pilihan polling pada perangkat ini.");
+                renderKartuPolling();
                 return;
             }
             const calon = DAFTAR_CALON.find(c => c.id === calonId);
             if (!calon) return;
-
-            tampilkanToast("Polling publik tidak aktif pada halaman ini. Hasil resmi hanya berasal dari rekapitulasi TPS.");
-            return;
+            pollingSedangMengirim = true;
+            simpanPilihanLokal(calon.id);
+            renderKartuPolling();
+            tampilkanToast("Pilihan polling Anda sedang dikirim.");
+            try {
+                await kirimSuaraPolling(calon);
+                tampilkanToast("Pilihan polling berhasil dikirim. Pilihan pada perangkat ini telah dikunci.");
+            } finally {
+                pollingSedangMengirim = false;
+                renderKartuPolling();
+            }
         }
 
         // =========================================================================
