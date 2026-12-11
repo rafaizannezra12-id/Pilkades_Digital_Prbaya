@@ -91,6 +91,7 @@ jk_rows as (
   from base group by jk order by jk
 )
 select jsonb_build_object(
+  'snapshot_ready', summary.total_record > 0,
   'total_record', summary.total_record,
   'tanpa_alasan', summary.total_record,
   'bermasalah', 0,
