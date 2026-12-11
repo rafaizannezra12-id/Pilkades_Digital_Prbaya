@@ -6266,6 +6266,28 @@ function monitoringPenghitunganHtml(){
       </div>
     </div>
   </div>`;
+  const jumlahSuaraSahPanel=(window.qcCandidatesOverride||[]).reduce((total,x)=>total+Math.max(0,Number(window.qcSuaraCalon[x[0]])||0),0);
+  const jumlahSuaraTidakSahPanel=Math.max(0,Number(window.qcSuaraCalon['TIDAK_SAH'])||0);
+  const jumlahTotalSuaraPanel=jumlahSuaraSahPanel+jumlahSuaraTidakSahPanel;
+  const dataKehadiranPanel=typeof rekapKehadiranHitungTPS==='function'
+    ? rekapKehadiranHitungTPS(tpsId)
+    : null;
+  const jumlahHadirPanel=dataKehadiranPanel&&dataKehadiranPanel.totalHadir!==null&&dataKehadiranPanel.totalHadir!==undefined
+    ? Number(dataKehadiranPanel.totalHadir)
+    : null;
+  const koreksiPanel=jumlahHadirPanel===null?null:jumlahTotalSuaraPanel-jumlahHadirPanel;
+  const formatPanel=n=>n===null||n===undefined?'—':Number(n).toLocaleString('id-ID');
+  const panelTotalSuara=`<div style="grid-column:span 2;align-self:stretch;min-width:0;border:1px solid #cbd8e8;border-radius:12px;background:#fff;box-shadow:0 3px 10px rgba(30,64,110,.08);padding:12px 14px">
+    <div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#24466f;margin-bottom:8px">TOTAL SUARA TPS</div>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:7px 12px;font-size:12px;line-height:1.35">
+      <span style="color:#526783">Jml Suara Sah :</span><strong style="color:#172b4d;text-align:right">${formatPanel(jumlahSuaraSahPanel)}</strong>
+      <span style="color:#526783">Jml Suara Tdk sah/batal :</span><strong style="color:#172b4d;text-align:right">${formatPanel(jumlahSuaraTidakSahPanel)}</strong>
+      <span style="color:#526783">Total Suara sah + tdk sah/batal :</span><strong style="color:#172b4d;text-align:right">${formatPanel(jumlahTotalSuaraPanel)}</strong>
+      <span style="color:#526783">(Total Pemilih Hadir) :</span><strong style="color:#172b4d;text-align:right">${formatPanel(jumlahHadirPanel)}</strong>
+      <span style="color:#526783;font-weight:800">Koreksi :</span><strong style="text-align:right;color:${koreksiPanel===null?'#64748b':koreksiPanel===0?'#15803d':'#dc2626'}">${koreksiPanel===null?'—':(koreksiPanel>0?'+':'')+formatPanel(koreksiPanel)}</strong>
+    </div>
+    <div style="font-size:10px;color:#718096;margin-top:8px">Koreksi = total suara dikurangi total pemilih hadir.</div>
+  </div>`;
   const panelFotoCalon=calonFotoCards
     ? `<div style="margin-top:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:9px">
@@ -6275,7 +6297,7 @@ function monitoringPenghitunganHtml(){
             CLEAR SEMUA CALON
           </button>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;align-items:start">${calonFotoCards}${panelTidakSah}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;align-items:start">${calonFotoCards}${panelTidakSah}${panelTotalSuara}</div>
       </div>`
     : `<div class="notice" style="margin-top:12px">Data calon sedang dimuat atau belum tersedia di Master Data.</div>`;
   if(status.aktif){
