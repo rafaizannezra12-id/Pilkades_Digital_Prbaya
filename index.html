@@ -1158,15 +1158,6 @@
             const sumberDpt = petugasAktif
                 ? dptPusat.map(w => ({ ...w, nik: w.record_key || w.nik, tps: labelTps(w.tpsId) }))
                 : daftarHadirPublik.map(w => ({ ...w, nik: w.record_key }));
-            if (!petugasAktif && !daftarHadirPublikDimuat) {
-                return `
-                    <div class="mb-6">
-                        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Daftar Hadir Pemilih TPS</h2>
-                        <p class="text-sm text-pkd-gray leading-relaxed">Pantau rekap kehadiran pemilih berdasarkan TPS atau pencarian nama/NIK.</p>
-                    </div>
-                    <div class="p-6 rounded-2xl border border-gray-200 bg-white text-center text-sm text-pkd-gray">Memuat daftar hadir dari penyimpanan pusat...</div>
-                `;
-            }
             const daftarDpt = sumberDpt;
             const daftarTpsUnik = [...new Set(daftarDpt.map(w => w.tps))];
             const listTersaring = daftarDpt.filter(w => {
@@ -1245,7 +1236,7 @@
                         `;
                     }).join("") : `
                         <div class="p-6 rounded-2xl border border-gray-200 text-center text-xs text-pkd-gray">
-                            Tidak ada data daftar hadir yang sesuai dengan filter TPS atau kata kunci pencarian.
+                            Data daftar hadir belum tersedia dari mode Panitia. Form pencarian dan filter TPS tetap dapat digunakan.
                         </div>
                     `}
                 </div>
