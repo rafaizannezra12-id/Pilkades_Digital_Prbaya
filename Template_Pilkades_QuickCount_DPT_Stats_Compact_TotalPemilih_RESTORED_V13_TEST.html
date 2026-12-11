@@ -1346,19 +1346,24 @@ async function saveDptData(){
   }
 }
 function dptUrutanInduk(data){
-  // Ini satu aturan urutan resmi yang dipakai DPT Induk Panitia dan KPPS.
-  // Nomor urut tersimpan didahulukan; data lama tanpa nomor urut mempertahankan
-  // posisi aslinya dalam daftar pusat (stable sort).
+  // Urutan daftar gabungan mengikuti urutan hasil Generate, bukan nomor lokal TPS.
   return (Array.isArray(data)?data:[]).map((record,index)=>({record,index}))
     .sort((a,b)=>{
-      const ua=Number(a.record&&a.record.urutanDpt);
-      const ub=Number(b.record&&b.record.urutanDpt);
-      const va=Number.isFinite(ua)&&ua>0;
-      const vb=Number.isFinite(ub)&&ub>0;
+      const ua=Number(a.record&&(a.record.urutanGlobalDpt||a.record.urutanSumberDpt));
+      const ub=Number(b.record&&(b.record.urutanGlobalDpt||b.record.urutanSumberDpt));
+      const va=Number.isFinite(ua)&&ua>0,vb=Number.isFinite(ub)&&ub>0;
       if(va&&vb&&ua!==ub)return ua-ub;
       if(va!==vb)return va?-1:1;
       return a.index-b.index;
     }).map(item=>item.record);
+}
+function dptNomoriPerTPS(records){
+  const hitung=Object.create(null);
+  return (Array.isArray(records)?records:[]).map(function(record){
+    const key=String(record&&record.tpsId||'').trim();
+    hitung[key]=(hitung[key]||0)+1;
+    return Object.assign({},record,{_nomorTps:hitung[key]});
+  });
 }
 function daftarDptUntukTPS(tpsId){
   if(!loadDptData())return null;
@@ -2544,7 +2549,7 @@ function dptTabelHTML(records,showActions,showKppsColumns,nomorAwal=0){
     const aksi=showActions?`<button class="btn soft" onclick="dptBukaKoreksi('${dptEscape(r.id)}')">Ajukan Koreksi</button>`:'';
     const searchText=[r.nik,r.nama,r.alamat,r.dusun].filter(Boolean).join(' ').toLowerCase();
     /* MASTER_DPT_ABSENSI_COLOR_KPPS_ONLY */ const rowHtml = `<tr class="${(showKppsColumns&&r.absensi==="Hadir")?"dpt-row-hadir":""}" data-search="${dptEscape(searchText)}" style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff;":""}">
-      <td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${dptEscape(dptLabelTps(r.tpsId))}</td><td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${nomorAwal+i+1}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td>
+      <td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${dptEscape(dptLabelTps(r.tpsId))}</td><td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${(Number(r._nomorTps)>0?r._nomorTps:(Number(r.urutanDpt)>0?r.urutanDpt:nomorAwal+i+1))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td>
       <td>${dptEscape(r.tempatLahir)}</td><td>${dptEscape(dptFormatTanggal(tgl))}</td><td>${dptUsia(tgl)}</td><td>${dptEscape(alamat)}</td>
       <td>${dptEscape(r.jenisKelamin)}</td><td>${dptStatusFlag(r,'K')}</td><td>${dptStatusFlag(r,'JD')}</td><td>${dptStatusFlag(r,'BK')}</td>
       <td>${dptEscape(r.rt)}</td><td>${dptEscape(r.rw)}</td><td>${dptEscape(r.disabilitas||'')}</td><td>${dptEscape(showKppsColumns ? ((String(r.id).startsWith("DPTB-") || String(r.jenisData||"").toLowerCase()==="dptb") ? "DPTb" : "DPT") : (r.ket||r.keterangan||""))}${!showKppsColumns&&aksi?'<div style="margin-top:6px">'+aksi+'</div>':''}</td>${showKppsColumns&&showActions?'<td>'+(aksi||'&mdash;')+'</td><td><select class="dpt-absensi-select" data-id="'+dptEscape(r.id)+'" onchange="dptUbahAbsensi(this)" '+(r.absensi==="Hadir"&&(!r.absensiKoreksiTerbuka||(Number(r.absensiKunciPada)>0&&Date.now()>=Number(r.absensiKunciPada)))?'disabled title="Absensi Hadir terkunci. Gunakan Ajukan Koreksi untuk perbaikan."':'')+'><option value="Tidak Hadir" '+(r.absensi!=="Hadir"?'selected':'')+'>Tidak Hadir</option><option value="Hadir" '+(r.absensi==="Hadir"?'selected':'')+'>Hadir</option></select></td>':''}
@@ -2595,7 +2600,8 @@ function dptMainRenderPage(){
   const jumlahHalaman=Math.max(1,Math.ceil(hasil.length/state.pageSize));
   state.page=Math.max(0,Math.min(state.page,jumlahHalaman-1));
   const awal=state.page*state.pageSize;
-  const halaman=hasil.slice(awal,awal+state.pageSize).map(item=>item.record);
+  const bernomor=dptNomoriPerTPS(hasil.map(item=>item.record));
+  const halaman=bernomor.slice(awal,awal+state.pageSize);
   host.innerHTML=`<div id="master-dpt-fit">${dptTabelHTML(halaman,false,false,awal)}</div>
     <div id="dptMainPagination">${dptMainPaginationHTML(hasil.length,state.page)}</div>`;
 }
@@ -3674,10 +3680,14 @@ async function dptGenerateKonfirmasi(){
     if(!loadDptData())throw new Error("Data DPT utama belum siap.");
 
     previousDpt=daftarDptData.slice();
-    // Simpan nomor urut sumber secara eksplisit agar Panitia dan KPPS
-    // menampilkan urutan DPT yang sama meskipun urutan hasil query Supabase berubah.
+    // Nomor urut DPT dimulai dari 1 untuk SETIAP TPS, bukan global.
+    // urutanGlobalDpt hanya menjaga urutan daftar gabungan seluruh TPS.
+    var hitungUrutanPerTps=Object.create(null);
     var hasilGenerate=draft.siap.map(function(x,index){
-      return Object.assign({},x,{urutanDpt:index+1});
+      var key=String(x.tpsId||'').trim();
+      if(!key)throw new Error('Ada pemilih hasil pendataan tanpa identitas TPS. Generate DPT dibatalkan.');
+      hitungUrutanPerTps[key]=(hitungUrutanPerTps[key]||0)+1;
+      return Object.assign({},x,{urutanDpt:hitungUrutanPerTps[key],urutanGlobalDpt:index+1});
     });
 
     var ids=new Set();
@@ -3843,7 +3853,7 @@ function tampilkanDPTKpps(){
   const tps=penugasan&&penugasan.tps;
   if(!tps)return '<div class="notice">Penugasan TPS akun KPPS belum terbaca. Data tidak ditampilkan.</div>';
   // KPPS wajib memakai record dan urutan yang sama dengan DPT Induk Panitia.
-  const recordsDpt=tps?daftarDptUntukTPS(tps.id):[];
+  const recordsDpt=tps?dptNomoriPerTPS(daftarDptUntukTPS(tps.id)) : [];
   const recordsDptb=tps
     ?dptbAmbil().filter(x=>String(x.tpsId)===String(tps.id))
     :[];
