@@ -99,7 +99,7 @@
     if (dataset === "dpt_aktif") return replaceCachedDataset(dataset, records, dptActiveMap);
     if (dataset === "dptb") return replaceCachedDataset(dataset, records, dptbMap);
     if (!Array.isArray(records)) throw new Error("Format data tidak valid.");
-    var oldRows = await api.listAll(dataset, { pageSize: 400 });
+    var oldRows = await api.listAll(dataset, { pageSize: 500 });
     var old = new Map();
     oldRows.forEach(function (row) { if (row) old.set(String(row.record_key), row); });
     var next = new Map();
@@ -132,7 +132,7 @@
       var deleted = await api.request({ action: "delete", dataset: dataset, records: removals.slice(j, j + 200) });
       if (deleted.conflict_count) throw new Error("Konflik penghapusan " + dataset + ".");
     }
-    var refreshed = await api.listAll(dataset, { pageSize: 400 });
+    var refreshed = await api.listAll(dataset, { pageSize: 500 });
     unpack(refreshed, dataset);
     return true;
   }
@@ -154,14 +154,14 @@
     var role = String(user && user.peran || "").trim().toLowerCase();
     var isKpps = mode === "kpps" || ["kpps", "ketua kpps", "petugas rekap / quick count"].indexOf(role) >= 0;
     var results = await Promise.all([
-      api.listAll("daftar_tps", { pageSize: 400 }),
-      api.listAll("dptb", { pageSize: 400 }),
-      api.listAll("dpt_aktif", { pageSize: 400 }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 400 }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 400 }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 400 }),
-      api.listAll("quick_count", { pageSize: 400 }),
-      api.listAll("dpt_koreksi", { pageSize: 400 }),
+      api.listAll("daftar_tps", { pageSize: 500 }),
+      api.listAll("dptb", { pageSize: 500 }),
+      api.listAll("dpt_aktif", { pageSize: 500 }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 500 }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 500 }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500 }),
+      api.listAll("quick_count", { pageSize: 500 }),
+      api.listAll("dpt_koreksi", { pageSize: 500 }),
       isKpps ? Promise.resolve(null) : api.get("hasil_pendataan", "current"),
       isKpps ? Promise.resolve(null) : api.get("penugasan_petugas", "current")
     ]);
@@ -232,7 +232,7 @@
   }
   async function saveCorrections(records) {
     if (!Array.isArray(records)) throw new Error("Daftar koreksi tidak valid.");
-    var rows = await api.listAll("dpt_koreksi", { pageSize: 400 });
+    var rows = await api.listAll("dpt_koreksi", { pageSize: 500 });
     var existing = new Map(rows.map(function (row) { return [String(row.record_key), row]; }));
     var user = w.currentUser || w.activeUser || {};
     var isKpps = String(user.mode || "").toLowerCase() === "kpps";
