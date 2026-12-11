@@ -1142,6 +1142,21 @@ function go(p){
     expandedNavGroups.add(mode+'::'+activeGroup[0]);
   }
   try {
+    var centralStore = window.PilkadesCentralOperationalStore;
+    if (mode === "office" && centralStore && typeof centralStore.ensurePageData === "function") {
+      var contentHost = document.getElementById("content");
+      if (contentHost) contentHost.innerHTML = '<div class="notice">Menyiapkan data menu…</div>';
+      centralStore.ensurePageData(p).then(function() {
+        if (page !== p) return;
+        nav();
+        render();
+        if (p === "Kelola Akun Petugas") window.dispatchEvent(new Event("pilkades:render-kelola-akun"));
+      }).catch(function(error) {
+        console.error("Pemuatan data menu:", error);
+        if (page === p && contentHost) contentHost.innerHTML = '<div class="notice">Data menu gagal dimuat: '+String(error.message||error)+'</div>';
+      });
+      return;
+    }
     nav();
     render();
     // Render ulang langsung setiap kali menu Kelola Akun Petugas dipilih.
