@@ -363,10 +363,12 @@ class MainActivity : Activity() {
             item.addView(text(name, 15f, NAVY, true))
             item.addView(text("$nik • ${d.optString("dusun", d.optString("alamat", ""))}", 11f, MUTED), margin(0, 3, 0, 9))
             val action = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            action.addView(text(if (status == "Hadir") "✓ SUDAH HADIR" else "○ BELUM HADIR", 11f, if (status == "Hadir") GREEN else MUTED, true), LinearLayout.LayoutParams(0, -2, 1f))
-            action.addView(button(if (status == "Hadir") "Batalkan" else "Tandai Hadir", if (status == "Hadir") MUTED else GREEN) {
-                updateAttendance(row, if (status == "Hadir") "Tidak Hadir" else "Hadir")
-            })
+            action.addView(text(if (status == "Hadir") "✓ SUDAH HADIR • TERKUNCI" else "○ BELUM HADIR", 11f, if (status == "Hadir") GREEN else MUTED, true), LinearLayout.LayoutParams(0, -2, 1f))
+            if (status != "Hadir") {
+                action.addView(button("Tandai Hadir", GREEN) {
+                    updateAttendance(row, "Hadir")
+                })
+            }
             item.addView(action)
             list.addView(item, margin(0, 0, 0, 9))
         }
