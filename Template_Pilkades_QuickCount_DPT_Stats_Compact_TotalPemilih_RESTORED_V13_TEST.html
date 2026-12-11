@@ -1397,10 +1397,15 @@ function loadDaftarTps(){
 }
 function kppsTPSAktif(){
   loadDaftarTps();
-  let akun=null;
-  try{
-    akun=JSON.parse(localStorage.getItem('pilkades_active_user')||localStorage.getItem('pilkades_session_user')||sessionStorage.getItem('pilkades_active_user')||'null');
-  }catch(e){akun=null;}
+  // Dahulukan identitas sesi yang baru saja lolos autentikasi.
+  // localStorage dapat menyimpan akun lama ketika petugas berganti akun.
+  let akun=window.__pilkadesActiveUser||window.currentUser||window.activeUser||null;
+  if(!akun){
+    try{akun=JSON.parse(sessionStorage.getItem('pilkades_active_user')||'null');}catch(e){akun=null;}
+  }
+  if(!akun){
+    try{akun=JSON.parse(localStorage.getItem('pilkades_active_user')||localStorage.getItem('pilkades_session_user')||'null');}catch(e){akun=null;}
+  }
   const wilayah=String((akun&&(akun.wilayah||akun.tps))||sessionStorage.getItem('pilkades_petugas_tps')||'').trim();
   const cocok=wilayah.match(/TPS\s*0*(\d+)/i);
   if(!cocok)return null;
