@@ -32,6 +32,11 @@ function sanitize(dataset: string, value: unknown) {
   }
   return result;
 }
+function maskNik(value: unknown) {
+  const nik = String(value || "").replace(/\D/g, "");
+  if (nik.length < 8) return "";
+  return nik.slice(0, 4) + "********" + nik.slice(-4);
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -41,6 +46,61 @@ Deno.serve(async (req: Request) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !serviceKey) return reply({ error: "Konfigurasi server belum lengkap." }, 500);
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    const params = new URL(req.url).searchParams;
+    const action = params.get("action") || "";
+
+    // Pencarian DPT publik: wajib memasukkan nama minimal 3 karakter atau
+    // minimal 8 digit awal NIK. NIK lengkap tidak pernah dikirim kembali.
+    if (action === "search_dpt") {
+      const q = (params.get("q") || "").trim();
+      const digits = q.replace(/\D/g, "");
+      if (q.length < 3) return reply({ error: "Masukkan minimal 3 karakter nama atau 8 digit NIK untuk mencari." }, 400);
+      if (digits.length > 0 && digits.length < 8 && digits.length === q.replace(/\s/g, "").length) {
+        return reply({ error: "Pencarian menggunakan NIK harus minimal 8 digit." }, 400);
+      }
+      let query = db.from("pilkades_operational_data")
+        .select("record_key,data,updated_at", { count: "exact" })
+        .eq("dataset_key", "dpt_aktif").eq("is_deleted", false);
+      if (digits.length >= 8 && digits.length === q.replace(/\s/g, "").length) {
+        query = query.ilike("data->>nik", digits + "%");
+      } else {
+        query = query.ilike("data->>nama", "%" + q.replace(/[,%()]/g, " ") + "%");
+      }
+      const { data, error, count } = await query.order("record_key", { ascending: true }).limit(15);
+      if (error) {
+        console.error("DPT search:", error.message);
+        return reply({ error: "Pencarian DPT gagal diproses." }, 500);
+      }
+      const { data: tpsRows, error: tpsError } = await db.from("pilkades_operational_data")
+        .select("record_key,data").eq("dataset_key", "daftar_tps").eq("is_deleted", false).limit(100);
+      if (tpsError) return reply({ error: "Gagal membaca referensi TPS." }, 500);
+      const tpsById = new Map<string, string>();
+      for (const row of tpsRows || []) {
+        const d = isObject(row.data) ? row.data : {};
+        const id = String(d.id || row.record_key || "");
+        const number = String(d.nomor || d.no || "").replace(/^TPS\s*/i, "");
+        const name = String(d.nomor || d.no || (number ? "TPS " + number : d.nama || d.label || ""));
+        if (id) tpsById.set(id, name);
+      }
+      const records = (data || []).map((row) => {
+        const d = isObject(row.data) ? row.data : {};
+        const tpsId = String(d.tpsId || "");
+        return {
+          record_key: row.record_key,
+          nama: String(d.nama || ""),
+          nik_mask: maskNik(d.nik),
+          jk: String(d.jenisKelamin || ""),
+          dusun: String(d.dusun || ""),
+          rt: String(d.rt || ""),
+          rw: String(d.rw || ""),
+          tps: tpsById.get(tpsId) || tpsId,
+          status: String(d.status || ""),
+        };
+      });
+      return reply({ ok: true, records, total_match: count || 0, limit: 15 });
+    }
+
     const datasets = ["data_calon", "daftar_tps", "quick_count", "dps", "hasil_pendataan", "dpt_aktif"];
     const output: Record<string, unknown> = {};
     for (const dataset of datasets) {
@@ -52,7 +112,14 @@ Deno.serve(async (req: Request) => {
         console.error("Public read:", dataset, error.message);
         return reply({ error: "Gagal membaca data publik." }, 500);
       }
-      if (COUNT_ONLY.has(dataset)) {
+      if (dataset === "dps") {
+        const { data: recap, error: recapError } = await db.rpc("pilkades_public_dps_recap");
+        if (recapError) {
+          console.error("DPS recap:", recapError.message);
+          return reply({ error: "Gagal menyusun rekap DPS." }, 500);
+        }
+        output[dataset] = recap || { total_record: count || 0 };
+      } else if (COUNT_ONLY.has(dataset)) {
         output[dataset] = { total_record: count || 0 };
       } else if (dataset === "quick_count") {
         const flattened: Record<string, unknown>[] = [];
@@ -64,11 +131,7 @@ Deno.serve(async (req: Request) => {
             if (!Number.isFinite(countValue) || countValue < 0) continue;
             flattened.push({
               record_key: String(row.record_key) + ":" + nomor,
-              data: {
-                tps_id: value.tpsId,
-                calon_nomor: nomor,
-                suara: countValue,
-              },
+              data: { tps_id: value.tpsId, calon_nomor: nomor, suara: countValue },
               updated_at: row.updated_at,
             });
           }
