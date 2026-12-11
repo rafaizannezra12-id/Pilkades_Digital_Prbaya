@@ -14,7 +14,7 @@
   var dptJurnalRows = [];
   var dptCorrectionsRows = [];
   var quickCountMap = {};
-  var pendataanState = { logs: {}, dp4Baru: [] };
+  var pendataanState = { logs: {}, dp4Baru: [], rows: [] };
   var assignmentState = null;
 
   function stableValue(value) {
@@ -263,7 +263,7 @@
         ? { logs: legacy.logs && typeof legacy.logs === "object" ? legacy.logs : {}, dp4Baru: Array.isArray(legacy.dp4Baru) ? legacy.dp4Baru : [] }
         : { logs: {}, dp4Baru: [] };
     }
-    var logs = {}, dp4Baru = [];
+    var logs = {}, dp4Baru = [], rows = [];
     for (var i = 0; i < Number(manifest.logsChunks || 0); i++) {
       var logPart = records.get("current:v" + String(manifest.generation || "") + ":logs:" + String(i).padStart(5, "0"));
       if (!logPart || !Array.isArray(logPart.entries)) throw new Error("Bagian hasil pendataan log tidak lengkap. Data tidak dimuat sebagian.");
@@ -274,15 +274,21 @@
       if (!dp4Part || !Array.isArray(dp4Part.rows)) throw new Error("Bagian data pemilih baru tidak lengkap. Data tidak dimuat sebagian.");
       dp4Baru.push.apply(dp4Baru, dp4Part.rows);
     }
-    return { logs: logs, dp4Baru: dp4Baru };
+    for (var k = 0; k < Number(manifest.rowsChunks || 0); k++) {
+      var rowsPart = records.get("current:v" + String(manifest.generation || "") + ":rows:" + String(k).padStart(5, "0"));
+      if (!rowsPart || !Array.isArray(rowsPart.rows)) throw new Error("Bagian snapshot hasil akhir tidak lengkap. Data tidak dimuat sebagian.");
+      rows.push.apply(rows, rowsPart.rows);
+    }
+    return { logs: logs, dp4Baru: dp4Baru, rows: rows };
   }
   async function savePendataanChunks(state) {
-    var next = { logs: state && state.logs && typeof state.logs === "object" ? state.logs : {}, dp4Baru: Array.isArray(state && state.dp4Baru) ? state.dp4Baru : [] };
+    var next = { logs: state && state.logs && typeof state.logs === "object" ? state.logs : {}, dp4Baru: Array.isArray(state && state.dp4Baru) ? state.dp4Baru : [], rows: Array.isArray(state && state.rows) ? state.rows : [] };
     var oldRows = await api.listAll("hasil_pendataan", { pageSize: 1 });
     var oldKeys = new Set((oldRows || []).filter(function (r) { return r && !r.is_deleted; }).map(function (r) { return String(r.record_key); }));
     var logEntries = Object.keys(next.logs).map(function (key) { return [key, next.logs[key]]; });
     var logChunks = chunkPendataanItems(logEntries);
     var dp4Chunks = chunkPendataanItems(next.dp4Baru);
+    var rowsChunks = chunkPendataanItems(next.rows);
     var generation = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     var prefix = "current:v" + generation + ":";
     var newKeys = new Set();
@@ -296,10 +302,15 @@
       await api.write("hasil_pendataan", dpKey, { kind: "dp4", rows: dp4Chunks[j] });
       newKeys.add(dpKey);
     }
+    for (var r = 0; r < rowsChunks.length; r++) {
+      var rowsKey = prefix + "rows:" + String(r).padStart(5, "0");
+      await api.write("hasil_pendataan", rowsKey, { kind: "rows", rows: rowsChunks[r] });
+      newKeys.add(rowsKey);
+    }
     // Manifest ditulis terakhir: pembaca hanya menganggap satu versi lengkap sebagai aktif.
     await api.write("hasil_pendataan", "current:manifest", {
       format: "chunks-v1", generation: generation, logsChunks: logChunks.length, dp4Chunks: dp4Chunks.length,
-      logsTotal: logEntries.length, dp4Total: next.dp4Baru.length, savedAt: new Date().toISOString()
+      logsTotal: logEntries.length, dp4Total: next.dp4Baru.length, rowsChunks: rowsChunks.length, rowsTotal: next.rows.length, savedAt: new Date().toISOString()
     });
     newKeys.add("current:manifest");
     for (var k = 0; k < oldRows.length; k++) {
@@ -526,7 +537,7 @@
       saveCorrections: saveCorrections,
       getDptb: function () { return dptbRows.slice(); },
       saveDptb: async function (rows) { await replace("dptb", rows); dptbRows = rows.slice(); return true; },
-      getPendataanState: function () { return { logs: pendataanState.logs, dp4Baru: pendataanState.dp4Baru.slice() }; },
+      getPendataanState: function () { return { logs: pendataanState.logs, dp4Baru: pendataanState.dp4Baru.slice(), rows: (pendataanState.rows || []).slice() }; },
       savePendataanState: async function (state) {
         return savePendataanChunks(state);
       },
