@@ -3631,6 +3631,18 @@ function dptGenerateTutupPreview(){
 }
 
 window.dptGenerateTutupPreview = dptGenerateTutupPreview;
+// ID permanen untuk setiap record DPT hasil generate.
+function buatIdPermanenDPT(terpakai){
+  terpakai = terpakai instanceof Set ? terpakai : new Set();
+  var id = "";
+  do {
+    var acak = window.crypto && typeof window.crypto.randomUUID === "function"
+      ? window.crypto.randomUUID()
+      : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
+    id = "DPT-" + acak;
+  } while (terpakai.has(id));
+  return id;
+}
 window.dptGenerateKonfirmasi = dptGenerateKonfirmasi;
 
 async function dptGenerateKonfirmasi(){
