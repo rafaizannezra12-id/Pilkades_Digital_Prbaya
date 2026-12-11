@@ -1125,7 +1125,7 @@ function setMode(m){
     document.getElementById('avatar').textContent=m==='office'?'AP':'KP';
   }
   nav();render();
-  if(mode==='kpps'&&page==='Dashboard KPPS'&&window.PilkadesSupabaseData){window.PilkadesSupabaseData.logActivityEvent('dashboard_view').catch(function(error){console.warn('Log aktivitas awal KPPS gagal:',error);});}
+  if(mode==='kpps'&&page==='Dashboard KPPS'&&window.PilkadesSupabaseData){window.PilkadesSupabaseData.logActivityEvent('dashboard_view').catch(function(error){console.warn('Log aktivitas awal KPPS gagal:',error);});} mulaiHeartbeatKpps();
 }
 function go(p){
   const active=window.__pilkadesActiveUser||window.currentUser||null;
@@ -1135,7 +1135,7 @@ function go(p){
     return;
   }
   page=p;
-  if(p==='Dashboard KPPS'&&mode==='kpps'&&window.PilkadesSupabaseData){window.PilkadesSupabaseData.logActivityEvent('dashboard_view').catch(function(error){console.warn('Log aktivitas dashboard KPPS gagal:',error);});}
+  if(p==='Dashboard KPPS'&&mode==='kpps'&&window.PilkadesSupabaseData){window.PilkadesSupabaseData.logActivityEvent('dashboard_view').catch(function(error){console.warn('Log aktivitas dashboard KPPS gagal:',error);});kirimHeartbeatKpps();}
   window.dispatchEvent(new CustomEvent('pilkades:page-changed',{detail:{page:p}}));
   const activeGroup=groups.find(([g,items])=>items.some(([n])=>(n==='Data TPS dan Kehadiran'?'Data TPS':n)===p));
   if(activeGroup){
@@ -1202,17 +1202,39 @@ function aktivitasBaris(row){
   const keterangan=aktivitasLabelDataset(row.dataset_key)+' · '+String(row.record_key||'');
   return '<div class="stage"><div class="stageL"><span class="num">◷</span><div><b>'+escapeTpsText(aktivitasLabelAksi(row.action)+' · '+aktivitasLabelDataset(row.dataset_key))+'</b><small>'+escapeTpsText(nama)+' · '+escapeTpsText(peran)+' · '+escapeTpsText(tps)+'</small><small>'+escapeTpsText(keterangan)+' · '+escapeTpsText(aktivitasWaktu(row.changed_at))+'</small></div></div></div>';
 }
+function aktivitasPetugasAktif(rows){
+  if(!rows.length)return '<div class="notice">Belum ada petugas yang mengirim sinyal aktif dalam 2 menit terakhir.</div>';
+  return '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'+rows.map(function(p){
+    const lokasi=p.wilayah||'Pusat';
+    return '<div class="notice" style="margin:0;flex:1 1 220px;border-color:#b7e4ca;background:#f0fdf4"><b style="color:#16834a">● AKTIF</b><br><b>'+escapeTpsText(p.nama||'Petugas')+'</b><br><small>'+escapeTpsText(p.peran||'Petugas')+' · '+escapeTpsText(lokasi)+'</small><br><small>Terakhir terdeteksi '+escapeTpsText(aktivitasWaktu(p.last_seen))+'</small></div>';
+  }).join('')+'</div>';
+}
 async function dashboardMuatAktivitas(){
   const host=document.getElementById('dashboardAktivitasLista');if(!host)return;
   try{
     const result=await window.PilkadesSupabaseData.listActivity({limit:8});
     if(!document.getElementById('dashboardAktivitasLista'))return;
     const rows=Array.isArray(result.records)?result.records:[];
-    host.innerHTML=rows.length?rows.map(aktivitasBaris).join(''):'<div class="notice">Belum ada perubahan operasional yang tercatat.</div>';
+    const active=Array.isArray(result.active_petugas)?result.active_petugas:[];
+    host.innerHTML='<b style="display:block;margin:0 0 8px">Petugas sedang aktif ('+active.length+')</b>'+aktivitasPetugasAktif(active)+'<b style="display:block;margin:8px 0">Aktivitas Terbaru</b>'+(rows.length?rows.map(aktivitasBaris).join(''):'<div class="notice">Belum ada perubahan operasional terbaru.</div>');
   }catch(error){
     host.innerHTML='<div class="notice">Riwayat aktivitas gagal dimuat: '+escapeTpsText(error.message||error)+'</div>';
   }
 }
+var __kppsHeartbeatTimer=null;
+function kirimHeartbeatKpps(){
+  if(mode!=='kpps'||!window.PilkadesSupabaseData||document.visibilityState==='hidden')return;
+  window.PilkadesSupabaseData.logActivityEvent('heartbeat').catch(function(error){console.warn('Heartbeat KPPS gagal:',error);});
+}
+function mulaiHeartbeatKpps(){
+  if(__kppsHeartbeatTimer)clearInterval(__kppsHeartbeatTimer);
+  if(mode!=='kpps')return;
+  kirimHeartbeatKpps();
+  __kppsHeartbeatTimer=setInterval(kirimHeartbeatKpps,45000);
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible'&&mode==='kpps')kirimHeartbeatKpps();
+});
 async function logAktivitasMuat(){
   const host=document.getElementById('logAktivitasDaftar');if(!host)return;
   host.innerHTML='<div class="notice">Memuat riwayat aktivitas…</div>';
