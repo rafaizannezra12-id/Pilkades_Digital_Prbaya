@@ -117,7 +117,7 @@
       await replaceCachedDataset(dataset, records, dptActiveMap);
       // Verifikasi hasil akhir dari server. Jangan laporkan sukses jika masih ada
       // record lama, ada record hilang, atau isi data tidak sama dengan hasil generate.
-      var verifiedRows = await api.listAll("dpt_aktif", { pageSize: 500 });
+      var verifiedRows = await api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow });
       var verified = new Map();
       (verifiedRows || []).forEach(function(row) {
         if (row && !row.is_deleted && row.data && typeof row.data === "object") {
