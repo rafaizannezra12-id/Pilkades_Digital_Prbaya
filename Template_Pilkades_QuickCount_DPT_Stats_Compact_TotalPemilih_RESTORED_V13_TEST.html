@@ -9914,3 +9914,90 @@ async function handlePageSave(pageKey, shouldClose){
 <script src="pilkades-supabase-data.js?v=20261211-fastload1" defer></script>
 <script src="pilkades-supabase-media.js?v=20261211-media1" defer></script>
 <script src="pilkades-central-operational-store.js?v=20261211-fastload1" defer></script>
+
+
+<script>
+// PILKADES_LOGOUT_FROM_MAIN_APP_V22
+// Save & Close dari aplikasi utama juga harus benar-benar mengakhiri sesi,
+// bukan hanya membuka index.html sementara token lama masih tersimpan.
+(function installLogoutFromMainAppV22(){
+  const LOGIN_URL = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username";
+  const SUPABASE_KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
+
+  window.aksiSimpanV15 = async function(tutupSetelahSimpan){
+    try {
+      if (typeof simpanDataHalaman === "function") {
+        const hasilSimpan = await simpanDataHalaman("halaman_aktif");
+        if (hasilSimpan === false) return;
+      }
+
+      const jam = new Date().toLocaleTimeString("id-ID", {
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+      window.__savedTimeV15 = jam;
+      const label = document.getElementById("statusSimpanV15");
+      if (label) label.textContent = "Tersimpan pukul " + jam;
+
+      if (!tutupSetelahSimpan) {
+        if (typeof toast === "function") toast("Perubahan berhasil disimpan.");
+        return;
+      }
+
+      const token =
+        sessionStorage.getItem("pilkades_session_token") ||
+        sessionStorage.getItem("pilkades_petugas_session_v1") ||
+        "";
+
+      // Cabut sesi di Supabase sebelum meninggalkan aplikasi.
+      if (token) {
+        try {
+          await fetch(LOGIN_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": SUPABASE_KEY,
+              "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify({ action: "logout" }),
+            cache: "no-store"
+          });
+        } catch (err) {
+          console.warn("Pencabutan sesi saat Save & Close:", err);
+        }
+      }
+
+      // Hapus seluruh penanda sesi agar bootAkun() tidak dapat memulihkan akun lama.
+      [
+        "pilkades_session_token",
+        "pilkades_petugas_session_v1",
+        "pilkades_active_user"
+      ].forEach(key => {
+        try { sessionStorage.removeItem(key); } catch (_) {}
+      });
+      [
+        "pilkades_active_user",
+        "pilkades_session_user",
+        "pilkades_logged_in"
+      ].forEach(key => {
+        try { localStorage.removeItem(key); } catch (_) {}
+      });
+
+      window.currentUser = null;
+      window.activeUser = null;
+      window.__pilkadesActiveUser = null;
+
+      if (typeof toast === "function") {
+        toast("Perubahan disimpan. Sesi petugas telah diakhiri.");
+      }
+      const tujuan = new URL("index.html", window.location.href);
+      window.location.replace(tujuan.href);
+    } catch (err) {
+      if (typeof toast === "function") {
+        toast("Gagal menyimpan: " + (err && err.message ? err.message : err));
+      } else {
+        console.error("Save & Close:", err);
+      }
+    }
+  };
+})();
+</script>
