@@ -1,2082 +1,1378 @@
-﻿<!DOCTYPE html>
-<html lang="id">
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="icon" type="image/svg+xml" href="/Pilkades_Digital_Prbaya/favicon.svg">
-  <title>SI-PILKADES PRINGGABAYA 2026-2027 — Portal Informasi & Layanan Pemilih</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --pk-dark: #091326;
-      --pk-navy: #12264a;
-      --pk-crimson: #8b1e4b;
-      --pk-rose: #c8285c;
-      --pk-gold: #fbbf24;
-      --pk-emerald: #10b981;
-      --pk-text: #0f172a;
-      --pk-muted: #64748b;
-      --pk-bg: #f8fafc;
-      --pk-card: #ffffff;
-      --pk-border: #e2e8f0;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    body {
-      margin: 0;
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: var(--pk-bg);
-      color: var(--pk-text);
-      -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
-    }
-
-    /* Navbar */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: rgba(9, 19, 38, 0.88);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-      color: #ffffff;
-    }
-
-    .topbar-inner {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 11px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .brand-badge {
-      width: 36px;
-      height: 36px;
-      border-radius: 11px;
-      background: linear-gradient(135deg, var(--pk-rose), var(--pk-gold));
-      color: #ffffff;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 1rem;
-      flex-shrink: 0;
-    }
-
-    .brand-title {
-      margin: 0;
-      font-size: 0.88rem;
-      font-weight: 800;
-      letter-spacing: -0.01em;
-      line-height: 1.2;
-    }
-
-    .brand-sub {
-      margin: 2px 0 0;
-      font-size: 0.7rem;
-      color: rgba(255, 255, 255, 0.75);
-      line-height: 1.2;
-    }
-
-    .nav-desktop {
-      display: none;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .nav-btn {
-      border: 0;
-      background: transparent;
-      color: rgba(255, 255, 255, 0.82);
-      font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 600;
-      padding: 7px 11px;
-      border-radius: 9px;
-      cursor: pointer;
-    }
-
-    .nav-btn:hover,
-    .nav-btn.active {
-      background: rgba(255, 255, 255, 0.14);
-      color: #ffffff;
-    }
-
-    .btn-petugas {
-      border: 1px solid rgba(251, 191, 36, 0.5);
-      background: rgba(251, 191, 36, 0.16);
-      color: #fef08a;
-      border-radius: 11px;
-      padding: 8px 12px;
-      font-family: inherit;
-      font-size: 0.74rem;
-      font-weight: 700;
-      line-height: 1.15;
-      text-align: center;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    /* Section 1: Hero Banner */
-    .hero-banner {
-      position: relative;
-      color: #ffffff;
-      padding: 36px 18px 46px;
-      background:
-        repeating-linear-gradient(
-          -32deg,
-          rgba(255, 255, 255, 0.03) 0px,
-          rgba(255, 255, 255, 0.03) 2px,
-          transparent 2px,
-          transparent 14px
-        ),
-        radial-gradient(circle at 82% 18%, rgba(251, 191, 36, 0.22), transparent 40%),
-        linear-gradient(135deg, #2d0b28 0%, #7d1747 48%, #162447 100%);
-      text-align: center;
-      overflow: hidden;
-    }
-
-    .hero-container {
-      max-width: 820px;
-      margin: 0 auto;
-      position: relative;
-      z-index: 2;
-    }
-
-    .hero-pill {
-      display: inline-block;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      font-size: 0.68rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-    }
-
-    .hero-heading {
-      margin: 16px 0 10px;
-      font-size: clamp(1.75rem, 7.5vw, 2.85rem);
-      font-weight: 800;
-      line-height: 1.14;
-      letter-spacing: -0.02em;
-    }
-
-    .hero-caption {
-      margin: 0 auto;
-      max-width: 580px;
-      font-size: 0.92rem;
-      line-height: 1.6;
-      color: rgba(255, 255, 255, 0.88);
-    }
-
-    .hero-actions {
-      margin-top: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-width: 440px;
-      margin-left: auto;
-      margin-right: auto;
-    }
-
-    .btn-hero-main {
-      border: 0;
-      border-radius: 14px;
-      padding: 13px 18px;
-      background: #ffffff;
-      color: #6d123d;
-      font-family: inherit;
-      font-size: 0.9rem;
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.45);
-    }
-
-    .btn-hero-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .btn-hero-sec {
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      border-radius: 14px;
-      padding: 11px 14px;
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
-      font-family: inherit;
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn-hero-em {
-      border: 0;
-      border-radius: 14px;
-      padding: 11px 14px;
-      background: var(--pk-emerald);
-      color: #ffffff;
-      font-family: inherit;
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    /* Section 2: 4 Pilar Layanan */
-    .pillars-sec {
-      background: #ffffff;
-      padding: 32px 18px;
-      border-bottom: 1px solid var(--pk-border);
-    }
-
-    .pillars-grid {
-      max-width: 1080px;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-    }
-
-    .pillar-item {
-      border: 1px solid var(--pk-border);
-      border-radius: 18px;
-      padding: 18px 14px;
-      text-align: center;
-      background: #ffffff;
-      cursor: pointer;
-      transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-    }
-
-    .pillar-item:hover {
-      transform: translateY(-2px);
-      border-color: rgba(200, 40, 92, 0.35);
-      box-shadow: 0 12px 24px -14px rgba(15, 23, 42, 0.22);
-    }
-
-    .pillar-icon {
-      width: 44px;
-      height: 44px;
-      margin: 0 auto 10px;
-      border-radius: 999px;
-      display: grid;
-      place-items: center;
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: var(--pk-rose);
-      background: rgba(200, 40, 92, 0.1);
-    }
-
-    .pillar-title {
-      margin: 0;
-      font-size: 0.88rem;
-      font-weight: 800;
-      color: var(--pk-text);
-    }
-
-    .pillar-desc {
-      margin: 5px 0 0;
-      font-size: 0.75rem;
-      line-height: 1.45;
-      color: var(--pk-muted);
-    }
-
-    /* Section 3: Showcase Slide & Pratinjau Kartu */
-    .showcase-sec {
-      padding: 36px 18px;
-      background: #f1f5f9;
-    }
-
-    .showcase-box {
-      max-width: 1040px;
-      margin: 0 auto;
-      text-align: center;
-    }
-
-    .sec-title {
-      margin: 0;
-      font-size: 1.35rem;
-      font-weight: 800;
-      color: var(--pk-text);
-      letter-spacing: -0.02em;
-    }
-
-    .sec-sub {
-      margin: 8px auto 0;
-      max-width: 560px;
-      font-size: 0.86rem;
-      line-height: 1.55;
-      color: var(--pk-muted);
-    }
-
-    .tilted-cards {
-      margin-top: 24px;
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 14px;
-    }
-
-    .preview-card {
-      background: linear-gradient(145deg, var(--pk-dark), var(--pk-navy));
-      color: #ffffff;
-      border-radius: 18px;
-      padding: 18px;
-      text-align: left;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 16px 32px -16px rgba(9, 19, 38, 0.45);
-      cursor: pointer;
-    }
-
-    .preview-card.active-card {
-      outline: 2px solid var(--pk-gold);
-      transform: translateY(-2px);
-    }
-
-    .preview-tag {
-      display: inline-block;
-      font-size: 0.68rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--pk-gold);
-    }
-
-    .preview-name {
-      margin: 6px 0 4px;
-      font-size: 1.02rem;
-      font-weight: 800;
-    }
-
-    .preview-text {
-      margin: 0;
-      font-size: 0.8rem;
-      color: rgba(255, 255, 255, 0.78);
-      line-height: 1.45;
-    }
-
-    .slide-bar {
-      margin-top: 18px;
-      background: #ffffff;
-      border: 1px solid var(--pk-border);
-      border-radius: 16px;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .dots {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .dot-btn {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      border: 0;
-      padding: 0;
-      background: #cbd5e1;
-      cursor: pointer;
-    }
-
-    .dot-btn.active {
-      width: 20px;
-      background: var(--pk-rose);
-    }
-
-    .slide-info {
-      flex: 1;
-      min-width: 0;
-      text-align: left;
-    }
-
-    .slide-kicker {
-      font-size: 0.7rem;
-      font-weight: 800;
-      color: var(--pk-rose);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .slide-caption {
-      font-size: 0.78rem;
-      color: var(--pk-text);
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .arrow-group {
-      display: flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .slide-arrow {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      border: 1px solid var(--pk-border);
-      background: #f8fafc;
-      color: var(--pk-text);
-      font-size: 1.15rem;
-      line-height: 1;
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
-
-    /* Section 4: Highlights & Facts */
-    .facts-sec {
-      background: linear-gradient(140deg, #3b0d2c 0%, #8e1b4f 52%, #192a56 100%);
-      color: #ffffff;
-      padding: 36px 18px;
-      text-align: center;
-    }
-
-    .facts-inner {
-      max-width: 1000px;
-      margin: 0 auto;
-    }
-
-    .facts-grid {
-      margin-top: 24px;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-    }
-
-    .fact-ring-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .fact-ring {
-      width: 96px;
-      height: 96px;
-      border-radius: 999px;
-      border: 3px solid rgba(255, 255, 255, 0.72);
-      background: rgba(255, 255, 255, 0.08);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 8px;
-    }
-
-    .fact-num {
-      font-size: 1.05rem;
-      font-weight: 800;
-      line-height: 1.15;
-    }
-
-    .fact-unit {
-      font-size: 0.65rem;
-      color: rgba(255, 255, 255, 0.8);
-      margin-top: 2px;
-    }
-
-    .fact-badge {
-      width: 28px;
-      height: 28px;
-      border-radius: 999px;
-      background: #ffffff;
-      color: var(--pk-rose);
-      font-size: 0.78rem;
-      font-weight: 800;
-      display: grid;
-      place-items: center;
-      margin-top: -18px;
-    }
-
-    /* Konten Dinamis Halaman Publik */
-    .dynamic-view {
-      max-width: 1120px;
-      margin: 24px auto 40px;
-      padding: 0 16px;
-      display: none;
-    }
-
-    .dynamic-card {
-      background: #ffffff;
-      border: 1px solid var(--pk-border);
-      border-radius: 20px;
-      padding: 20px;
-      box-shadow: 0 14px 30px -18px rgba(15, 23, 42, 0.25);
-    }
-
-    .toast-msg {
-      position: fixed;
-      left: 50%;
-      bottom: 18px;
-      transform: translateX(-50%);
-      background: var(--pk-dark);
-      color: #ffffff;
-      padding: 10px 16px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      z-index: 70;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-    }
-
-    .toast-msg.show {
-      opacity: 1;
-    }
-
-    @media (min-width: 768px) {
-      .nav-desktop {
-        display: flex;
-      }
-
-      .pillars-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-      }
-
-      .tilted-cards {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-
-      .facts-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-      }
-    }
-      .fact-ring.calon-ring {
-      width: 104px;
-      height: 104px;
-      padding: 0;
-      overflow: hidden;
-      border: 3px solid rgba(255, 255, 255, 0.85);
-      background: rgba(255, 255, 255, 0.12);
-      position: relative;
-    }
-
-    .calon-photo-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .calon-initial-fallback {
-      width: 100%;
-      height: 100%;
-      display: grid;
-      place-items: center;
-      font-size: 1.5rem;
-      font-weight: 800;
-      color: #ffffff;
-      background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(200, 40, 92, 0.35));
-    }
-
-    .calon-caption-name {
-      max-width: 132px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      line-height: 1.3;
-      color: #ffffff;
-      text-align: center;
-      margin-top: 4px;
-    }
-
-    .calon-caption-urut {
-      font-size: 0.68rem;
-      color: rgba(255, 255, 255, 0.78);
-      font-weight: 600;
-    }
-      .share-polling-box {
-      margin: 18px auto 22px;
-      max-width: 680px;
-      padding: 14px 16px;
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      text-align: center;
-    }
-
-    .share-polling-label {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #fef08a;
-      margin-bottom: 10px;
-    }
-
-    .share-polling-actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-    }
-
-    .share-btn {
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      border-radius: 11px;
-      padding: 8px 13px;
-      font-family: inherit;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #ffffff;
-      background: rgba(9, 19, 38, 0.45);
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .share-btn:hover {
-      background: rgba(255, 255, 255, 0.18);
-    }
-
-    .share-btn.wa {
-      background: #16a34a;
-      border-color: #22c55e;
-    }
-
-    .share-btn.fb {
-      background: #1d4ed8;
-      border-color: #3b82f6;
-    }
-      .share-btn svg {
-      width: 16px;
-      height: 16px;
-      flex-shrink: 0;
-      display: block;
-    }
-
-    .share-btn.ig {
-      background: linear-gradient(135deg, #833ab4 0%, #fd1d1d 55%, #fcb045 100%);
-      border-color: rgba(255, 255, 255, 0.35);
-      color: #ffffff;
-    }
-
-    .share-btn.tt {
-      background: #0f172a;
-      border-color: rgba(255, 255, 255, 0.35);
-      color: #ffffff;
-    }
-
-    .share-btn.copy {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.32);
-      color: #ffffff;
-    }
-      .share-polling-actions {
-      gap: 10px;
-    }
-
-    .share-btn.icon-only {
-      width: 46px;
-      height: 46px;
-      padding: 0;
-      border-radius: 14px;
-      justify-content: center;
-    }
-
-    .share-btn.icon-only svg {
-      width: 20px;
-      height: 20px;
-    }
-      #calonPollingGrid.facts-grid {
-      margin-top: 22px;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-      justify-items: center;
-    }
-
-    @media (min-width: 768px) {
-      #calonPollingGrid.facts-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-    }
-
-    .fact-ring.calon-ring {
-      width: 108px;
-      height: 108px;
-      padding: 0;
-      overflow: hidden;
-      border: 3px solid rgba(255, 255, 255, 0.9);
-      background: rgba(255, 255, 255, 0.14);
-      position: relative;
-      box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.45);
-    }
-
-    .calon-photo-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center top;
-      display: block;
-    }
-
-    .calon-caption-name {
-      max-width: 150px;
-      font-size: 0.82rem;
-      font-weight: 800;
-      line-height: 1.3;
-      color: #ffffff;
-      text-align: center;
-      margin-top: 6px;
-    }
-
-    .calon-caption-urut {
-      font-size: 0.7rem;
-      color: #fde68a;
-      font-weight: 700;
-    }
-      .poll-status-pill {
-      display: inline-block;
-      margin: 0 auto 14px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      color: #fef08a;
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid rgba(254, 240, 138, 0.35);
-    }
-
-    .poll-vote-btn {
-      margin-top: 8px;
-      border: none;
-      border-radius: 999px;
-      padding: 7px 14px;
-      font-family: inherit;
-      font-size: 0.76rem;
-      font-weight: 800;
-      color: #111827;
-      background: #fde047;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
-
-    .poll-vote-btn:hover {
-      background: #facc15;
-      transform: translateY(-1px);
-    }
-
-    .poll-vote-btn.voted {
-      background: #22c55e;
-      color: #ffffff;
-    }
-
-    .poll-vote-btn:disabled {
-      opacity: 0.75;
-      cursor: default;
-      transform: none;
-    }
-
-    .poll-stat-meta {
-      margin-top: 6px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      color: #ffffff;
-    }
-
-    .poll-bar-track {
-      width: 124px;
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.2);
-      overflow: hidden;
-      margin: 5px auto 0;
-    }
-
-    .poll-bar-fill {
-      height: 100%;
-      background: #fde047;
-      border-radius: 999px;
-      transition: width 0.35s ease;
-    }
-
-    .poll-total-summary {
-      margin-top: 20px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: rgba(255, 255, 255, 0.9);
-      text-align: center;
-    }
-      #viewPubFacts,
-    #pollStatusPill,
-    #sharePollingBox,
-    #calonPollingGrid {
-      scroll-margin-top: 84px;
-    }
-      .poll-stat-meta {
-      margin-top: 6px;
-      font-size: 0.78rem;
-      font-weight: 800;
-      color: #fde047;
-      display: block !important;
-      visibility: visible !important;
-      opacity: 1 !important;
-    }
-
-    .poll-bar-track {
-      width: 128px;
-      height: 7px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.22);
-      overflow: hidden;
-      margin: 6px auto 0;
-      display: block !important;
-    }
-
-    .poll-bar-fill {
-      height: 100%;
-      background: #22c55e;
-      border-radius: 999px;
-      transition: width 0.35s ease;
-    }
-
-    .poll-total-summary {
-      margin-top: 20px;
-      font-size: 0.86rem;
-      font-weight: 800;
-      color: #ffffff;
-      text-align: center;
-      display: block !important;
-      visibility: visible !important;
-      opacity: 1 !important;
-    }
-  </style>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>SI-PILKADES PRINGGABAYA 2026-2027 — Portal Informasi &amp; Layanan Pemilih</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        pkd: {
+                            black: '#000000',
+                            ink: '#111111',
+                            dark: '#16181D',
+                            gray: '#71717A',
+                            body: '#3F3F46',
+                            blue: '#3B82F6',
+                            light: '#FAFAFA',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Tekstur latar gelap hero */
+        .hero-dark-texture {
+            background-color: #16181D;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 0);
+            background-size: 16px 16px;
+        }
+
+        /* Mencegah highlight tap bawaan di layar sentuh HP */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand" onclick="bukaHalamanPublik('beranda')" style="cursor:pointer;">
-        <div class="brand-badge" aria-hidden="true">&#10003;</div>
-        <div>
-          <p class="brand-title">SI-PILKADES PRINGGABAYA 2026-2027</p>
-          <p class="brand-sub">Portal Informasi &amp; Layanan Pemilih</p>
+<body class="bg-white text-pkd-body font-sans antialiased selection:bg-black selection:text-white">
+
+    <!-- 1. TOP UTILITY BAR -->
+    <div class="bg-black text-white text-[11px] py-2 px-4 sm:px-8">
+        <div class="max-w-6xl mx-auto flex items-center justify-between md:justify-end gap-4">
+            <span class="text-gray-300 tracking-wide truncate">SI-PILKADES PRINGGABAYA 2026-2027</span>
+            <span class="hidden sm:inline text-gray-600">|</span>
+            <div class="flex items-center gap-3 shrink-0">
+                <span class="hidden sm:inline text-gray-400">Ikuti info resmi di</span>
+                <button type="button" onclick="salinTeksPolling('wa')" aria-label="WhatsApp" class="text-white hover:text-gray-400 transition-colors">
+                    <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.07 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.74 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.46-8.42zm-8.45 18.3h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.43-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.9 9.88z"/></svg>
+                </button>
+                <button type="button" onclick="bukaBagikanSosmed('fb')" aria-label="Facebook" class="text-white hover:text-gray-400 transition-colors">
+                    <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>
+                </button>
+                <button type="button" onclick="salinTeksPolling('ig')" aria-label="Instagram" class="text-white hover:text-gray-400 transition-colors">
+                    <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4z"/></svg>
+                </button>
+                <button type="button" onclick="salinTeksPolling('tt')" aria-label="TikTok" class="text-white hover:text-gray-400 transition-colors">
+                    <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1z"/></svg>
+                </button>
+            </div>
         </div>
-      </div>
-
-      <nav class="nav-desktop" aria-label="Navigasi Utama">
-        <button type="button" class="nav-btn active" id="navPubBeranda" onclick="bukaHalamanPublik('beranda')">Beranda</button>
-        <button type="button" class="nav-btn" id="navPubCalon" onclick="bukaHalamanPublik('calon')">Profil Calon</button>
-        <button type="button" class="nav-btn" id="navPubDpt" onclick="bukaHalamanPublik('dpt')">Cek DPT</button>
-        <button type="button" class="nav-btn" id="navPubRekapDps" onclick="bukaHalamanPublik('rekapdps')">Rekap DPS</button>
-        <button type="button" class="nav-btn" id="navPubQuickCount" onclick="bukaHalamanPublik('quickcount')">Quick Count</button>
-        <button type="button" class="nav-btn" id="navPubDaftarHadir" onclick="bukaHalamanPublik('daftarhadir')">Daftar Hadir Pemilih</button>
-      </nav>
-
-      <button type="button" class="btn-petugas" onclick="bukaLoginDaftarHadirPublik()">
-        Login<br>Petugas
-      </button>
     </div>
-  </header>
 
-  <section class="hero-banner" id="viewPubBeranda">
-    <div class="hero-container">
-      <span class="hero-pill">TRANSPARAN &bull; TERINTEGRASI MASTER DATA &bull; DEMOKRATIS</span>
-      <h1 class="hero-heading">Pemilihan Kepala Desa periode 2027&ndash;2035</h1>
-      <p class="hero-caption">
-        Portal informasi resmi warga dan layanan administrasi panitia/KPPS. Jelajahi layanan melalui pratinjau slide atau tombol akses cepat di bawah.
-      </p>
+    <!-- 2. MAIN HEADER -->
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 sm:px-8 h-20 flex items-center justify-between gap-4">
+            <button type="button" onclick="bukaHalamanPublik('beranda')" class="flex items-center gap-3 text-left focus:outline-none group shrink-0">
+                <div class="w-11 h-11 rounded-full bg-black text-white flex items-center justify-center font-display font-extrabold text-sm tracking-tighter group-hover:scale-105 transition-transform">
+                    PKD.
+                </div>
+                <div class="hidden sm:block">
+                    <div class="font-display font-extrabold text-xs tracking-tight text-pkd-ink uppercase">SI-PILKADES PRINGGABAYA</div>
+                    <div class="text-[11px] text-pkd-gray">Periode 2026&ndash;2027 &bull; Lombok Timur</div>
+                </div>
+            </button>
 
-      <div class="hero-actions">
-        <button type="button" class="btn-hero-main" onclick="bukaHalamanPublik('dpt')">Cek Status DPT &amp; TPS</button>
-        <div class="btn-hero-row">
-          <button type="button" class="btn-hero-sec" onclick="bukaHalamanPublik('calon')">Calon &amp; Visi Misi</button>
-          <button type="button" class="btn-hero-em" onclick="bukaHalamanPublik('daftarhadir')">Daftar Hadir</button>
+            <nav class="hidden lg:flex items-center text-[13.5px] font-medium text-gray-800" aria-label="Navigasi Utama">
+                <button type="button" id="navPubBeranda" onclick="bukaHalamanPublik('beranda')" class="nav-link px-4 py-2 font-bold text-black hover:text-pkd-blue transition-colors">Beranda</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubCalon" onclick="bukaHalamanPublik('calon')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Profil Calon</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubDpt" onclick="bukaHalamanPublik('dpt')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Cek DPT</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubRekapDps" onclick="bukaHalamanPublik('rekapdps')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Rekap DPS</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubQuickCount" onclick="bukaHalamanPublik('quickcount')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Quick Count</button>
+                <span class="h-4 w-[1px] bg-gray-200"></span>
+                <button type="button" id="navPubDaftarHadir" onclick="bukaHalamanPublik('daftarhadir')" class="nav-link px-4 py-2 hover:text-pkd-blue transition-colors">Daftar Hadir</button>
+                <span class="h-4 w-[1px] bg-gray-200 mr-3"></span>
+                <button type="button" id="btnLoginPetugasDesktop" onclick="bukaLoginDaftarHadirPublik()" class="px-4 py-2 rounded-full bg-black text-white text-xs font-bold tracking-wide hover:bg-pkd-blue transition-colors">
+                    Login Petugas
+                </button>
+            </nav>
+
+            <div class="flex lg:hidden items-center gap-2">
+                <button type="button" id="btnLoginPetugasMobile" onclick="bukaLoginDaftarHadirPublik()" class="px-3.5 py-2 rounded-full bg-black text-white text-xs font-bold tracking-wide hover:bg-pkd-blue transition-colors">
+                    Login Petugas
+                </button>
+                <button type="button" id="mobileMenuToggle" aria-label="Menu Utama" class="p-2.5 text-gray-900 hover:bg-gray-100 rounded-full transition-colors">
+                    <svg id="hamburgerIcon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                    <svg id="closeMenuIcon" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
         </div>
-      </div>
+
+        <div id="mobileNavDrawer" class="hidden lg:hidden border-t border-gray-100 bg-white px-6 py-3 space-y-1 shadow-lg animate-fade-in">
+            <button type="button" onclick="bukaHalamanPublik('beranda'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-bold text-gray-900 border-b border-gray-100">Beranda &amp; Polling</button>
+            <button type="button" onclick="bukaHalamanPublik('calon'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Profil Calon Kepala Desa</button>
+            <button type="button" onclick="bukaHalamanPublik('dpt'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Cek DPT &amp; Lokasi TPS</button>
+            <button type="button" onclick="bukaHalamanPublik('rekapdps'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Rekapitulasi DPS per Dusun</button>
+            <button type="button" onclick="bukaHalamanPublik('quickcount'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800 border-b border-gray-100">Quick Count &amp; Perolehan Suara</button>
+            <button type="button" onclick="bukaHalamanPublik('daftarhadir'); tutupMenuMobile();" class="block w-full text-left py-3 text-sm font-medium text-gray-800">Daftar Hadir Pemilih</button>
+        </div>
+    </header>
+
+    <!-- 3. HERO SECTION EDITORIAL 2 KOLOM -->
+    <section id="viewPubBeranda" class="max-w-6xl mx-auto px-4 sm:px-8 pt-6 sm:pt-10 pb-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 bg-[#FAFAFA] lg:bg-transparent">
+
+            <!-- Kolom Kiri (6 Kolom): Kartu Visual Gelap Bertekstur -->
+            <div class="lg:col-span-6 hero-dark-texture relative overflow-hidden min-h-[340px] sm:min-h-[410px] p-6 sm:p-9 flex flex-col justify-between select-none">
+                <div class="relative z-20 max-w-[260px]">
+                    <span class="inline-block text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300 mb-2">PORTAL DESA PRINGGABAYA</span>
+                    <h2 class="font-display font-extrabold text-white text-3xl sm:text-[36px] leading-[1.08] tracking-tight">
+                        Pilkades<br>Pringgabaya<br>2026&ndash;2027
+                    </h2>
+                </div>
+
+                <div class="relative z-10 mt-6 sm:mt-0 h-56 sm:h-64 w-full">
+                    <div class="w-32 sm:w-36 h-56 bg-[#0B0D12] rounded-[20px] border-[3px] border-gray-700 p-2.5 shadow-2xl absolute -bottom-10 left-0 sm:left-2 -rotate-[24deg] flex flex-col justify-between">
+                        <div>
+                            <div class="w-8 h-1 bg-gray-700 rounded-full mx-auto mb-3"></div>
+                            <div class="text-white font-display font-bold text-xs leading-tight">Polling<br><span class="text-blue-400">Real-Time</span></div>
+                        </div>
+                        <div class="h-20 rounded-lg bg-gradient-to-tr from-blue-600 via-indigo-500 to-sky-400 opacity-95 p-2 flex items-end">
+                            <span class="text-[7px] text-white font-semibold leading-tight">5 Kandidat Kepala Desa Pringgabaya</span>
+                        </div>
+                    </div>
+
+                    <div class="w-32 sm:w-36 h-56 bg-[#16181D]/90 rounded-[20px] border border-gray-500/70 p-3 shadow-xl absolute -bottom-12 left-24 sm:left-32 -rotate-[24deg] flex flex-col justify-between">
+                        <div class="w-2 h-2 rounded-full border border-gray-500 mx-auto"></div>
+                        <div class="text-[8px] font-mono tracking-wider text-gray-300 uppercase leading-relaxed">
+                            TRANSPARAN<br>TERINTEGRASI<br>MASTER DATA<br>DEMOKRATIS<br>PRINGGABAYA
+                        </div>
+                    </div>
+
+                    <div class="w-32 sm:w-36 h-60 bg-white rounded-[20px] border-[3px] border-gray-300 p-2.5 shadow-2xl absolute -bottom-6 left-48 sm:left-56 -rotate-[24deg] flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-[8px] font-bold text-gray-900">PKD.</span>
+                                <span class="w-3 h-0.5 bg-gray-800"></span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1 my-2">
+                                <div class="h-6 rounded-t-full bg-amber-400"></div>
+                                <div class="h-6 rounded-full bg-blue-500"></div>
+                                <div class="h-6 rounded-b-full bg-emerald-400"></div>
+                            </div>
+                            <div class="text-center font-display font-extrabold text-[11px] text-gray-900">Cek DPT</div>
+                        </div>
+                        <div class="text-[8px] text-gray-600 leading-tight border-t border-gray-100 pt-1.5">
+                            Cek status hak pilih &amp; lokasi TPS Anda
+                        </div>
+                    </div>
+
+                    <div class="w-32 sm:w-36 h-60 bg-[#3B82F6] rounded-[20px] border-[3px] border-gray-200 p-3 shadow-2xl absolute -top-12 -right-4 sm:right-2 -rotate-[24deg] flex flex-col justify-between text-white">
+                        <div class="space-y-1 text-[10px] font-display font-bold leading-tight mt-2">
+                            <div>Polling Warga</div>
+                            <div>Profil Calon</div>
+                            <div>Cek DPT</div>
+                            <div>Quick Count</div>
+                            <div class="underline decoration-white/70">Daftar Hadir</div>
+                        </div>
+                        <div class="h-12 rounded-xl bg-amber-100/95 p-2 flex items-center justify-center">
+                            <span class="text-[9px] font-extrabold text-gray-900">2027&ndash;2035</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kolom Kanan (6 Kolom): Judul H1 & Tombol Bagikan -->
+            <div class="lg:col-span-6 bg-[#FAFAFA] px-5 py-8 sm:p-12 lg:p-14 flex flex-col justify-center">
+                <div class="mb-3">
+                    <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-pkd-blue">
+                        TRANSPARAN &bull; TERINTEGRASI MASTER DATA &bull; DEMOKRATIS
+                    </span>
+                </div>
+
+                <h1 class="font-display font-extrabold text-[27px] sm:text-[35px] lg:text-[38px] text-pkd-ink leading-[1.16] tracking-tight mb-4">
+                    Pemilihan Kepala Desa Pringgabaya Periode 2027&ndash;2035
+                </h1>
+
+                <div class="flex flex-wrap items-center gap-3 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.08em] text-pkd-gray mb-6">
+                    <span>PANITIA PILKADES DESA PRINGGABAYA</span>
+                    <span class="text-gray-300">|</span>
+                    <span>LAYANAN PEMILIH &amp; KPPS</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 mb-7">
+                    <a href="#arena-polling" class="px-5 py-3 rounded-xl bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-pkd-blue transition-colors">
+                        Ikut Polling Warga
+                    </a>
+                    <button type="button" onclick="bukaHalamanPublik('dpt')" class="px-5 py-3 rounded-xl bg-white border border-gray-300 text-pkd-ink text-xs font-bold uppercase tracking-wider hover:border-black transition-colors">
+                        Cek Status DPT
+                    </button>
+                </div>
+
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-pkd-gray mb-2.5">Bagikan Portal &amp; Polling Warga:</div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="salinTeksPolling('wa')" aria-label="Bagikan ke WhatsApp" title="WhatsApp" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-emerald-600 transition-colors active:scale-95">
+                            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.07 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.74 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.46-8.42zm-8.45 18.3h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.43-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.9 9.88zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.5s1.07 2.9 1.22 3.1c.15.2 2.11 3.22 5.11 4.52.71.31 1.27.49 1.7.63.72.23 1.37.2 1.89.12.58-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
+                        </button>
+                        <button type="button" onclick="bukaBagikanSosmed('fb')" aria-label="Bagikan ke Facebook" title="Facebook" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-blue-600 transition-colors active:scale-95">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>
+                        </button>
+                        <button type="button" onclick="salinTeksPolling('ig')" aria-label="Bagikan ke Instagram" title="Instagram" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-pink-600 transition-colors active:scale-95">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4z"/></svg>
+                        </button>
+                        <button type="button" onclick="salinTeksPolling('tt')" aria-label="Bagikan ke TikTok" title="TikTok" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-gray-700 transition-colors active:scale-95">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1z"/></svg>
+                        </button>
+                        <button type="button" onclick="salinTeksPolling('copy')" aria-label="Salin Tautan" title="Salin Tautan" class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center hover:bg-pkd-blue transition-colors active:scale-95">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. TATA LETAK EDITORIAL 2 KOLOM -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-8 pt-4 pb-20">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+
+            <!-- Kolom Kiri / Tengah (8 Kolom): Konten Beranda & Halaman Dinamis -->
+            <div class="lg:col-span-8">
+
+                <!-- Tampilan Beranda -->
+                <div id="berandaMainContent" class="space-y-12">
+                    <article class="text-[15.5px] sm:text-[16.5px] leading-[1.8] text-pkd-body border-b border-gray-200 pb-8">
+                        <p>
+                            Selamat datang di portal resmi <strong class="font-bold text-pkd-ink">SI-PILKADES PRINGGABAYA 2026&ndash;2027</strong>. Melalui laman ini, seluruh warga Desa Pringgabaya dapat berpartisipasi dalam <strong class="font-bold text-pkd-ink">Polling Resmi Warga</strong>, mengenal visi dan misi kelima calon kepala desa, memastikan status terdaftar pada Daftar Pemilih Tetap (DPT), serta memantau rekapitulasi kehadiran dan perolehan suara secara transparan langsung dari ponsel maupun komputer.
+                        </p>
+                    </article>
+
+                    <!-- Arena Polling Resmi Warga Pringgabaya -->
+                    <section id="arena-polling" class="scroll-mt-24">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-pkd-blue">PARTISIPASI PUBLIK REAL-TIME</span>
+                                <h2 class="font-display font-extrabold text-2xl sm:text-[28px] text-pkd-ink tracking-tight mt-0.5">
+                                    Polling Calon Kepala Desa Pringgabaya
+                                </h2>
+                            </div>
+                            <span id="pollSyncBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 text-[11px] font-semibold text-gray-700">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Terhubung ke Server Rekap
+                            </span>
+                        </div>
+
+                        <p class="text-sm text-pkd-gray mb-5">
+                            Pilih salah satu kandidat di bawah ini. Setiap perangkat hanya dapat memberikan 1 suara dan hasil langsung tersinkronisasi dengan database rekapitulasi.
+                        </p>
+
+                        <div id="pollUserBanner" class="hidden mb-5 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs sm:text-sm font-semibold flex items-center justify-between gap-2">
+                            <span id="pollUserBannerText">Suara Anda telah tercatat dan terkunci.</span>
+                            <span class="text-[11px] uppercase tracking-wider font-bold text-emerald-700">Terkunci</span>
+                        </div>
+
+                        <div id="calonPollingGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+                        <div class="mt-6 p-5 rounded-2xl bg-[#FAFAFA] border border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div class="text-center sm:text-left">
+                                <div id="totalSemuaSuaraText" class="font-display font-extrabold text-base sm:text-lg text-pkd-ink">
+                                    Total Semua Suara Masuk: 0 Suara
+                                </div>
+                                <p class="text-xs text-pkd-gray mt-0.5">Sebarkan polling ke Grup WA, Facebook, Instagram &amp; TikTok warga Pringgabaya</p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" onclick="salinTeksPolling('wa')" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors">
+                                    WhatsApp
+                                </button>
+                                <button type="button" onclick="bukaBagikanSosmed('fb')" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors">
+                                    Facebook
+                                </button>
+                                <button type="button" onclick="salinTeksPolling('copy')" class="px-3.5 py-2 rounded-xl bg-black text-white text-xs font-bold hover:bg-gray-800 transition-colors">
+                                    Salin Link
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Tampilan Halaman Dinamis -->
+                <div id="dynamicSubpageView" class="hidden animate-fade-in">
+                    <div class="mb-6 flex items-center justify-between gap-3 border-b border-gray-200 pb-4">
+                        <button type="button" onclick="bukaHalamanPublik('beranda')" class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-pkd-ink hover:text-pkd-blue transition-colors">
+                            <span>&larr; Kembali ke Beranda &amp; Polling</span>
+                        </button>
+                        <span id="subpageBadge" class="text-[11px] font-bold uppercase tracking-widest text-pkd-blue">LAYANAN PUBLIK</span>
+                    </div>
+                    <div id="dynamicSubpageBody"></div>
+                </div>
+            </div>
+
+            <!-- Kolom Kanan (4 Kolom): Sidebar Layanan Cepat & Info TPS -->
+            <aside class="lg:col-span-4 lg:sticky lg:top-28 border-t lg:border-t-0 pt-8 lg:pt-2 border-gray-200">
+                <div class="bg-white">
+                    <div class="flex items-center justify-between mb-5">
+                        <h3 class="font-display font-bold text-[15px] text-pkd-ink leading-snug">
+                            Layanan Cepat &amp;<br class="hidden lg:inline"> Info TPS Pringgabaya
+                        </h3>
+                        <button type="button" id="toggleSidebarBtn" class="inline-flex items-center gap-1 text-[11px] font-medium text-pkd-gray hover:text-black transition-colors">
+                            <span id="toggleSidebarText">Sembunyikan</span>
+                            <svg id="toggleSidebarIcon" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div id="sidebarContentList" class="space-y-4">
+                        <button type="button" onclick="bukaHalamanPublik('dpt')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-[#16181D] p-1.5 flex flex-col justify-between overflow-hidden rounded-lg">
+                                <span class="text-[6px] font-bold text-white leading-tight uppercase">Cek Status<br>DPT &amp; TPS</span>
+                                <div class="w-6 h-1.5 bg-blue-400 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Cek Nama &amp; Nomor TPS Pemilih Desa Pringgabaya
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">Pencarian NIK / Nama Warga</span>
+                            </div>
+                        </button>
+
+                        <button type="button" onclick="bukaHalamanPublik('calon')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-[#F3F4F6] p-1.5 flex flex-col justify-between overflow-hidden rounded-lg border border-gray-200">
+                                <span class="text-[6px] font-bold text-gray-900 leading-tight uppercase">5 Kandidat<br>Kades</span>
+                                <div class="w-6 h-1.5 bg-amber-400 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Profil Lengkap &amp; Visi Misi 5 Calon Kepala Desa
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">No. Urut 1 s/d 5</span>
+                            </div>
+                        </button>
+
+                        <button type="button" onclick="bukaHalamanPublik('rekapdps')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-black p-1.5 flex flex-col justify-between overflow-hidden rounded-lg">
+                                <span class="text-[6px] font-bold text-white leading-tight uppercase">Rekap DPS<br>Per Dusun</span>
+                                <div class="w-6 h-1.5 bg-emerald-400 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Rekapitulasi Daftar Pemilih Sementara (DPS) per Wilayah Dusun
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">Data Laki-laki &amp; Perempuan</span>
+                            </div>
+                        </button>
+
+                        <button type="button" onclick="bukaHalamanPublik('quickcount')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-[#1E3A8A] p-1.5 flex flex-col justify-between overflow-hidden rounded-lg">
+                                <span class="text-[6px] font-bold text-white leading-tight uppercase">Quick Count<br>Suara</span>
+                                <div class="w-6 h-1.5 bg-amber-300 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Pantauan Quick Count &amp; Persentase Perolehan Suara
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">Rekap Suara Terkini</span>
+                            </div>
+                        </button>
+
+                        <button type="button" onclick="bukaHalamanPublik('daftarhadir')" class="w-full text-left group flex items-start gap-3.5">
+                            <div class="w-16 h-12 shrink-0 bg-emerald-950 p-1.5 flex flex-col justify-between overflow-hidden rounded-lg">
+                                <span class="text-[6px] font-bold text-emerald-200 leading-tight uppercase">Daftar Hadir<br>Pemilih</span>
+                                <div class="w-6 h-1.5 bg-emerald-400 rounded-full self-end"></div>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-bold text-[12.5px] text-pkd-ink group-hover:text-pkd-blue leading-snug transition-colors">
+                                    Daftar Hadir Pemilih &amp; Verifikasi Kehadiran TPS
+                                </h4>
+                                <span class="text-[11px] text-pkd-gray">Rekap &amp; Akses Petugas KPPS</span>
+                            </div>
+                        </button>
+
+                        <div class="mt-5 p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200 space-y-2.5">
+                            <div class="text-[10px] font-bold uppercase tracking-widest text-pkd-blue">INFO PELAKSANAAN</div>
+                            <div class="text-xs font-bold text-pkd-ink">Waktu Pemungutan Suara</div>
+                            <p class="text-xs text-pkd-gray leading-relaxed">
+                                Pukul 07.00 &ndash; 13.00 WITA di masing-masing TPS Desa Pringgabaya. Bawa KTP-el / Surat Pemberitahuan (Model C6).
+                            </p>
+                            <div class="pt-2 border-t border-gray-200 flex items-center justify-between">
+                                <span class="text-[11px] font-semibold text-pkd-ink">Petugas KPPS?</span>
+                                <button type="button" onclick="bukaLoginDaftarHadirPublik()" class="text-[11px] font-bold text-pkd-blue hover:underline">
+                                    Masuk Portal &rarr;
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- 5. FOOTER -->
+    <footer class="bg-black text-white py-10 px-4 sm:px-8">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center font-display font-extrabold text-xs tracking-tighter">
+                    PKD.
+                </div>
+                <div>
+                    <div class="text-xs font-bold text-white">SI-PILKADES PRINGGABAYA 2026&ndash;2027</div>
+                    <div class="text-[11px] text-gray-400">Kecamatan Pringgabaya, Kabupaten Lombok Timur, NTB</div>
+                </div>
+            </div>
+            <div class="flex flex-wrap justify-center gap-5 text-xs text-gray-400">
+                <button type="button" onclick="bukaHalamanPublik('beranda')" class="hover:text-white transition-colors">Beranda</button>
+                <button type="button" onclick="bukaHalamanPublik('calon')" class="hover:text-white transition-colors">Profil Calon</button>
+                <button type="button" onclick="bukaHalamanPublik('dpt')" class="hover:text-white transition-colors">Cek DPT</button>
+                <button type="button" onclick="bukaHalamanPublik('rekapdps')" class="hover:text-white transition-colors">Rekap DPS</button>
+                <button type="button" onclick="bukaHalamanPublik('quickcount')" class="hover:text-white transition-colors">Quick Count</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 6. MODAL LOGIN PETUGAS KPPS -->
+    <div id="modalLoginPetugas" class="fixed inset-0 z-50 hidden">
+        <div id="backdropLoginPetugas" class="fixed inset-0 bg-black/65 transition-opacity"></div>
+        <div class="fixed inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center p-0 sm:p-4 pointer-events-none">
+            <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl pointer-events-auto animate-fade-in">
+                <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-pkd-blue">AKSES PANITIA &amp; KPPS</span>
+                        <h3 class="font-display font-extrabold text-lg text-pkd-ink">Login Petugas</h3>
+                    </div>
+                    <button type="button" onclick="tutupModalPetugas()" class="p-2 text-gray-500 hover:text-black rounded-full" aria-label="Tutup">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <form id="formLoginPetugas" class="p-6 space-y-4">
+                    <div>
+                        <label for="inputUsernamePetugas" class="block text-xs font-bold text-pkd-ink mb-1.5">Username</label>
+                        <input type="text" id="inputUsernamePetugas" placeholder="Masukkan username petugas" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-black focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="inputPinPetugas" class="block text-xs font-bold text-pkd-ink mb-1.5">Password Petugas</label>
+                        <input type="password" id="inputPinPetugas" placeholder="Masukkan password akun petugas" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-black focus:outline-none">
+                    </div>
+                    <div class="pt-2">
+                        <button type="submit" class="w-full py-3 px-4 rounded-xl bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-pkd-blue transition-colors">
+                            LOGIN
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
-  </section>
 
-  <section class="pillars-sec" id="viewPubPilar">
-    <div class="pillars-grid">
-      <div class="pillar-item" onclick="bukaHalamanPublik('calon')">
-        <div class="pillar-icon">&#9733;</div>
-        <h2 class="pillar-title">Profil Calon</h2>
-        <p class="pillar-desc">Kenali kandidat kepala desa, nomor urut, dan visi misi.</p>
-      </div>
-      <div class="pillar-item" onclick="bukaHalamanPublik('dpt')">
-        <div class="pillar-icon">&#128269;</div>
-        <h2 class="pillar-title">Cek DPS / DPT</h2>
-        <p class="pillar-desc">Pastikan nama, NIK, dan penempatan TPS terdaftar.</p>
-      </div>
-      <div class="pillar-item" onclick="bukaHalamanPublik('daftarhadir')">
-        <div class="pillar-icon">&#10003;</div>
-        <h2 class="pillar-title">Daftar Hadir</h2>
-        <p class="pillar-desc">Pantau rekap kehadiran pemilih secara tertib.</p>
-      </div>
-      <div class="pillar-item" onclick="bukaHalamanPublik('quickcount')">
-        <div class="pillar-icon">&#9783;</div>
-        <h2 class="pillar-title">Quick Count</h2>
-        <p class="pillar-desc">Pantauan ringkas perolehan suara pemungutan.</p>
-      </div>
+    <!-- TOAST NOTIFIKASI -->
+    <div id="toastMsg" role="status" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+        <div class="bg-black text-white text-xs font-semibold px-5 py-3 rounded-full shadow-xl tracking-wide">
+            <span id="toastText">Pesan notifikasi</span>
+        </div>
     </div>
-  </section>
 
-  <section class="showcase-sec" id="viewPubShowcase">
-    <div class="showcase-box">
-      <h2 class="sec-title">Pratinjau Layanan &amp; Modul Sistem</h2>
-      <p class="sec-sub">Geser slide atau klik kartu modul di bawah untuk membuka layanan warga maupun portal Panitia &amp; KPPS.</p>
+    <script>
+        // =========================================================================
+        // 1. KONFIGURASI ENDPOINT & DATA 5 CALON KEPALA DESA PRINGGABAYA
+        // =========================================================================
+        const SUPABASE_URL = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
+        const PUBLIC_DATA_URL = SUPABASE_URL + "/functions/v1/pilkades-public-data";
+        const LOGIN_URL = SUPABASE_URL + "/functions/v1/login-username";
+        const OPERATIONS_URL = SUPABASE_URL + "/functions/v1/pilkades-public-operations";
+        const SESSION_KEY = "pilkades_petugas_session_v1";
+        let tokenPetugas = "";
+        let dptPusat = [];
+        let dataDpsPusat = null;
+        let dataCalonPusat = [];
+        let dataTpsPusat = [];
+        const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
 
-      <div class="tilted-cards" id="showcaseCards"></div>
+        const DAFTAR_CALON = [
+            {
+                id: "calon-1",
+                no: 1,
+                nama: "MUSTAKIM",
+                kunci: ["mustakim"],
+                foto: "./calon-1.jpg",
+                jabatan: "Tokoh Masyarakat & Penggerak Pembangunan Desa",
+                visi: "Mewujudkan Desa Pringgabaya yang Mandiri, Transparan, dan Sejahtera Berbasis Gotong Royong.",
+                misi: [
+                    "Meningkatkan transparansi pengelolaan anggaran dana desa secara terbuka kepada masyarakat.",
+                    "Memperkuat infrastruktur pertanian, irigasi, dan pemberdayaan UMKM pemuda desa.",
+                    "Meningkatkan kualitas pelayanan administrasi desa yang cepat dan bebas pungutan."
+                ]
+            },
+            {
+                id: "calon-2",
+                no: 2,
+                nama: "SUTIMAN, SH",
+                kunci: ["sutiman"],
+                foto: "./calon-2.jpg",
+                jabatan: "Praktisi Hukum & Pemerhati Tata Kelola Pemerintahan",
+                visi: "Tata Kelola Pemerintahan Desa yang Bersih, Adil, dan Berkeadilan Sosial bagi Seluruh Warga.",
+                misi: [
+                    "Menegakkan tertib administrasi dan kepastian layanan hukum masyarakat desa.",
+                    "Mendorong program pelatihan keterampilan kerja dan bantuan modal usaha kecil.",
+                    "Memperkuat sinergi antar-dusun dalam menjaga keamanan dan ketertiban lingkungan."
+                ]
+            },
+            {
+                id: "calon-3",
+                no: 3,
+                nama: "GUPRAN, A.Md.Kep",
+                kunci: ["gupran"],
+                foto: "./calon-3.jpg",
+                jabatan: "Tenaga Kesehatan & Aktivis Sosial Kemasyarakatan",
+                visi: "Pringgabaya Sehat, Cerdas, dan Peduli melalui Pelayanan Dasar yang Merata di Setiap Dusun.",
+                misi: [
+                    "Optimalisasi layanan Posyandu, kesehatan ibu-anak, serta lansia di seluruh dusun.",
+                    "Menyediakan layanan ambulans siaga desa dan respon cepat darurat warga.",
+                    "Mendukung kegiatan kepemudaan, olahraga, dan pelestarian nilai keagamaan."
+                ]
+            },
+            {
+                id: "calon-4",
+                no: 4,
+                nama: "LL HERMAN SUGANDI, ST.SH",
+                kunci: ["herman", "sugandi"],
+                foto: "./calon-4.jpg",
+                jabatan: "Akademisi Teknik & Hukum / Konsultan Pembangunan",
+                visi: "Modernisasi Infrastruktur & Digitalisasi Layanan Desa Pringgabaya Menuju Desa Maju.",
+                misi: [
+                    "Percepatan pembangunan infrastruktur jalan lingkungan dan drainase berbasis pemerataan dusun.",
+                    "Digitalisasi sistem pelayanan surat-menyurat desa agar dapat diakses dari rumah warga.",
+                    "Mengembangkan potensi ekonomi pesisir, perdagangan, dan kemandirian BUMDes."
+                ]
+            },
+            {
+                id: "calon-5",
+                no: 5,
+                nama: "LALU SUDI, S.Pd",
+                kunci: ["lalu sudi", "sudi"],
+                foto: "./calon-5.jpg",
+                jabatan: "Pendidik & Pembina Generasi Muda Pringgabaya",
+                visi: "Membangun Sumber Daya Manusia Unggul, Berakhlak Mulia, dan Berdaya Saing.",
+                misi: [
+                    "Program beasiswa stimulan dan dukungan sarana pendidikan bagi pelajar berprestasi kurang mampu.",
+                    "Pemberdayaan majelis taklim, lembaga adat, serta kelompok seni budaya lokal.",
+                    "Menciptakan iklim musyawarah desa yang inklusif dan aspiratif di setiap pengambilan keputusan."
+                ]
+            }
+        ];
 
-      <div class="slide-bar">
-        <div class="dots" id="menuSlideDots"></div>
-        <div class="slide-info" onclick="bukaSlideAktif()" style="cursor:pointer;">
-          <div class="slide-kicker" id="slideKicker">MENU 01 · LAYANAN WARGA</div>
-          <div class="slide-caption" id="slideCaption">Cek status DPT &amp; TPS</div>
-        </div>
-        <div class="arrow-group">
-          <button type="button" class="slide-arrow" aria-label="Slide sebelumnya" onclick="geserSlide(-1)">&#8249;</button>
-          <button type="button" class="slide-arrow" aria-label="Slide berikutnya" onclick="geserSlide(1)">&#8250;</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="facts-sec" id="viewPubFacts">
-    <div class="facts-inner">
-      
-      <p class="sec-sub" style="color:rgba(255,255,255,0.82);"></p>
-
-                  <div class="share-polling-box" id="sharePollingBox">
-        <div class="share-polling-label">Sebarkan polling ke Grup WA, Facebook, Instagram &amp; TikTok warga Pringgabaya:</div>
-        <div class="share-polling-actions">
-          <a class="share-btn icon-only wa" id="btnShareWa" href="#" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.07 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.74 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.46-8.42zm-8.45 18.3h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.43-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.9 9.88zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.5s1.07 2.9 1.22 3.1c.15.2 2.11 3.22 5.11 4.52.71.31 1.27.49 1.7.63.72.23 1.37.2 1.89.12.58-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
-          </a>
-          <a class="share-btn icon-only fb" id="btnShareFb" href="#" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.675 0H1.325C.593 0 0 .593 0 1.325v21.351C0 23.407.593 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.73 0 1.323-.593 1.323-1.325V1.325C24 .593 23.407 0 22.675 0z"/></svg>
-          </a>
-          <button type="button" class="share-btn icon-only ig" onclick="salinTeksPolling('ig')" aria-label="Instagram" title="Instagram">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg>
-          </button>
-          <button type="button" class="share-btn icon-only tt" onclick="salinTeksPolling('tt')" aria-label="TikTok" title="TikTok">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1z"/></svg>
-          </button>
-          <button type="button" class="share-btn icon-only copy" onclick="salinTeksPolling('wa')" aria-label="Salin Link" title="Salin Link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-          </button>
-        </div>
-      </div>
-
-
-      <div class="facts-grid" id="calonPollingGrid"><div style="grid-column:1/-1;font-size:0.84rem;color:rgba(255,255,255,0.8);">Memuat data calon kepala desa...</div></div>
-    </div>
-  </section>
-
-  <section class="dynamic-view" id="viewPubKonten">
-    <div class="dynamic-card" id="pubKontenIsi"></div>
-  </section>
-
-  <div class="toast-msg" id="toastMsg" role="status" aria-live="polite"></div>
-
-  <script id="pilkades-sync-jsonp">
-(function () {
-  if (window.__PILKADES_SYNC_INITIALIZED__) return;
-  window.__PILKADES_SYNC_INITIALIZED__ = true;
-
-  const PUBLIC_VOTE_API = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-public-vote";
-  const STORAGE_CHOICE_KEY = "pilkades_pringgabaya_user_choice_v4";
-  const STORAGE_VOTER_KEY = "pilkades_pringgabaya_voter_id_v1";
-  const TEMPLATE_APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html?v=20261211-kpps-presence3";
-
-
-  window.TEMPLATE_APP_URL = TEMPLATE_APP_URL;
-
-  function ambilDaftarAkunPetugas() { return []; }
-
-  function tutupModalLoginPetugas() {
-    const modal = document.getElementById("pilkades-modal-login-petugas");
-    if (modal) modal.remove();
-  }
-
-  function lanjutKeAplikasiPetugas(akunCocok, modeDipilih) {
-    const roleFinal = (akunCocok && akunCocok.mode) || modeDipilih || "office";
-    const namaFinal = (akunCocok && akunCocok.nama) || (akunCocok && akunCocok.username) || "Petugas Resmi";
-    const userFinal = (akunCocok && akunCocok.username) || "";
-    const tpsFinal = String((akunCocok && (akunCocok.wilayah || akunCocok.tps)) || "").trim();
-    if (String(roleFinal).toLowerCase() === "kpps" && !/TPS\s*0*\d+/i.test(tpsFinal)) {
-      alert("Akun KPPS belum memiliki penugasan TPS yang valid. Hubungi Panitia.");
-      return;
-    }
-    try {
-      sessionStorage.setItem("pilkades_target_page", String(roleFinal).toLowerCase() === "kpps" ? "Dashboard KPPS" : "Dashboard Monitoring");
-      sessionStorage.setItem("pilkades_petugas_login_ok", "1");
-      sessionStorage.setItem("pilkades_petugas_role", roleFinal);
-      sessionStorage.setItem("pilkades_petugas_tps", tpsFinal);
-      sessionStorage.setItem("pilkades_petugas_nama", namaFinal);
-      sessionStorage.setItem("pilkades_petugas_user", userFinal);
-      localStorage.setItem("pilkades_active_user", JSON.stringify({ ...akunCocok, mode: roleFinal, wilayah: tpsFinal }));
-      localStorage.setItem("pilkades_session_user", JSON.stringify({ ...akunCocok, mode: roleFinal, wilayah: tpsFinal }));
-      localStorage.setItem("pilkades_logged_in", "1");
-    } catch (_) {}
-    tutupModalLoginPetugas();
-    location.href = TEMPLATE_APP_URL;
-  }
-
-  // Expose the transition function for the login handler in the next script block.
-  window.lanjutKeAplikasiPetugas = lanjutKeAplikasiPetugas;
-
-  function tampilkanModalLoginPetugas() {
-    tutupModalLoginPetugas();
-
-    const overlay = document.createElement("div");
-    overlay.id = "pilkades-modal-login-petugas";
-    overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;";
-
-    overlay.innerHTML = `
-      <div style="width:100%;max-width:420px;background:#ffffff;color:#0f172a;border-radius:18px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,0.35);font-family:inherit;">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;">
-          <div>
-            <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#9d174d;">SI-PILKADES PRINGGABAYA 2026-2027</div>
-            <h2 style="margin:4px 0 0;font-size:1.2rem;font-weight:800;color:#0f172a;">Login Petugas</h2>
-            <p style="margin:4px 0 0;font-size:0.82rem;color:#64748b;">Masuk menggunakan username dan password petugas terdaftar.</p>
-          </div>
-          <button type="button" id="btnBatalLoginPetugas" aria-label="Tutup" style="border:1px solid #e2e8f0;background:#f8fafc;color:#334155;border-radius:10px;width:34px;height:34px;font-weight:700;cursor:pointer;">✕</button>
-        </div>
-
-        <form id="formLoginPetugasResmi" style="display:flex;flex-direction:column;gap:12px;">
-          <div>
-            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Mode akun (ditentukan otomatis dari data petugas)</label>
-            <select id="loginRolePetugas" disabled style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;background:#fff;color:#0f172a;">
-              <option value="office">Panitia Kantor / Admin</option>
-              <option value="kpps">Petugas KPPS / TPS</option>
-            </select>
-          </div>
-
-          <div>
-            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Username Petugas</label>
-            <input type="text" id="loginNamaPetugas" placeholder="Masukkan username petugas" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;color:#0f172a;" />
-          </div>
-
-          <div>
-            <label style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:5px;">Password</label>
-            <input type="password" id="loginSandiPetugas" placeholder="Masukkan password" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.88rem;color:#0f172a;" />
-          </div>
-
-          <div id="loginPetugasError" style="display:none;padding:9px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:0.78rem;font-weight:600;"></div>
-
-          <div style="display:flex;gap:10px;margin-top:6px;">
-            <button type="button" id="btnCancelLoginPetugas" style="flex:1;padding:10px 14px;border-radius:11px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-weight:700;font-size:0.85rem;cursor:pointer;">Batal</button>
-            <button type="submit" style="flex:1.4;padding:10px 14px;border-radius:11px;border:0;background:#059669;color:#ffffff;font-weight:700;font-size:0.85rem;cursor:pointer;">Masuk Aplikasi</button>
-          </div>
-        </form>
-      </div>
-    `;
-
-    document.body.appendChild(overlay);
-
-    const closeFn = () => tutupModalLoginPetugas();
-    overlay.querySelector("#btnBatalLoginPetugas").addEventListener("click", closeFn);
-    overlay.querySelector("#btnCancelLoginPetugas").addEventListener("click", closeFn);
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) closeFn();
-    });
-
-    const form = overlay.querySelector("#formLoginPetugasResmi");
-    const errBox = overlay.querySelector("#loginPetugasError");
-    const inputUser = overlay.querySelector("#loginNamaPetugas");
-    const inputPass = overlay.querySelector("#loginSandiPetugas");
-    const selectRole = overlay.querySelector("#loginRolePetugas");
-
-    setTimeout(() => inputUser && inputUser.focus(), 30);
-
-    // Autentikasi ditangani satu kali oleh handler Supabase terpusat di bawah.
-  }
-
-  window.bukaLoginDaftarHadirPublik = function () {
-    tampilkanModalLoginPetugas();
-  };
-
-  let DAFTAR_CALON = [
-    { id: "calon-1", no: 1, nama: "MUSTAKIM", kunci: ["mustakim"], foto: "./calon-1.jpg" },
-    { id: "calon-2", no: 2, nama: "SUTIMAN, SH", kunci: ["sutiman"], foto: "./calon-2.jpg" },
-    { id: "calon-3", no: 3, nama: "GUPRAN, A.Md.Kep", kunci: ["gupran"], foto: "./calon-3.jpg" },
-    { id: "calon-4", no: 4, nama: "LL HERMAN SUGANDI, ST.SH", kunci: ["herman", "sugandi"], foto: "./calon-4.jpg" },
-    { id: "calon-5", no: 5, nama: "LALU SUDI, S.Pd", kunci: ["lalu sudi", "sudi"], foto: "./calon-5.jpg" }
-  ];
-
-  const ALIAS_CALON_ID = {
-    "9e8c4c5f-7c16-4d5c-9a8a-d36774b237ff": "calon-4"
-  };
-
-  let dataRekapTerakhir = null;
-  let sedangUpdate = false;
-
-  const PILKADES_PUBLIC_API = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-public-data";
-  const PILKADES_PUBLIC_KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
-
-  function escapePublicText(value) {
-    return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[ch]));
-  }
-
-  function renderQuickCountPublik(quickRows, tpsRows) {
-    const grid = document.getElementById("calonPollingGrid");
-    if (!grid) return;
-    let panel = document.getElementById("pilkades-public-quick-count");
-    if (!panel) {
-      panel = document.createElement("section");
-      panel.id = "pilkades-public-quick-count";
-      panel.style.cssText = "max-width:1140px;margin:24px auto 0;padding:20px;background:rgba(8,24,43,.72);border:1px solid rgba(255,255,255,.18);border-radius:16px;color:#fff;";
-      grid.parentNode.insertBefore(panel, grid.nextSibling);
-    }
-    const tps = Array.isArray(tpsRows) ? tpsRows : [];
-    const tpsNames = new Map(tps.map((item, index) => [
-      String(item && item.id || ""),
-      String(item && (item.nama || item.label) || ("TPS " + String(item && (item.nomor || item.no) || index + 1).padStart(3, "0")))
-    ]));
-    const records = (Array.isArray(quickRows) ? quickRows : []).map((row) => row && row.data ? row.data : {})
-      .filter((d) => d && d.tps_id != null && d.calon_nomor != null &&
-        Number.isSafeInteger(Number(d.suara)) && Number(d.suara) >= 0);
-    if (!records.length) {
-      panel.innerHTML = '<h2 style="margin:0 0 8px;font-size:1.25rem">Rekapitulasi Quick Count</h2><p style="margin:0;color:rgba(255,255,255,.78)">Belum ada hasil penghitungan suara aktual yang tersimpan di pusat.</p>';
-      return;
-    }
-    const totalCalon = new Map();
-    records.forEach((d) => {
-      const no = String(d.calon_nomor);
-      totalCalon.set(no, (totalCalon.get(no) || 0) + Number(d.suara));
-    });
-    const calonRows = Array.from(totalCalon.entries()).sort((a, b) => {
-      if (a[0] === "TIDAK_SAH") return 1;
-      if (b[0] === "TIDAK_SAH") return -1;
-      return Number(a[0]) - Number(b[0]);
-    });
-    const namaCalon = (no) => {
-      if (no === "TIDAK_SAH") return "Suara tidak sah";
-      const calon = (Array.isArray(DAFTAR_CALON) ? DAFTAR_CALON : []).find((item) => String(item.no) === no);
-      return calon ? calon.nama : "Calon nomor " + no;
-    };
-    const totalSuara = records.reduce((sum, d) => sum + Number(d.suara), 0);
-    const ringkasan = calonRows.map(([no, suara]) =>
-      '<tr><td style="padding:9px;border-bottom:1px solid rgba(255,255,255,.12)">' + escapePublicText(no === "TIDAK_SAH" ? "—" : no) +
-      '</td><td style="padding:9px;border-bottom:1px solid rgba(255,255,255,.12)">' + escapePublicText(namaCalon(no)) +
-      '</td><td style="padding:9px;text-align:right;border-bottom:1px solid rgba(255,255,255,.12);font-weight:700">' + suara.toLocaleString("id-ID") + '</td></tr>'
-    ).join("");
-    const detail = records.slice().sort((a, b) =>
-      String(a.tps_id).localeCompare(String(b.tps_id), "id", { numeric: true }) ||
-      String(a.calon_nomor).localeCompare(String(b.calon_nomor), "id", { numeric: true })
-    ).map((d) => {
-      const tpsLabel = tpsNames.get(String(d.tps_id)) || ("TPS " + String(d.tps_id));
-      return '<tr><td style="padding:8px;border-bottom:1px solid rgba(255,255,255,.1)">' + escapePublicText(tpsLabel) +
-        '</td><td style="padding:8px;border-bottom:1px solid rgba(255,255,255,.1)">' + escapePublicText(namaCalon(String(d.calon_nomor))) +
-        '</td><td style="padding:8px;text-align:right;border-bottom:1px solid rgba(255,255,255,.1)">' + Number(d.suara).toLocaleString("id-ID") + '</td></tr>';
-    }).join("");
-    panel.innerHTML =
-      '<h2 style="margin:0 0 6px;font-size:1.25rem">Rekapitulasi Quick Count</h2>' +
-      '<p style="margin:0 0 14px;color:rgba(255,255,255,.78);font-size:.9rem">Hasil penghitungan aktual yang telah tersinkron ke pusat · Total suara tercatat: <b>' + totalSuara.toLocaleString("id-ID") + '</b></p>' +
-      '<h3 style="font-size:1rem;margin:14px 0 6px">Total per Calon</h3>' +
-      '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th style="padding:9px">No.</th><th style="padding:9px">Calon</th><th style="padding:9px;text-align:right">Suara</th></tr></thead><tbody>' + ringkasan + '</tbody></table></div>' +
-      '<h3 style="font-size:1rem;margin:18px 0 6px">Rincian per TPS</h3>' +
-      '<div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th style="padding:8px">TPS</th><th style="padding:8px">Calon</th><th style="padding:8px;text-align:right">Suara</th></tr></thead><tbody>' + detail + '</tbody></table></div>';
-  }
-
-  async function muatDataPublikSupabase() {
-    try {
-      const response = await fetch(PILKADES_PUBLIC_API, {
-        method: "GET",
-        headers: { "apikey": PILKADES_PUBLIC_KEY, "Accept": "application/json" },
-        cache: "no-store"
-      });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const payload = await response.json();
-      if (!payload || !payload.ok || !payload.data) return;
-
-      const calonRows = Array.isArray(payload.data.data_calon) ? payload.data.data_calon : [];
-      const calonBaru = calonRows.map((row, index) => {
-        const d = row && row.data ? row.data : {};
-        const nama = String(d.nama || "").trim();
-        const nomor = Number(d.no || d.nomor || d.nomor_urut || index + 1);
-        const fotoRaw = String(d.foto || "").trim();
-        const foto = /^(https:\/\/|\.\/|\/)/i.test(fotoRaw) ? fotoRaw : "";
-        if (!nama) return null;
-        return {
-          id: "calon-" + (Number.isFinite(nomor) && nomor > 0 ? nomor : index + 1),
-          no: Number.isFinite(nomor) && nomor > 0 ? nomor : index + 1,
-          nama,
-          kunci: [nama.toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim()],
-          foto
+        const ALIAS_CALON_ID = {
+            "9e8c4c5f-7c16-4d5c-9a8a-d36774b237ff": "calon-4"
         };
-      }).filter(Boolean);
-      if (calonBaru.length) DAFTAR_CALON = calonBaru;
-      renderQuickCountPublik(payload.data.quick_count, payload.data.daftar_tps);
 
-      const oldGrid = document.getElementById("pilkades-calon-grid-fallback");
-      if (oldGrid) oldGrid.remove();
-      pastikanDaftarCalonDirender();
-
-      let summary = document.getElementById("pilkades-public-data-summary");
-      if (!summary) {
-        summary = document.createElement("div");
-        summary.id = "pilkades-public-data-summary";
-        summary.style.cssText = "max-width:1140px;margin:12px auto 0;padding:10px 14px;text-align:center;color:rgba(255,255,255,.88);font-size:12px;line-height:1.6;";
-        const section = document.getElementById("pilkades-polling-top-section");
-        const total = document.getElementById("pilkades-total-suara-fallback");
-        if (section) section.insertBefore(summary, total ? total.nextSibling : null);
-      }
-      const total = (key) => Number(payload.data[key] && payload.data[key].total_record || 0).toLocaleString("id-ID");
-      const tps = Array.isArray(payload.data.daftar_tps) ? payload.data.daftar_tps.length : 0;
-      summary.textContent = "Data pusat • TPS: " + tps.toLocaleString("id-ID") +
-        " • Data DPS: " + total("dps") +
-        " • Hasil pendataan: " + total("hasil_pendataan") +
-        " • DPT aktif: " + total("dpt_aktif");
-      summary.title = "Diperbarui " + (payload.generated_at || "");
-    } catch (error) {
-      console.warn("Data publik Supabase belum tersedia:", error);
-    }
-  }
-
-  function bukaTargetDenganKunci(kunci) {
-    const k = String(kunci || "").trim().toLowerCase();
-    if (!k) return false;
-
-    const semuaElemen = Array.from(document.querySelectorAll("section, div, form, dialog, aside, main, article, [id], [data-page], [data-tab], [data-section]"));
-
-    const cocokTarget = semuaElemen.find((el) => {
-      if (el.id === "pilkades-sync-jsonp" || el.id === "pilkades-polling-top-section" || el.id === "pilkades-modal-login-petugas") return false;
-      const idAttr = (el.id || "").toLowerCase();
-      const clsAttr = typeof el.className === "string" ? el.className.toLowerCase() : "";
-      const dataAttr = ((el.getAttribute("data-page") || "") + " " + (el.getAttribute("data-tab") || "") + " " + (el.getAttribute("data-section") || "")).toLowerCase();
-      return idAttr.includes(k) || dataAttr.includes(k) || (clsAttr.includes(k) && (el.tagName === "SECTION" || el.tagName === "DIALOG" || el.tagName === "FORM"));
-    });
-
-    if (cocokTarget) {
-      cocokTarget.classList.remove("hidden", "invisible", "opacity-0", "pointer-events-none", "d-none");
-      if (cocokTarget.style.display === "none") cocokTarget.style.display = "block";
-      if (cocokTarget.style.visibility === "hidden") cocokTarget.style.visibility = "visible";
-      if (cocokTarget.style.opacity === "0") cocokTarget.style.opacity = "1";
-      cocokTarget.style.pointerEvents = "auto";
-      if (typeof cocokTarget.showModal === "function") {
-        try { cocokTarget.showModal(); } catch (_) {}
-      }
-      if (typeof cocokTarget.scrollIntoView === "function") {
-        cocokTarget.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-      return true;
-    }
-
-    const linkCocok = Array.from(document.querySelectorAll("a[href]")).find((a) => {
-      const href = (a.getAttribute("href") || "").toLowerCase();
-      const teks = (a.textContent || "").toLowerCase();
-      return href.includes(k) || teks.includes(k);
-    });
-
-    if (linkCocok) {
-      const href = linkCocok.getAttribute("href");
-      if (href && href.startsWith("#") && href.length > 1) {
-        const tujuan = document.querySelector(href);
-        if (tujuan) {
-          tujuan.scrollIntoView({ behavior: "smooth", block: "start" });
-          return true;
-        }
-      }
-      if (href && href !== "#") {
-        window.location.href = href;
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  window.bukaHalamanPublik = function (halaman, ekstra) {
-    const namaHal = String(halaman || "").trim().toLowerCase();
-
-    if (/login|petugas|admin|panitia|kpps|pantarlih/i.test(namaHal)) {
-      window.bukaLoginDaftarHadirPublik();
-      return;
-    }
-
-    if (/beranda|home|utama|polling/i.test(namaHal)) {
-      const topSec = document.getElementById("pilkades-polling-top-section");
-      if (topSec) {
-        topSec.scrollIntoView({ behavior: "smooth", block: "start" });
-      } else {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-      return;
-    }
-
-    const kataKunci = namaHal.replace(/[^a-z0-9]+/gi, " ").trim().split(/\s+/);
-    for (const kata of kataKunci) {
-      if (kata.length >= 3 && bukaTargetDenganKunci(kata)) {
-        return;
-      }
-    }
-
-    if (typeof ekstra === "string" && ekstra.trim()) {
-      bukaTargetDenganKunci(ekstra.trim().toLowerCase());
-    }
-  };
-
-  function normalisasiCalonId(rawId, rawNama) {
-    const idStr = String(rawId || "").trim().toLowerCase();
-    const namaStr = String(rawNama || "").trim().toLowerCase();
-    if (ALIAS_CALON_ID[idStr]) return ALIAS_CALON_ID[idStr];
-    const m = idStr.match(/(?:calon[-_\s]*)?([1-5])$/);
-    if (m) return "calon-" + m[1];
-    for (const c of DAFTAR_CALON) {
-      if (c.kunci.some((k) => namaStr.includes(k))) return c.id;
-    }
-    return idStr;
-  }
-
-  function ambilVoterId() {
-    try {
-      let id = localStorage.getItem(STORAGE_VOTER_KEY) || "";
-      if (!id) {
-        id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ("v-" + Date.now() + "-" + Math.random().toString(36).slice(2));
-        localStorage.setItem(STORAGE_VOTER_KEY, id);
-      }
-      return id;
-    } catch (_) {
-      return "v-" + Date.now() + "-" + Math.random().toString(36).slice(2);
-    }
-  }
-
-  function ambilPilihanLokal() {
-    try { return localStorage.getItem(STORAGE_CHOICE_KEY) || ""; } catch (_) { return ""; }
-  }
-
-  function simpanPilihanLokal(calonId) {
-    try { localStorage.setItem(STORAGE_CHOICE_KEY, calonId); } catch (_) {}
-  }
-
-  function pulihkanTombolLoginPetugas() {
-    if (!document.body) return;
-    Array.from(document.querySelectorAll("button, a, div[role='button'], span")).forEach((el) => {
-      if (el.closest("#pilkades-modal-login-petugas")) return;
-      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (/^login\s*petugas$/i.test(t) && t.length < 30) {
-        const target = el.closest("button, a, [role='button']") || el;
-        target.disabled = false;
-        target.removeAttribute("disabled");
-        target.removeAttribute("aria-disabled");
-        target.style.pointerEvents = "auto";
-        target.style.cursor = "pointer";
-        target.style.position = target.style.position || "relative";
-        if (!target.style.zIndex) target.style.zIndex = "5";
-      }
-    });
-  }
-
-  function pulihkanLabelSistem() {
-    if (!document.body) return;
-    document.querySelectorAll("header, nav, div, span, p, a, h1, h2, h3").forEach((el) => {
-      if (el.closest("#pilkades-modal-login-petugas")) return;
-      if (el.children.length > 0) return;
-      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (/^pilkades\s+digital\s+2026$/i.test(t)) {
-        el.textContent = "SI-PILKADES PRINGGABAYA 2026-2027";
-      } else if (/polling\s+resmi\s+warga\s*•\s*pilkades\s+digital\s+2026/i.test(t)) {
-        el.textContent = "POLLING RESMI WARGA • SI-PILKADES PRINGGABAYA 2026-2027";
-      }
-    });
-    pulihkanTombolLoginPetugas();
-  }
-
-  function bersihkanBlokHeroLama() {
-    if (!document.body) return;
-    const penanda = Array.from(document.querySelectorAll("h1, h2, p, div, section, a, button")).filter((el) => {
-      if (el.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav")) return false;
-      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      return (
-        /^pemilihan kepala desa periode\s+2027/i.test(t) ||
-        /^portal informasi resmi warga dan layanan administrasi/i.test(t) ||
-        /^transparan\s*•\s*terintegrasi master data/i.test(t) ||
-        /^cek status dpt\s*&\s*tps$/i.test(t)
-      );
-    });
-
-    penanda.forEach((el) => {
-      let curr = el;
-      for (let i = 0; i < 6 && curr && curr.parentElement && curr.parentElement !== document.body; i++) {
-        const parent = curr.parentElement;
-        const tp = (parent.innerText || parent.textContent || "").replace(/\s+/g, " ").trim();
-        const aman =
-          !parent.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav") &&
-          !/profil calon/i.test(tp) &&
-          !/cek dps\s*\/\s*dpt/i.test(tp) &&
-          !/daftar hadir/i.test(tp) &&
-          !/quick count/i.test(tp) &&
-          !/login\s*petugas/i.test(tp) &&
-          tp.length < 650;
-        if (aman) curr = parent;
-        else break;
-      }
-      if (curr && curr.parentElement && !curr.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav")) {
-        curr.remove();
-      }
-    });
-  }
-
-  function bersihkanTeksMemuatCalon() {
-    if (!document.body) return;
-    Array.from(document.querySelectorAll("p, div, span, h1, h2, h3, h4, small, b, strong, label")).forEach((el) => {
-      if (el.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav")) return;
-      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (/^memuat\s+data\s+calon\s+kepala\s+desa\.{0,3}$/i.test(t) && el.children.length === 0) {
-        el.remove();
-      }
-    });
-  }
-
-  function cariAreaShare() {
-    return Array.from(document.querySelectorAll("div, section, p")).find((el) =>
-      !el.closest("#pilkades-polling-top-section, #pilkades-modal-login-petugas, header, nav") &&
-      /sebarkan polling/i.test(el.textContent || "") &&
-      (el.textContent || "").length < 400
-    ) || null;
-  }
-
-  function cariWadahPollingPalingAtas() {
-    let section = document.getElementById("pilkades-polling-top-section");
-    if (section) {
-      section.style.paddingTop = "18px";
-      section.style.paddingBottom = "22px";
-      return section;
-    }
-
-    section = document.createElement("section");
-    section.id = "pilkades-polling-top-section";
-    section.style.cssText = "width:100%;padding:18px 14px 22px;background:linear-gradient(135deg,#2b0d2c 0%,#681443 55%,#1b2c4e 100%);color:#fff;";
-
-    const header = document.querySelector("header, nav");
-    if (header && header.parentElement) {
-      header.insertAdjacentElement("afterend", section);
-      return section;
-    }
-
-    document.body.prepend(section);
-    return section;
-  }
-
-  function buatHeaderTemaPolling() {
-    let headerTema = document.getElementById("pilkades-tema-header");
-    if (headerTema) return headerTema;
-
-    headerTema = document.createElement("div");
-    headerTema.id = "pilkades-tema-header";
-    headerTema.style.cssText = "max-width:1140px;margin:0 auto 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;";
-    headerTema.innerHTML = `
-      <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#ffd54f;">
-        POLLING RESMI WARGA • SI-PILKADES PRINGGABAYA 2026-2027
-      </div>
-      <h1 style="margin:0;font-size:clamp(20px,3vw,30px);font-weight:800;line-height:1.2;color:#ffffff;">
-        Polling Calon Kepala Desa Pringgabaya
-      </h1>
-      <p style="margin:0;max-width:680px;font-size:13.5px;line-height:1.45;color:rgba(255,255,255,0.88);">
-        Pilih salah satu kandidat dan pantau perolehan suara masuk secara langsung.
-      </p>
-    `;
-    return headerTema;
-  }
-
-  function renderAvatarCalon(calon) {
-    if (calon.foto) {
-      return `
-        <div style="width:78px;height:78px;border-radius:50%;margin:0 auto 10px;overflow:hidden;border:2px solid rgba(255,255,255,0.45);background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;">
-          <img src="${escapePublicText(calon.foto)}" alt="${escapePublicText(calon.nama)}" style="width:100%;height:100%;object-fit:cover;object-position:top center;display:block;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
-          <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:#fff;">${escapePublicText(calon.no)}</span>
-        </div>
-      `;
-    }
-    return `<div style="width:60px;height:60px;line-height:60px;border-radius:50%;margin:0 auto 10px;background:rgba(255,255,255,0.16);font-weight:700;font-size:18px;color:#fff;">${escapePublicText(calon.no)}</div>`;
-  }
-
-  function pastikanDaftarCalonDirender() {
-    if (!document.body) return;
-    bersihkanBlokHeroLama();
-    bersihkanTeksMemuatCalon();
-    pulihkanLabelSistem();
-
-    const section = cariWadahPollingPalingAtas();
-    const headerTema = buatHeaderTemaPolling();
-
-    let grid = document.getElementById("pilkades-calon-grid-fallback");
-    let totalBox = document.getElementById("pilkades-total-suara-fallback");
-
-    if (!grid) {
-      grid = document.createElement("div");
-      grid.id = "pilkades-calon-grid-fallback";
-      grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin:0 auto;max-width:1140px;padding:0 16px;";
-
-      DAFTAR_CALON.forEach((c) => {
-        const card = document.createElement("div");
-        card.style.cssText = "background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.2);border-radius:14px;padding:18px 14px;text-align:center;color:#fff;";
-        card.innerHTML = `
-          ${renderAvatarCalon(c)}
-          <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${escapePublicText(c.nama)}</div>
-          <div style="font-size:12px;opacity:0.85;margin-bottom:8px;">No. Urut ${escapePublicText(c.no)}</div>
-          <div style="font-weight:700;color:#ffd54f;margin-bottom:12px;">Total Suara: 0 (0%)</div>
-          <button type="button" data-pilkades-vote="${escapePublicText(c.id)}" style="padding:8px 16px;border-radius:999px;border:none;background:#e6b800;color:#1b1b1b;font-weight:700;cursor:pointer;">Pilih Calon</button>
-        `;
-        grid.appendChild(card);
-      });
-    }
-
-    if (!totalBox) {
-      totalBox = document.createElement("div");
-      totalBox.id = "pilkades-total-suara-fallback";
-      totalBox.style.cssText = "text-align:center;color:#fff;font-weight:700;margin:16px 0 14px;";
-      totalBox.textContent = "Total Semua Suara Masuk: 0 Suara";
-    }
-
-    if (headerTema.parentElement !== section) section.appendChild(headerTema);
-    if (grid.parentElement !== section) section.appendChild(grid);
-    if (totalBox.parentElement !== section) section.appendChild(totalBox);
-
-    const areaShare = cariAreaShare();
-    if (areaShare && areaShare.parentElement !== section) {
-      areaShare.style.marginTop = "12px";
-      section.appendChild(areaShare);
-    }
-
-    bersihkanBlokHeroLama();
-    bersihkanTeksMemuatCalon();
-    pulihkanLabelSistem();
-  }
-
-  function cocokkanCalonDariTeks(teks) {
-    const clean = String(teks || "").replace(/\s+/g, " ").trim().toLowerCase();
-    for (const c of DAFTAR_CALON) {
-      if (c.kunci.some((k) => clean.includes(k))) return c;
-    }
-    const mNo = clean.match(/\bno\.?\s*urut\s*([1-5])\b/i);
-    if (mNo) return DAFTAR_CALON.find((c) => c.no === Number(mNo[1])) || null;
-    return null;
-  }
-
-  function temukanCalonUntukElemen(el) {
-    if (!el || !el.closest("#pilkades-polling-top-section")) return null;
-    let curr = el;
-    for (let i = 0; i < 6 && curr && curr !== document.body; i++) {
-      curr = curr.parentElement;
-      if (!curr) break;
-      const teks = (curr.innerText || curr.textContent || "").replace(/\s+/g, " ").trim();
-      if (/sebarkan polling/i.test(teks)) return null;
-      const calon = cocokkanCalonDariTeks(teks);
-      if (calon) {
-        const jumlahCalonCocok = DAFTAR_CALON.filter((c) =>
-          c.kunci.some((k) => teks.toLowerCase().includes(k))
-        ).length;
-        if (jumlahCalonCocok === 1) return calon;
-      }
-    }
-    return null;
-  }
-
-  function bersihkanTombolShareNyasar() {
-    const areaShare = Array.from(document.querySelectorAll("div, section, p")).find((el) =>
-      /sebarkan polling/i.test(el.textContent || "") && (el.textContent || "").length < 400
-    );
-    if (!areaShare) return;
-    areaShare.querySelectorAll("button").forEach((btn) => {
-      const label = (btn.textContent || "").trim();
-      if (/^(terkunci|pilihan anda)/i.test(label)) btn.remove();
-    });
-  }
-
-  function terapkanRekap(data) {
-    if (!data || sedangUpdate || !document.body) return;
-    sedangUpdate = true;
-    try {
-      pastikanDaftarCalonDirender();
-      bersihkanTombolShareNyasar();
-
-      const counts = {};
-      DAFTAR_CALON.forEach((c) => { counts[c.id] = 0; });
-      if (data.counts && typeof data.counts === "object") {
-        Object.keys(data.counts).forEach((k) => {
-          const cid = normalisasiCalonId(k, "");
-          if (cid in counts) counts[cid] += Number(data.counts[k]) || 0;
-        });
-      }
-
-      const totalSuara = Object.values(counts).reduce((a, b) => a + b, 0);
-      const pilihanUser = ambilPilihanLokal();
-
-      document.querySelectorAll("#pilkades-polling-top-section p, #pilkades-polling-top-section span, #pilkades-polling-top-section div, #pilkades-polling-top-section strong, #pilkades-polling-top-section small, #pilkades-polling-top-section b, #pilkades-polling-top-section label").forEach((el) => {
-        if (el.children.length > 0) return;
-        const teks = (el.textContent || "").replace(/\s+/g, " ").trim();
-        if (/^total\s+semua\s+suara\s+masuk\s*:/i.test(teks)) {
-          const targetTotal = `Total Semua Suara Masuk: ${totalSuara} Suara`;
-          if (el.textContent !== targetTotal) el.textContent = targetTotal;
-          return;
-        }
-        if (/^total\s+suara\s*:/i.test(teks)) {
-          const calon = temukanCalonUntukElemen(el);
-          if (calon) {
-            const suara = counts[calon.id] || 0;
-            const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
-            const targetCalon = `Total Suara: ${suara} (${persen}%)`;
-            if (el.textContent !== targetCalon) el.textContent = targetCalon;
-          }
-        }
-      });
-
-      if (pilihanUser) {
-        document.querySelectorAll("#pilkades-polling-top-section button[data-pilkades-vote]").forEach((btn) => {
-          const calon = temukanCalonUntukElemen(btn);
-          if (calon) {
-            const labelBaru = calon.id === pilihanUser ? "Pilihan Anda ✓" : "Terkunci";
-            if (btn.textContent !== labelBaru) btn.textContent = labelBaru;
-            btn.disabled = true;
-          }
-        });
-      }
-    } finally {
-      setTimeout(() => { sedangUpdate = false; }, 60);
-    }
-  }
-
-  async function muatRekapPollingPusat() {
-    const response = await fetch(PUBLIC_VOTE_API, {
-      method: "GET",
-      headers: { "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE", "Accept": "application/json" },
-      cache: "no-store"
-    });
-    if (!response.ok) throw new Error("Gagal membaca polling pusat. HTTP " + response.status);
-    return response.json();
-  }
-
-  async function sinkronkanRekap() {
-    const data = await muatRekapPollingPusat();
-    if (data && data.ok) {
-      dataRekapTerakhir = data;
-      terapkanRekap(dataRekapTerakhir);
-    }
-  }
-
-  async function kirimSuaraKeSupabase(calon) {
-    const response = await fetch(PUBLIC_VOTE_API, {
-      method: "POST",
-      headers: {
-        "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE",
-        "Content-Type": "application/json",
-        "Accept": "application/json"
-      },
-      body: JSON.stringify({ candidateId: calon.id, voterId: ambilVoterId() }),
-      cache: "no-store"
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.ok) throw new Error(result.error || "Pilihan belum berhasil disimpan.");
-    dataRekapTerakhir = result;
-    terapkanRekap(dataRekapTerakhir);
-    return true;
-  }
-
-  function pasangEventKlikCalon() {
-    document.addEventListener("click", async (ev) => {
-      const btn = ev.target.closest("#pilkades-polling-top-section button[data-pilkades-vote]");
-      if (!btn || btn.disabled) return;
-      const calon = temukanCalonUntukElemen(btn);
-      if (!calon) return;
-      if (ambilPilihanLokal()) return;
-      btn.disabled = true;
-      try {
-        await kirimSuaraKeSupabase(calon);
-        simpanPilihanLokal(calon.id);
-        terapkanRekap(dataRekapTerakhir || { ok: true, counts: {} });
-      } catch (error) {
-        btn.disabled = false;
-        alert(error.message || "Pilihan belum berhasil disimpan.");
-      }
-    }, false);
-  }
-
-  function pasangPenjagaTampilan() {
-    const observer = new MutationObserver(() => {
-      if (sedangUpdate) return;
-      bersihkanBlokHeroLama();
-      bersihkanTeksMemuatCalon();
-      pulihkanLabelSistem();
-      if (dataRekapTerakhir) terapkanRekap(dataRekapTerakhir);
-    });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  }
-
-  pastikanDaftarCalonDirender();
-
-  window.addEventListener("DOMContentLoaded", () => {
-    pastikanDaftarCalonDirender();
-    pasangEventKlikCalon();
-    pasangPenjagaTampilan();
-    sinkronkanRekap();
-    muatDataPublikSupabase();
-  });
-
-  window.addEventListener("load", () => {
-    pastikanDaftarCalonDirender();
-    if (dataRekapTerakhir) terapkanRekap(dataRekapTerakhir);
-    else sinkronkanRekap();
-  });
-})();
-</script>
-<script id="pilkades-bundle-permanen-v1">
-(() => {
-  if (window.__pilkadesBundlePermanenV1) return;
-  window.__pilkadesBundlePermanenV1 = true;
-
-  function extractTpsNum(val) {
-    const m = String(val || "").match(/\b(?:tps|t\.p\.s\.?)?\s*[-:#]?\s*0*(\d{1,3})\b/i);
-    return m ? parseInt(m[1], 10) : null;
-  }
-
-  function formatTps(val) {
-    const n = extractTpsNum(val);
-    return n ? "TPS " + String(n).padStart(3, "0") : String(val || "").trim();
-  }
-
-  function isKppsRoleText(val) {
-    return /\bkpps\b|petugas\s*tps|ketua\s*kpps|anggota\s*kpps/i.test(String(val || "").trim());
-  }
-
-  function normAcc(a, idx) {
-    const peran = a.peran || (a.mode === "kpps" ? "Ketua KPPS" : "Administrator Panitia");
-    const kpps = a.mode === "kpps" || isKppsRoleText(peran);
-    return {
-      id: a.id || ("PTG-" + String(idx + 1).padStart(3, "0")),
-      nama: String(a.nama || a.username || "Petugas").trim(),
-      username: String(a.username || "").trim(),
-      password: String(a.password !== undefined ? a.password : "123"),
-      peran,
-      mode: kpps ? "kpps" : "office",
-      wilayah: String(a.wilayah || a.tps || (kpps ? "TPS 001" : "Admin")).trim(),
-      kontak: String(a.kontak || "").trim(),
-      status: a.status === "Nonaktif" ? "Nonaktif" : "Aktif"
-    };
-  }
-
-  function syncAccounts() { return []; }
-
-  function collectTpsOptions() {
-    const set = new Set();
-    document.querySelectorAll("select option, td, th, [data-tps]").forEach(el => {
-      const txt = String(el.value || el.getAttribute("data-tps") || el.textContent || "").trim();
-      const n = extractTpsNum(txt);
-      if (n && /\btps\b/i.test(txt)) {
-        set.add("TPS " + String(n).padStart(3, "0"));
-      }
-    });
-    if (set.size === 0) {
-      for (let i = 1; i <= 50; i++) {
-        set.add("TPS " + String(i).padStart(3, "0"));
-      }
-    }
-    return [...set].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  }
-
-  function findFormRow(roleEl) {
-    let cur = roleEl ? roleEl.parentElement : null;
-    while (cur && cur !== document.body) {
-      if (cur.querySelectorAll("input, select").length >= 4) return cur;
-      cur = cur.parentElement;
-    }
-    return document.body;
-  }
-
-  function findPenugasanControl(roleEl) {
-    const scope = findFormRow(roleEl);
-    const labels = [...scope.querySelectorAll("label, div, span, p")];
-    const lbl = labels.find(el => {
-      const t = (el.textContent || "").trim();
-      return /penugasan\s*(wilayah\s*\/\s*tps|tps|wilayah)/i.test(t) && t.length < 45;
-    });
-    if (lbl) {
-      const box = lbl.parentElement || scope;
-      const ctrl = box.querySelector("input, select");
-      if (ctrl && ctrl !== roleEl) return ctrl;
-    }
-    const controls = [...scope.querySelectorAll("input, select")].filter(el => el.type !== "password");
-    const idx = controls.indexOf(roleEl);
-    return idx >= 0 && controls[idx + 1] ? controls[idx + 1] : null;
-  }
-
-  function syncRoleTpsDropdown(roleEl) {
-    if (!roleEl) return;
-    const target = findPenugasanControl(roleEl);
-    if (!target) return;
-    const kppsMode = isKppsRoleText(roleEl.value);
-    const curVal = String(target.value || "").trim();
-
-    if (kppsMode) {
-      let sel = target;
-      if (target.tagName !== "SELECT") {
-        sel = document.createElement("select");
-        sel.id = target.id || "";
-        sel.name = target.name || "";
-        sel.className = target.className || "";
-        sel.style.cssText = target.style.cssText;
-        sel.dataset.pilkadesOrigInput = "1";
-        target.replaceWith(sel);
-      }
-      const opts = collectTpsOptions();
-      const normCur = formatTps(curVal);
-      if (normCur && !opts.includes(normCur)) opts.unshift(normCur);
-      sel.innerHTML = `<option value="">-- Pilih TPS --</option>` + opts.map(t => `<option value="${t}">${t}</option>`).join("");
-      if (normCur && [...sel.options].some(o => o.value === normCur)) {
-        sel.value = normCur;
-      } else if (!sel.value && sel.options.length > 1) {
-        sel.value = sel.options[1].value;
-      }
-      sel.dispatchEvent(new Event("input", { bubbles: true }));
-      sel.dispatchEvent(new Event("change", { bubbles: true }));
-    } else if (target.tagName === "SELECT" && target.dataset.pilkadesOrigInput === "1") {
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.id = target.id || "";
-      inp.name = target.name || "";
-      inp.className = target.className || "";
-      inp.style.cssText = target.style.cssText;
-      inp.placeholder = "Wilayah / Kantor Panitia";
-      inp.value = /^TPS\s+\d+$/i.test(curVal) ? "Kantor Panitia Desa" : curVal;
-      target.replaceWith(inp);
-      inp.dispatchEvent(new Event("input", { bubbles: true }));
-      inp.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-  }
-
-  function scanRoleSelects() {
-    document.querySelectorAll("select").forEach(sel => {
-      if ([...sel.options].some(o => isKppsRoleText(o.value) || isKppsRoleText(o.textContent))) {
-        syncRoleTpsDropdown(sel);
-      }
-    });
-  }
-
-  function getActiveUser() {
-    try {
-      const sUser = sessionStorage.getItem("pilkades_petugas_user") || "";
-      const sRole = sessionStorage.getItem("pilkades_petugas_role") || "";
-      const sNama = sessionStorage.getItem("pilkades_petugas_nama") || "";
-      const sTps = sessionStorage.getItem("pilkades_petugas_tps") || "";
-      const rawLocal = localStorage.getItem("pilkades_active_user") || localStorage.getItem("pilkades_session_user");
-      const parsed = rawLocal ? JSON.parse(rawLocal) : null;
-      if (parsed && typeof parsed === "object") {
-        return {
-          ...parsed,
-          username: parsed.username || sUser,
-          nama: parsed.nama || sNama || parsed.username || "Petugas",
-          mode: parsed.mode || sRole || (isKppsRoleText(parsed.peran || "") ? "kpps" : "office"),
-          wilayah: parsed.wilayah || parsed.tps || sTps || "TPS 001"
+        let stateCounts = {
+            "calon-1": 0,
+            "calon-2": 0,
+            "calon-3": 0,
+            "calon-4": 0,
+            "calon-5": 0
         };
-      }
-      if (sUser || sRole || sTps) {
-        return {
-          username: sUser || "rafaizan",
-          nama: sNama || sUser || "Petugas",
-          mode: sRole || "office",
-          peran: isKppsRoleText(sRole) ? "Ketua KPPS" : "Administrator Panitia",
-          wilayah: sTps || "TPS 001",
-          status: "Aktif"
-        };
-      }
-    } catch (_) {}
-    return null;
-  }
+        let petugasAktif = null;
+        let statusHadirMap = {};
 
-  function isKppsActive(acc) {
-    if (!acc) return false;
-    return (
-      String(acc.mode || "").toLowerCase() === "kpps" ||
-      String(sessionStorage.getItem("pilkades_petugas_role") || "").toLowerCase() === "kpps" ||
-      isKppsRoleText(acc.peran || "")
-    );
-  }
+        let filterTpsDaftarHadir = "SEMUA";
+        let filterCariDaftarHadir = "";
 
-  function applyTpsFilter(tpsLabel) {
-    const num = extractTpsNum(tpsLabel);
-    if (!num) return;
-    const padded = String(num).padStart(3, "0");
-    const candidates = [tpsLabel, `TPS ${padded}`, `TPS ${num}`, padded, String(num)];
+        statusHadirMap = {};
+        try { tokenPetugas = sessionStorage.getItem(SESSION_KEY) || ""; } catch (_) { tokenPetugas = ""; }
 
-    document.querySelectorAll("select").forEach(sel => {
-      if (sel.closest("form, [id*='akun' i], [id*='petugas' i]")) return;
-      const idCls = `${sel.id || ""} ${sel.className || ""}`.toLowerCase();
-      const hasTps = [...sel.options].some(o => /\btps\b/i.test(o.textContent || o.value || ""));
-      if (/tps/i.test(idCls) || hasTps) {
-        const hit = [...sel.options].find(o => {
-          const onum = extractTpsNum(o.value || o.textContent || "");
-          return onum === num || candidates.some(c => String(o.value).trim().toLowerCase() === String(c).toLowerCase());
-        });
-        if (hit && sel.value !== hit.value) {
-          sel.value = hit.value;
-          sel.dispatchEvent(new Event("input", { bubbles: true }));
-          sel.dispatchEvent(new Event("change", { bubbles: true }));
+        async function panggilApi(url, options = {}) {
+            const headers = { "Content-Type": "application/json", "apikey": SUPABASE_KEY, ...(options.headers || {}) };
+            if (options.token || tokenPetugas) headers.Authorization = "Bearer " + (options.token || tokenPetugas);
+            const response = await fetch(url, { ...options, headers });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(payload.error || "Permintaan ke penyimpanan pusat gagal.");
+            return payload;
         }
-      }
-    });
+        async function muatDataPublik() {
+            const payload = await panggilApi(PUBLIC_DATA_URL);
+            const data = payload.data || {};
+            dataDpsPusat = data.dps || null;
+            dataCalonPusat = (data.data_calon || []).map(x => x.data || {});
+            DAFTAR_CALON.forEach(c => {
+                const target = String(c.nama || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+                const match = dataCalonPusat.find(x => {
+                    const name = String(x.nama || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+                    return name && (name.includes(target) || target.includes(name));
+                });
+                if (match && match.foto) c.foto = match.foto;
+            });
+            dataTpsPusat = (data.daftar_tps || []).map(x => x.data || {});
+            const quick = data.quick_count || [];
+            const next = { "calon-1":0, "calon-2":0, "calon-3":0, "calon-4":0, "calon-5":0 };
+            quick.forEach(row => {
+                const d = row.data || {};
+                const id = normalisasiCalonId("calon-" + String(d.calon_nomor || "").replace(/^0/,""), "");
+                if (id in next) next[id] += Number(d.suara || 0);
+            });
+            stateCounts = next;
+            renderKartuPolling();
+        }
+        async function muatDptPusat() {
+            const rows = [];
+            for (let offset = 0; ; offset += 500) {
+                const result = await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"dpt_list",limit:500,offset}) });
+                rows.push(...(result.records || []));
+                if (rows.length >= Number(result.total || 0) || !(result.records || []).length) break;
+            }
+            dptPusat = rows;
+            return rows;
+        }
+        async function muatKehadiranPusat() {
+            const result = await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"attendance_list"}) });
+            statusHadirMap = {};
+            (result.records || []).forEach(r => { if (r.hadir) statusHadirMap[r.dpt_record_key] = true; });
+        }
+        async function pulihkanSesiPetugas() {
+            if (!tokenPetugas) return;
+            try {
+                const me = await panggilApi(LOGIN_URL, { method:"POST", token:tokenPetugas, body:JSON.stringify({action:"me"}) });
+                petugasAktif = me.petugas.nama;
+                await muatDptPusat();
+                await muatKehadiranPusat();
+                perbaruiTombolPetugasHeader();
+            } catch (_) {
+                tokenPetugas = ""; petugasAktif = null;
+                try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+            }
+        }
 
-    document.querySelectorAll("table tbody tr").forEach(tr => {
-      const cells = [...tr.children];
-      if (cells.length < 2) return;
-      const tpsCell = cells.find(td => {
-        const hdr = td.closest("table")?.querySelectorAll("thead th")[td.cellIndex]?.textContent || "";
-        return /\btps\b/i.test(hdr) || /\btps\s*\d+/i.test(td.textContent || "");
-      });
-      if (!tpsCell) return;
-      const rnum = extractTpsNum(tpsCell.textContent || "");
-      if (rnum !== null) tr.style.display = rnum === num ? "" : "none";
-    });
-  }
+        // =========================================================================
+        // 2. FUNGSI NORMALISASI ID & SINKRONISASI DATA SUPABASE
+        // =========================================================================
+        function normalisasiCalonId(rawId, rawNama) {
+            const idStr = String(rawId || "").trim().toLowerCase();
+            const namaStr = String(rawNama || "").trim().toLowerCase();
+            if (ALIAS_CALON_ID[idStr]) return ALIAS_CALON_ID[idStr];
+            const m = idStr.match(/(?:calon[-_\s]*)?([1-5])$/);
+            if (m) return "calon-" + m[1];
+            for (const c of DAFTAR_CALON) {
+                if (c.kunci.some((k) => namaStr.includes(k))) return c.id;
+            }
+            return idStr;
+        }
 
-  function enforceKppsSession() {
-    const acc = getActiveUser();
-    if (!isKppsActive(acc)) return;
-    const tpsLabel = formatTps(acc.wilayah || acc.tps || sessionStorage.getItem("pilkades_petugas_tps") || "TPS 001") || "TPS 001";
-    try {
-      sessionStorage.setItem("pilkades_petugas_login_ok", "1");
-      sessionStorage.setItem("pilkades_petugas_role", "kpps");
-      sessionStorage.setItem("pilkades_petugas_tps", tpsLabel);
-      sessionStorage.setItem("pilkades_petugas_nama", acc.nama || acc.username || "Petugas KPPS");
-      sessionStorage.setItem("pilkades_petugas_user", acc.username || "");
-      localStorage.setItem("pilkades_active_user", JSON.stringify({ ...acc, mode: "kpps", wilayah: tpsLabel }));
-    } catch (_) {}
+        function ambilPilihanLokal() { return ""; }
 
-    if (typeof window.setMode === "function") {
-      try { window.setMode("kpps"); } catch (_) {}
-    }
-    const chipEl = document.getElementById("modeChip");
-    if (chipEl) chipEl.innerHTML = `<i></i>Mode Petugas TPS • ${tpsLabel}`;
+        function simpanPilihanLokal(calonId) { /* polling publik tidak mengunci suara lokal */ }
 
-    const navBtn = [...document.querySelectorAll("button, a, [role='tab']")].find(el => {
-      const t = (el.textContent || "").trim().toLowerCase();
-      return /daftar\s*hadir\s*pemilih|data\s*pemilih|pendataan\s*pemilih|dpt/i.test(t) && t.length < 40;
-    });
-    if (navBtn && !navBtn.classList.contains("active")) {
-      try { navBtn.click(); } catch (_) {}
-    }
+        function renderKartuPolling() {
+            const grid = document.getElementById("calonPollingGrid");
+            const totalText = document.getElementById("totalSemuaSuaraText");
+            const userBanner = document.getElementById("pollUserBanner");
+            const userBannerText = document.getElementById("pollUserBannerText");
+            if (!grid) return;
 
-    [60, 220, 500].forEach(d => setTimeout(() => applyTpsFilter(tpsLabel), d));
-  }
+            const totalSuara = Object.values(stateCounts).reduce((a, b) => a + b, 0);
+            const pilihanUser = ambilPilihanLokal();
 
-  document.addEventListener("submit", async function (e) {
-    const form = e.target && e.target.id === "formLoginPetugasResmi"
-      ? e.target
-      : (e.target && e.target.closest ? e.target.closest("#formLoginPetugasResmi") : null);
-    if (!form) return;
+            if (pilihanUser) {
+                const calonTerpilih = DAFTAR_CALON.find(c => c.id === pilihanUser);
+                userBanner.classList.remove("hidden");
+                userBannerText.textContent = calonTerpilih
+                    ? `Pilihan Anda: No. Urut ${calonTerpilih.no} — ${calonTerpilih.nama}`
+                    : "Pilihan Anda telah tersimpan dan terkunci.";
+            } else {
+                userBanner.classList.add("hidden");
+            }
 
-    e.preventDefault();
-    e.stopImmediatePropagation();
+            grid.innerHTML = DAFTAR_CALON.map((c) => {
+                const suara = stateCounts[c.id] || 0;
+                const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
+                const isSelected = pilihanUser === c.id;
+                const isLocked = true;
 
-    const userInput = form.querySelector("#loginNamaPetugas");
-    const passInput = form.querySelector("#loginSandiPetugas");
-    const errBox = form.querySelector("#loginPetugasError");
-    const username = String(userInput && userInput.value || "").trim().toLowerCase();
-    const password = String(passInput && passInput.value || "");
-    const showError = function(message) {
-      if (errBox) { errBox.textContent = message; errBox.style.display = "block"; }
-      else alert(message);
-    };
-    if (!username || !password) { showError("Username dan password wajib diisi."); return; }
+                let btnLabel = "Polling tidak aktif";
+                let btnStyle = "bg-black text-white hover:bg-pkd-blue";
+                if (isSelected) {
+                    btnLabel = "Pilihan Anda ✓";
+                    btnStyle = "bg-emerald-600 text-white cursor-default";
+                } else if (isLocked) {
+                    btnLabel = "Tidak Aktif";
+                    btnStyle = "bg-gray-200 text-gray-500 cursor-not-allowed";
+                }
 
-    try {
-      const response = await fetch("https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
-        },
-        body: JSON.stringify({ action: "login", username: username, password: password })
-      });
-      let hasilLogin = {};
-      try { hasilLogin = await response.json(); }
-      catch (_) { throw new Error("Respons server tidak dapat dibaca."); }
-      if (!response.ok || hasilLogin.error) {
-        throw new Error(hasilLogin.error || ("Login gagal. HTTP " + response.status));
-      }
-      if (!hasilLogin.token || !hasilLogin.petugas) {
-        throw new Error("Server tidak mengembalikan token sesi petugas.");
-      }
+                return `
+                    <div class="rounded-2xl border ${isSelected ? 'border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-50/20' : 'border-gray-200 bg-white'} p-5 flex flex-col justify-between text-center shadow-sm hover:shadow-md transition-all">
+                        <div>
+                            <div class="inline-block px-2.5 py-0.5 rounded-full bg-gray-100 text-[10px] font-bold uppercase tracking-wider text-pkd-ink mb-3">
+                                No. Urut ${c.no}
+                            </div>
 
-      sessionStorage.setItem("pilkades_session_token", hasilLogin.token);
-      const profile = hasilLogin.petugas;
-      const mode = String(profile.mode || "").toLowerCase() === "kpps" || /kpps|quick count|petugas tps/i.test(String(profile.peran || ""))
-        ? "kpps" : "office";
-      const account = Object.assign({}, profile, { mode: mode });
-      if (errBox) errBox.style.display = "none";
-      if (typeof window.lanjutKeAplikasiPetugas !== "function") {
-        throw new Error("Fungsi perpindahan ke aplikasi belum tersedia. Muat ulang halaman.");
-      }
-      window.lanjutKeAplikasiPetugas(account, mode);
-    } catch (error) {
-      console.error("Login petugas username:", error);
-      sessionStorage.removeItem("pilkades_session_token");
-      showError(error.message || "Login gagal. Periksa koneksi dan coba kembali.");
-    }
-  }, true);
+                            <div class="w-24 h-24 rounded-full mx-auto mb-3.5 overflow-hidden border-2 ${isSelected ? 'border-emerald-500' : 'border-gray-900'} bg-gray-900 flex items-center justify-center relative">
+                                <img src="${c.foto}" alt="${c.nama}" class="w-full h-full object-cover object-top"
+                                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                <div style="display:none;" class="w-full h-full items-center justify-center bg-gradient-to-br from-gray-800 to-black text-white font-display font-extrabold text-2xl">
+                                    0${c.no}
+                                </div>
+                            </div>
 
-  document.addEventListener("change", function (e) {
-    const el = e.target;
-    if (el && el.tagName === "SELECT" && [...el.options].some(o => isKppsRoleText(o.value) || isKppsRoleText(o.textContent))) {
-      syncRoleTpsDropdown(el);
-    }
-  }, true);
+                            <h3 class="font-display font-extrabold text-[15px] text-pkd-ink leading-snug mb-1">
+                                ${c.nama}
+                            </h3>
+                            <p class="text-[11px] text-pkd-gray line-clamp-2 mb-4">${c.jabatan}</p>
+                        </div>
 
-  let rafPending = false;
-  const obs = new MutationObserver(() => {
-    if (rafPending) return;
-    rafPending = true;
-    requestAnimationFrame(() => {
-      rafPending = false;
-      scanRoleSelects();
-      const acc = getActiveUser();
-      if (isKppsActive(acc)) {
-        const tpsLabel = formatTps(acc.wilayah || acc.tps || sessionStorage.getItem("pilkades_petugas_tps") || "TPS 001") || "TPS 001";
-        applyTpsFilter(tpsLabel);
-      }
-    });
-  });
-  obs.observe(document.body, { childList: true, subtree: true });
+                        <div>
+                            <div class="text-xs font-extrabold text-pkd-ink mb-1.5">
+                                Total Suara: <span class="text-pkd-blue">${suara}</span> (${persen}%)
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-gray-100 overflow-hidden mb-4">
+                                <div class="h-full ${isSelected ? 'bg-emerald-500' : 'bg-black'} rounded-full transition-all duration-500" style="width: ${persen}%"></div>
+                            </div>
+                            <button type="button"
+                                onclick="pilihCalonPolling('${c.id}')"
+                                ${isLocked ? 'disabled' : ''}
+                                class="w-full py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors ${btnStyle}">
+                                ${btnLabel}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
 
-  syncAccounts();
-  scanRoleSelects();
-  enforceKppsSession();
-})();
-</script>
+            if (totalText) {
+                totalText.textContent = `Total Semua Suara Masuk: ${totalSuara} Suara`;
+            }
+        }
+
+        async function muatRekapJSONP() {
+            try {
+                const result = await panggilApi(PUBLIC_DATA_URL);
+                const counts = {};
+                (result.data?.quick_count || []).forEach(row => {
+                    const d = row.data || {};
+                    const id = normalisasiCalonId("calon-" + String(d.calon_nomor || "").replace(/^0/,""), "");
+                    if (id) counts[id] = (counts[id] || 0) + Number(d.suara || 0);
+                });
+                return { ok:true, counts };
+            } catch (e) { console.error(e); return null; }
+        }
+
+        async function sinkronkanRekap() {
+            const badge = document.getElementById("pollSyncBadge");
+            const data = await muatRekapJSONP();
+            if (data && data.ok && data.counts) {
+                const nextCounts = { "calon-1": 0, "calon-2": 0, "calon-3": 0, "calon-4": 0, "calon-5": 0 };
+                Object.keys(data.counts).forEach((k) => {
+                    const cid = normalisasiCalonId(k, "");
+                    if (cid in nextCounts) {
+                        nextCounts[cid] += Number(data.counts[k]) || 0;
+                    }
+                });
+                stateCounts = nextCounts;
+                renderKartuPolling();
+                if (badge) {
+                    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Tersinkron Real-Time`;
+                }
+            }
+        }
+
+        async function pilihCalonPolling(calonId) {
+            if (ambilPilihanLokal()) {
+                tampilkanToast("Anda sudah memberikan suara pada perangkat ini.");
+                return;
+            }
+            const calon = DAFTAR_CALON.find(c => c.id === calonId);
+            if (!calon) return;
+
+            tampilkanToast("Polling publik tidak aktif pada halaman ini. Hasil resmi hanya berasal dari rekapitulasi TPS.");
+            return;
+        }
+
+        // =========================================================================
+        // 3. NAVIGASI & RENDER HALAMAN LAYANAN PUBLIK
+        // =========================================================================
+        function bukaHalamanPublik(halaman) {
+            const berandaContent = document.getElementById("berandaMainContent");
+            const subpageView = document.getElementById("dynamicSubpageView");
+            const subpageBody = document.getElementById("dynamicSubpageBody");
+            const subpageBadge = document.getElementById("subpageBadge");
+
+            document.querySelectorAll(".nav-link").forEach(btn => {
+                btn.classList.remove("font-bold", "text-black");
+            });
+
+            if (halaman === "beranda") {
+                berandaContent.classList.remove("hidden");
+                subpageView.classList.add("hidden");
+                const navBtn = document.getElementById("navPubBeranda");
+                if (navBtn) navBtn.classList.add("font-bold", "text-black");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                return;
+            }
+
+            berandaContent.classList.add("hidden");
+            subpageView.classList.remove("hidden");
+
+            if (halaman === "calon") {
+                document.getElementById("navPubCalon")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = "PROFIL KANDIDAT 2027–2035";
+                subpageBody.innerHTML = renderHalamanProfilCalon();
+            } else if (halaman === "dpt") {
+                document.getElementById("navPubDpt")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = "VERIFIKASI HAK PILIH";
+                subpageBody.innerHTML = renderHalamanCekDpt();
+            } else if (halaman === "rekapdps") {
+                document.getElementById("navPubRekapDps")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = "DATA PEMILIH SEMENTARA";
+                subpageBody.innerHTML = renderHalamanRekapDps();
+            } else if (halaman === "quickcount") {
+                document.getElementById("navPubQuickCount")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = "PANTAUAN PEROLEHAN SUARA";
+                subpageBody.innerHTML = renderHalamanQuickCount();
+            } else if (halaman === "daftarhadir") {
+                document.getElementById("navPubDaftarHadir")?.classList.add("font-bold", "text-black");
+                subpageBadge.textContent = petugasAktif ? `MODE PETUGAS: ${petugasAktif}` : "REKAP KEHADIRAN TPS";
+                subpageBody.innerHTML = renderHalamanDaftarHadir();
+            }
+
+            subpageView.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        function renderHalamanProfilCalon() {
+            return `
+                <div class="mb-8">
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
+                        Profil, Visi &amp; Misi Calon Kepala Desa Pringgabaya
+                    </h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">
+                        Kenali kelima calon kepala desa beserta program prioritas masing-masing sebelum menentukan pilihan Anda.
+                    </p>
+                </div>
+                <div class="space-y-6">
+                    ${DAFTAR_CALON.map(c => `
+                        <div class="p-6 rounded-2xl border border-gray-200 bg-white hover:border-black transition-colors">
+                            <div class="flex flex-col sm:flex-row items-start gap-5">
+                                <div class="w-20 h-20 rounded-2xl overflow-hidden bg-gray-900 border-2 border-black shrink-0 flex items-center justify-center">
+                                    <img src="${c.foto}" alt="${c.nama}" class="w-full h-full object-cover object-top"
+                                        onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                    <div style="display:none;" class="w-full h-full items-center justify-center text-white font-display font-extrabold text-xl">0${c.no}</div>
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-black text-white text-[10px] font-bold uppercase tracking-wider">Nomor Urut ${c.no}</span>
+                                        <span class="text-xs font-medium text-pkd-gray">${c.jabatan}</span>
+                                    </div>
+                                    <h3 class="font-display font-extrabold text-xl text-pkd-ink mb-3">${c.nama}</h3>
+                                    <div class="p-3.5 rounded-xl bg-[#FAFAFA] border border-gray-200 mb-3">
+                                        <div class="text-[10px] font-bold uppercase tracking-widest text-pkd-blue mb-1">VISI UTAMA</div>
+                                        <p class="text-xs sm:text-sm font-semibold text-pkd-ink leading-relaxed">"${c.visi}"</p>
+                                    </div>
+                                    <div>
+                                        <div class="text-[10px] font-bold uppercase tracking-widest text-pkd-gray mb-1.5">MISI &amp; PROGRAM PRIORITAS</div>
+                                        <ul class="space-y-1.5 text-xs sm:text-sm text-pkd-body list-disc pl-5">
+                                            ${c.misi.map(m => `<li>${m}</li>`).join("")}
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join("")}
+                </div>
+            `;
+        }
+
+        function renderHalamanCekDpt() {
+            return `
+                <div class="mb-6">
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
+                        Cek status daftar pemilih &amp; TPS
+                    </h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">
+                        Masukkan catata perubahan identitas jika ada kesalahan dalam penulisan NIK, Nama dan status lainnya
+                    </p>
+                </div>
+
+                <div class="p-5 sm:p-6 rounded-2xl bg-[#FAFAFA] border border-gray-200 mb-6">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="inputCariDpt" oninput="prosesCariDpt()" placeholder="Ketik Nama atau NIK (contoh: AHMAD atau 520309)..."
+                            class="flex-1 px-4 py-3 rounded-xl bg-white border border-gray-300 text-sm focus:border-black focus:outline-none">
+                        <button type="button" onclick="prosesCariDpt()" class="px-6 py-3 rounded-xl bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-pkd-blue transition-colors">
+                            Cari Data Pemilih
+                        </button>
+                    </div>
+                    <div class="mt-2.5 flex flex-wrap gap-2 text-[11px] text-pkd-gray">
+                        <span>Contoh pencarian cepat:</span>
+                        <button type="button" onclick="isiContohDpt('AHMAD')" class="underline font-semibold text-pkd-ink">Ahmad</button>
+                        <button type="button" onclick="isiContohDpt('SITI')" class="underline font-semibold text-pkd-ink">Siti Aminah</button>
+                        <button type="button" onclick="isiContohDpt('LALU')" class="underline font-semibold text-pkd-ink">Lalu Hendra</button>
+                        <button type="button" onclick="isiContohDpt('ZULKARNAEN')" class="underline font-semibold text-pkd-ink">Zulkarnaen</button>
+                    </div>
+                </div>
+
+                <div id="hasilCariDptBox" class="space-y-3">
+                    <div class="p-5 rounded-2xl border border-gray-200 text-sm text-pkd-gray">Masukkan nama atau minimal 8 digit awal NIK untuk mencari data DPT pusat.</div>
+                </div>
+            `;
+        }
+
+        function isiContohDpt(kata) {
+            const inp = document.getElementById("inputCariDpt");
+            if (inp) {
+                inp.value = kata;
+                prosesCariDpt();
+            }
+        }
+
+        let timerCariDpt = null;
+        async function prosesCariDpt() {
+            const inp = document.getElementById("inputCariDpt");
+            const box = document.getElementById("hasilCariDptBox");
+            if (!inp || !box) return;
+            const q = inp.value.trim();
+            if (!q) { box.innerHTML = '<div class="p-5 rounded-2xl border border-gray-200 text-sm text-pkd-gray">Masukkan nama atau NIK untuk mencari DPT pusat.</div>'; return; }
+            if (q.length < 3 && q.replace(/\D/g,"").length < 8) return;
+            box.innerHTML = '<div class="p-5 text-sm text-pkd-gray">Menghubungkan ke data DPT pusat...</div>';
+            clearTimeout(timerCariDpt);
+            timerCariDpt = setTimeout(async () => {
+                try {
+                    const result = await panggilApi(PUBLIC_DATA_URL + "?action=search_dpt&q=" + encodeURIComponent(q));
+                    const rows = (result.records || []).map(r => ({ nik:r.record_key, nik_mask:r.nik_mask, nama:r.nama, jk:r.jk, dusun:r.dusun, rt:r.rt, tps:r.tps, status:r.status }));
+                    box.innerHTML = rows.length ? renderDaftarKartuDpt(rows) : '<div class="p-6 rounded-2xl border border-gray-200 text-center text-sm">Data tidak ditemukan.</div>';
+                } catch(e) { box.innerHTML = '<div class="p-5 text-sm text-red-600">' + e.message + '</div>'; }
+            }, 350);
+        }
+
+        function renderDaftarKartuDpt(list) {
+            return list.map(w => {
+                const nikMask = w.nik_mask || "";
+                const catatanTersimpan = "";
+                return `
+                    <div class="p-4 sm:p-5 rounded-2xl border border-gray-200 bg-white space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <div class="font-display font-bold text-sm sm:text-base text-pkd-ink">${w.nama}</div>
+                                <div class="text-xs text-pkd-gray mt-0.5">
+                                    NIK: <span class="font-mono">${nikMask}</span> &bull; JK: ${w.jk} &bull; Dusun ${w.dusun} (RT ${w.rt})
+                                </div>
+                            </div>
+                            <span class="self-start sm:self-center px-3 py-1 rounded-full bg-black text-white text-xs font-bold tracking-wide shrink-0">
+                                ${w.tps}
+                            </span>
+                        </div>
+                        <div class="pt-3 border-t border-gray-100 flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="catatan-${w.nik}" value="${catatanTersimpan}"
+                                placeholder="Tulis catatan perubahan identitas (NIK, Nama, status)..."
+                                class="flex-1 px-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-black focus:outline-none">
+                            <button type="button" onclick="simpanCatatanPemilih('${w.nik}')"
+                                class="px-4 py-2 rounded-xl bg-black text-white text-xs font-bold hover:bg-pkd-blue transition-colors shrink-0">
+                                Simpan
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function formatAngkaDps(val, isKurung = false) {
+            if (!val) return "-";
+            if (isKurung && val < 0) {
+                return `(${Math.abs(val).toLocaleString("id-ID")})`;
+            }
+            return val.toLocaleString("id-ID");
+        }
+
+        function renderHalamanRekapDps() {
+            const rekap = dataDpsPusat || {};
+            const perDusun = Array.isArray(rekap.per_dusun) ? rekap.per_dusun : [];
+            const totalJml = Number(rekap.total_record || 0);
+            const totalTanpa = Number(rekap.tanpa_alasan || 0);
+            const totalMasalah = Number(rekap.bermasalah || 0);
+            return `
+                <div class="mb-6">
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Rekapitulasi Daftar Pemilih Sementara (DPS)</h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">Rekapitulasi langsung dari penyimpanan pusat SI-PILKADES Pringgabaya.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Total Data DPS</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalJml.toLocaleString("id-ID")}</div></div>
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Tanpa Alasan</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalTanpa.toLocaleString("id-ID")}</div></div>
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Bermasalah</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalMasalah.toLocaleString("id-ID")}</div></div>
+                </div>
+                <div class="overflow-x-auto rounded-2xl border border-gray-200 shadow-sm">
+                    <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
+                        <thead><tr class="bg-slate-100 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                            <th class="py-3 px-3">DUSUN</th><th class="py-3 px-3 text-right">TOTAL RECORD</th><th class="py-3 px-3 text-right">TANPA ALASAN</th><th class="py-3 px-3 text-right">BERMASALAH</th>
+                        </tr></thead>
+                        <tbody class="divide-y divide-gray-200 text-slate-700">
+                            ${perDusun.map(row => `<tr class="hover:bg-slate-50/80 transition-colors"><td class="py-2.5 px-3 font-semibold text-pkd-ink">${row.nama || "Tidak diketahui"}</td><td class="py-2.5 px-3 text-right">${Number(row.total || 0).toLocaleString("id-ID")}</td><td class="py-2.5 px-3 text-right">${Number(row.tanpa_alasan || 0).toLocaleString("id-ID")}</td><td class="py-2.5 px-3 text-right">${Number(row.bermasalah || 0).toLocaleString("id-ID")}</td></tr>`).join("")}
+                        </tbody>
+                        <tfoot><tr class="bg-slate-100 border-t-2 border-gray-300 font-extrabold text-pkd-ink"><td class="py-3 px-3">TOTAL</td><td class="py-3 px-3 text-right">${totalJml.toLocaleString("id-ID")}</td><td class="py-3 px-3 text-right">${totalTanpa.toLocaleString("id-ID")}</td><td class="py-3 px-3 text-right">${totalMasalah.toLocaleString("id-ID")}</td></tr></tfoot>
+                    </table>
+                </div>
+                <p class="text-[11px] text-pkd-gray mt-3">Catatan: total record DPS tidak otomatis berarti seluruhnya pemilih valid. Kategori validitas mengikuti hasil verifikasi pada data pusat.</p>
+            `;
+        }
+
+        function renderHalamanQuickCount() {
+            const totalSuara = Object.values(stateCounts).reduce((a, b) => a + b, 0);
+            return `
+                <div class="mb-6">
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
+                        Quick Count &amp; Pantauan Suara Masuk
+                    </h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">
+                        Visualisasi langsung perolehan suara masuk dari data rekapitulasi server SI-PILKADES Pringgabaya.
+                    </p>
+                </div>
+
+                <div class="p-5 rounded-2xl bg-[#16181D] text-white mb-6 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">TOTAL SUARA TERHITUNG</div>
+                        <div class="font-display font-extrabold text-2xl sm:text-3xl mt-1">${totalSuara.toLocaleString("id-ID")} Suara</div>
+                    </div>
+                    <button type="button" onclick="sinkronkanRekap(); bukaHalamanPublik('quickcount');" class="px-4 py-2.5 rounded-xl bg-white text-black text-xs font-bold uppercase tracking-wider hover:bg-blue-400 hover:text-white transition-colors">
+                        Segarkan Data
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    ${DAFTAR_CALON.map(c => {
+                        const suara = stateCounts[c.id] || 0;
+                        const persen = totalSuara > 0 ? Math.round((suara / totalSuara) * 100) : 0;
+                        return `
+                            <div class="p-4 sm:p-5 rounded-2xl border border-gray-200 bg-white">
+                                <div class="flex items-center justify-between gap-3 mb-2">
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-8 h-8 rounded-full bg-black text-white font-display font-extrabold text-xs flex items-center justify-center shrink-0">0${c.no}</span>
+                                        <div>
+                                            <div class="font-display font-extrabold text-sm sm:text-base text-pkd-ink">${c.nama}</div>
+                                            <div class="text-[11px] text-pkd-gray">${suara.toLocaleString("id-ID")} suara</div>
+                                        </div>
+                                    </div>
+                                    <div class="font-display font-extrabold text-lg text-pkd-blue">${persen}%</div>
+                                </div>
+                                <div class="w-full h-3 rounded-full bg-gray-100 overflow-hidden">
+                                    <div class="h-full bg-black rounded-full transition-all duration-500" style="width: ${persen}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join("")}
+                </div>
+            `;
+        }
+
+        function labelTps(tpsId) {
+            const t = dataTpsPusat.find(x => String(x.id || "") === String(tpsId));
+            return t ? String(t.nomor || t.no || t.nama || t.label || tpsId) : String(tpsId || "TPS belum ditetapkan");
+        }
+        function renderHalamanDaftarHadir() {
+            if (!petugasAktif) {
+                return `
+                    <div class="mb-6">
+                        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Daftar Hadir Pemilih TPS</h2>
+                        <p class="text-sm text-pkd-gray leading-relaxed">Halaman daftar hadir hanya dapat diakses oleh petugas yang telah masuk menggunakan akun resmi.</p>
+                    </div>
+                    <div class="p-6 sm:p-8 rounded-2xl border border-gray-200 bg-white text-center">
+                        <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3"><span class="text-xl">🔒</span></div>
+                        <div class="font-display font-bold text-base text-pkd-ink mb-2">Login Petugas Diperlukan</div>
+                        <p class="text-xs text-pkd-gray mb-4">Masuk menggunakan username dan password petugas untuk melihat DPT sesuai kewenangan serta mencatat kehadiran ke penyimpanan pusat.</p>
+                        <button type="button" onclick="bukaLoginDaftarHadirPublik()" class="px-5 py-2.5 rounded-xl bg-black text-white text-xs font-bold">Login Petugas</button>
+                    </div>
+                `;
+            }
+            const daftarDpt = dptPusat.map(w => ({
+                ...w, nik: w.record_key || w.nik,
+                tps: labelTps(w.tpsId)
+            }));
+            const daftarTpsUnik = [...new Set(daftarDpt.map(w => w.tps))];
+            const listTersaring = daftarDpt.filter(w => {
+                const cocokTps = filterTpsDaftarHadir === "SEMUA" || w.tps === filterTpsDaftarHadir;
+                const q = filterCariDaftarHadir.trim().toLowerCase();
+                const cocokCari = !q ||
+                    w.nama.toLowerCase().includes(q) ||
+                    String(w.nik).toLowerCase().includes(q) ||
+                    w.dusun.toLowerCase().includes(q) ||
+                    w.tps.toLowerCase().includes(q);
+                return cocokTps && cocokCari;
+            });
+
+            const jumlahHadir = listTersaring.filter(w => statusHadirMap[w.nik]).length;
+
+            return `
+                <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-1">
+                            Daftar Hadir Pemilih TPS
+                        </h2>
+                        <p class="text-sm text-pkd-gray">
+                            ${petugasAktif
+                                ? `Anda masuk sebagai Petugas <strong class="text-pkd-ink">${petugasAktif}</strong>. Ketuk tombol status untuk menandai kehadiran pemilih.`
+                                : "Pantau rekap kehadiran pemilih berdasarkan TPS atau pencarian nama/NIK."}
+                        </p>
+                    </div>
+                    ${petugasAktif
+                        ? `<button type="button" onclick="logoutPetugas()" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">Keluar Petugas</button>`
+                        : ""
+                    }
+                </div>
+
+                <div class="p-4 sm:p-5 rounded-2xl bg-[#FAFAFA] border border-gray-200 mb-6 flex flex-col sm:flex-row gap-3">
+                    <select id="selectTpsDaftarHadir" onchange="ubahFilterDaftarHadir()" aria-label="Filter TPS"
+                        class="sm:w-44 px-3.5 py-2.5 rounded-xl bg-white border border-gray-300 text-sm font-semibold text-pkd-ink focus:border-black focus:outline-none">
+                        <option value="SEMUA" ${filterTpsDaftarHadir === "SEMUA" ? "selected" : ""}>Semua TPS</option>
+                        ${daftarTpsUnik.map(tps => `
+                            <option value="${tps}" ${filterTpsDaftarHadir === tps ? "selected" : ""}>${tps}</option>
+                        `).join("")}
+                    </select>
+                    <input type="text" id="inputCariDaftarHadir" value="${filterCariDaftarHadir}" oninput="ubahFilterDaftarHadir()"
+                        placeholder="Cari nama pemilih, NIK, atau dusun..."
+                        class="flex-1 px-4 py-2.5 rounded-xl bg-white border border-gray-300 text-sm focus:border-black focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mb-6">
+                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Pemilih Ditampilkan</div>
+                        <div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${listTersaring.length} Orang</div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Tercatat Hadir</div>
+                        <div class="font-display font-extrabold text-2xl text-emerald-900 mt-1">${jumlahHadir} Orang</div>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    ${listTersaring.length > 0 ? listTersaring.map(w => {
+                        const hadir = Boolean(statusHadirMap[w.nik]);
+                        return `
+                            <div class="p-4 rounded-2xl border ${hadir ? 'border-emerald-300 bg-emerald-50/40' : 'border-gray-200 bg-white'} flex items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-display font-bold text-sm text-pkd-ink">${w.nama}</div>
+                                    <div class="text-xs text-pkd-gray">${w.tps} &bull; Dusun ${w.dusun}</div>
+                                </div>
+                                ${petugasAktif
+                                    ? `<button type="button" onclick="toggleStatusHadir('${w.nik}')" class="px-4 py-2 rounded-xl text-xs font-bold transition-colors ${hadir ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-pkd-ink hover:bg-black hover:text-white'}">
+                                        ${hadir ? 'Hadir ✓' : 'Tandai Hadir'}
+                                       </button>`
+                                    : `<span class="px-3 py-1.5 rounded-full text-[11px] font-bold ${hadir ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}">
+                                        ${hadir ? 'Sudah Hadir ✓' : 'Belum Hadir'}
+                                       </span>`
+                                }
+                            </div>
+                        `;
+                    }).join("") : `
+                        <div class="p-6 rounded-2xl border border-gray-200 text-center text-xs text-pkd-gray">
+                            Tidak ada data daftar hadir yang sesuai dengan filter TPS atau kata kunci pencarian.
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        async function simpanCatatanPemilih(recordKey) {
+            if (!petugasAktif) { bukaLoginDaftarHadirPublik(); return; }
+            const inputEl = document.getElementById(`catatan-${recordKey}`);
+            if (!inputEl) return;
+            try {
+                await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"note_save",dpt_record_key:recordKey,catatan:inputEl.value.trim()}) });
+                tampilkanToast("Catatan tersimpan di penyimpanan pusat.");
+                inputEl.value = "";
+            } catch(e) { tampilkanToast(e.message); }
+        }
+
+        function ubahFilterDaftarHadir() {
+            const selectEl = document.getElementById("selectTpsDaftarHadir");
+            const inputEl = document.getElementById("inputCariDaftarHadir");
+            if (selectEl) filterTpsDaftarHadir = selectEl.value;
+            if (inputEl) filterCariDaftarHadir = inputEl.value;
+
+            const subpageBody = document.getElementById("dynamicSubpageBody");
+            if (subpageBody) {
+                const cursorPos = inputEl ? inputEl.selectionStart : null;
+                subpageBody.innerHTML = renderHalamanDaftarHadir();
+                const nextInput = document.getElementById("inputCariDaftarHadir");
+                if (nextInput && document.activeElement !== nextInput && inputEl && document.activeElement === inputEl) {
+                    nextInput.focus();
+                    if (typeof cursorPos === "number") {
+                        nextInput.setSelectionRange(cursorPos, cursorPos);
+                    }
+                }
+            }
+        }
+
+        async function toggleStatusHadir(recordKey) {
+            if (!petugasAktif) { bukaLoginDaftarHadirPublik(); return; }
+            const next = !statusHadirMap[recordKey];
+            try {
+                await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"attendance_set",dpt_record_key:recordKey,hadir:next}) });
+                statusHadirMap[recordKey] = next;
+                bukaHalamanPublik("daftarhadir");
+                tampilkanToast(next ? "Kehadiran tersimpan di pusat." : "Kehadiran dibatalkan di pusat.");
+            } catch(e) { tampilkanToast(e.message); }
+        }
+
+        // =========================================================================
+        // 4. MODAL LOGIN PETUGAS & INTERAKSI UI LAINNYA
+        // =========================================================================
+        function bukaLoginDaftarHadirPublik() {
+            if (petugasAktif) {
+                bukaHalamanPublik("daftarhadir");
+                return;
+            }
+            document.getElementById("modalLoginPetugas").classList.remove("hidden");
+        }
+
+        function tutupModalPetugas() {
+            document.getElementById("modalLoginPetugas").classList.add("hidden");
+        }
+
+        document.getElementById("backdropLoginPetugas").addEventListener("click", tutupModalPetugas);
+
+        document.getElementById("formLoginPetugas").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const username = document.getElementById("inputUsernamePetugas").value.trim();
+            const password = document.getElementById("inputPinPetugas").value;
+            try {
+                const result = await panggilApi(LOGIN_URL, { method:"POST", token:SUPABASE_KEY, body:JSON.stringify({action:"login",username,password}) });
+                tokenPetugas = result.token;
+                try { sessionStorage.setItem(SESSION_KEY, tokenPetugas); } catch (_) {}
+                petugasAktif = result.petugas.nama;
+                await muatDptPusat();
+                await muatKehadiranPusat();
+                tutupModalPetugas();
+                perbaruiTombolPetugasHeader();
+                await bukaHalamanPublik("daftarhadir");
+                tampilkanToast("Berhasil masuk sebagai " + result.petugas.nama);
+            } catch(err) { tampilkanToast(err.message); }
+        });
+
+        async function logoutPetugas() {
+            try {
+                if (tokenPetugas) await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"logout"}) });
+            } catch (e) { console.warn("Penutupan sesi:", e.message); }
+            petugasAktif = null; tokenPetugas = ""; dptPusat = []; statusHadirMap = {};
+            try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+            perbaruiTombolPetugasHeader();
+            bukaHalamanPublik("daftarhadir");
+            tampilkanToast("Sesi petugas telah diakhiri.");
+        }
+
+        function perbaruiTombolPetugasHeader() {
+            const dBtn = document.getElementById("btnLoginPetugasDesktop");
+            const mBtn = document.getElementById("btnLoginPetugasMobile");
+            const label = petugasAktif ? "Panel KPPS ✓" : "Login Petugas";
+            if (dBtn) dBtn.textContent = label;
+            if (mBtn) mBtn.textContent = label;
+        }
+
+        const toggleSidebarBtn = document.getElementById("toggleSidebarBtn");
+        const toggleSidebarText = document.getElementById("toggleSidebarText");
+        const toggleSidebarIcon = document.getElementById("toggleSidebarIcon");
+        const sidebarContentList = document.getElementById("sidebarContentList");
+        let sidebarVisible = true;
+
+        toggleSidebarBtn.addEventListener("click", () => {
+            sidebarVisible = !sidebarVisible;
+            if (sidebarVisible) {
+                sidebarContentList.classList.remove("hidden");
+                toggleSidebarText.textContent = "Sembunyikan";
+                toggleSidebarIcon.style.transform = "rotate(0deg)";
+            } else {
+                sidebarContentList.classList.add("hidden");
+                toggleSidebarText.textContent = "Tampilkan";
+                toggleSidebarIcon.style.transform = "rotate(180deg)";
+            }
+        });
+
+        const mobileMenuToggle = document.getElementById("mobileMenuToggle");
+        const mobileNavDrawer = document.getElementById("mobileNavDrawer");
+        const hamburgerIcon = document.getElementById("hamburgerIcon");
+        const closeMenuIcon = document.getElementById("closeMenuIcon");
+
+        function tutupMenuMobile() {
+            mobileNavDrawer.classList.add("hidden");
+            hamburgerIcon.classList.remove("hidden");
+            closeMenuIcon.classList.add("hidden");
+        }
+
+        mobileMenuToggle.addEventListener("click", () => {
+            const isHidden = mobileNavDrawer.classList.contains("hidden");
+            mobileNavDrawer.classList.toggle("hidden", !isHidden);
+            hamburgerIcon.classList.toggle("hidden", isHidden);
+            closeMenuIcon.classList.toggle("hidden", !isHidden);
+        });
+
+        function salinTeksPolling(platform) {
+            const url = window.location.href;
+            const teks = `Ikuti Polling Resmi Calon Kepala Desa Pringgabaya Periode 2027-2035 & Cek Status DPT Anda di sini: ${url}`;
+            const temp = document.createElement("textarea");
+            temp.value = platform === "copy" ? url : teks;
+            temp.style.position = "fixed";
+            temp.style.opacity = "0";
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand("copy");
+                if (platform === "wa") {
+                    tampilkanToast("Teks & tautan polling disalin! Siap ditempel ke Grup WhatsApp.");
+                } else if (platform === "ig") {
+                    tampilkanToast("Tautan disalin! Siap dibagikan ke Instagram Story / Bio.");
+                } else if (platform === "tt") {
+                    tampilkanToast("Tautan disalin! Siap ditempel ke TikTok.");
+                } else {
+                    tampilkanToast("Tautan portal Pilkades berhasil disalin!");
+                }
+            } catch (_) {
+                tampilkanToast("Gagal menyalin tautan.");
+            }
+            document.body.removeChild(temp);
+        }
+
+        function bukaBagikanSosmed(platform) {
+            const url = encodeURIComponent(window.location.href);
+            if (platform === "fb") {
+                window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, "_blank", "noopener,noreferrer");
+            }
+        }
+
+        let toastTimer;
+        function tampilkanToast(pesan) {
+            const toast = document.getElementById("toastMsg");
+            const text = document.getElementById("toastText");
+            if (!toast || !text) return;
+            text.textContent = pesan;
+            toast.classList.remove("opacity-0", "translate-y-2");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add("opacity-0", "translate-y-2");
+            }, 3000);
+        }
+
+        window.addEventListener("DOMContentLoaded", async () => {
+            renderKartuPolling();
+            try { await muatDataPublik(); } catch (e) { console.error("Data publik:", e); }
+            await pulihkanSesiPetugas();
+            sinkronkanRekap();
+        });
+    </script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
