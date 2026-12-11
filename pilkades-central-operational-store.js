@@ -96,7 +96,52 @@
   }
   async function replace(dataset, records) {
     if (!ready) throw new Error("Penyimpanan pusat belum siap.");
-    if (dataset === "dpt_aktif") return replaceCachedDataset(dataset, records, dptActiveMap);
+    if (dataset === "dpt_aktif") {
+      if (!Array.isArray(records)) throw new Error("Format data DPT tidak valid.");
+      // Jangan mengandalkan cache lama: ambil seluruh DPT aktif terkini dari Supabase
+      // sebelum menghitung record yang harus diganti/dihapus.
+      var currentDptRows = await api.listAll("dpt_aktif", { pageSize: 500 });
+      dptActiveMap.clear();
+      (currentDptRows || []).forEach(function(row) {
+        if (!row) return;
+        dptActiveMap.set(String(row.record_key), {
+          record_key: String(row.record_key),
+          data: cloneData(row.data || {}),
+          version: Number(row.version) || 0,
+          is_deleted: !!row.is_deleted
+        });
+      });
+      await replaceCachedDataset(dataset, records, dptActiveMap);
+      // Verifikasi hasil akhir dari server. Jangan laporkan sukses jika masih ada
+      // record lama, ada record hilang, atau isi data tidak sama dengan hasil generate.
+      var verifiedRows = await api.listAll("dpt_aktif", { pageSize: 500 });
+      var verified = new Map();
+      (verifiedRows || []).forEach(function(row) {
+        if (row && !row.is_deleted && row.data && typeof row.data === "object") {
+          verified.set(String(row.record_key), row.data);
+        }
+      });
+      if (verified.size !== records.length) {
+        throw new Error("Penggantian DPT belum lengkap: jumlah data pusat " + verified.size + " berbeda dari hasil generate " + records.length + ".");
+      }
+      for (var v = 0; v < records.length; v++) {
+        var expectedKey = keyOf(records[v]);
+        if (!verified.has(expectedKey) || !sameValue(verified.get(expectedKey), records[v])) {
+          throw new Error("Verifikasi DPT gagal pada record " + expectedKey + ". Hasil generate belum dinyatakan berhasil.");
+        }
+      }
+      dptActiveMap.clear();
+      (verifiedRows || []).forEach(function(row) {
+        if (!row) return;
+        dptActiveMap.set(String(row.record_key), {
+          record_key: String(row.record_key),
+          data: cloneData(row.data || {}),
+          version: Number(row.version) || 0,
+          is_deleted: !!row.is_deleted
+        });
+      });
+      return true;
+    }
     if (dataset === "dptb") return replaceCachedDataset(dataset, records, dptbMap);
     if (!Array.isArray(records)) throw new Error("Format data tidak valid.");
     var oldRows = await api.listAll(dataset, { pageSize: 500 });
