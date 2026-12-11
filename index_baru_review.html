@@ -1121,7 +1121,7 @@
 
         function labelTps(tpsId) {
             const t = dataTpsPusat.find(x => String(x.id || "") === String(tpsId));
-            return t ? String(t.nama || t.label || t.nomor || tpsId) : String(tpsId || "TPS belum ditetapkan");
+            return t ? String(t.nomor || t.no || t.nama || t.label || tpsId) : String(tpsId || "TPS belum ditetapkan");
         }
         function renderHalamanDaftarHadir() {
             const daftarDpt = dptPusat.map(w => ({
