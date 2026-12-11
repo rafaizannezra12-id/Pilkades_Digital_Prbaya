@@ -9449,7 +9449,6 @@ async function handlePageSave(pageKey, shouldClose){
         return;
       }
       sessionStorage.setItem("pilkades_session_token", hasilLogin.token);
-      if (window.PilkadesCentralOperationalStore) await window.PilkadesCentralOperationalStore.initialize(hasilLogin.petugas);
       const profil = hasilLogin.petugas;
       const akun = Object.assign({}, profil, {
         mode: String(profil.mode || "").toLowerCase() === "kpps" ||
@@ -9458,6 +9457,12 @@ async function handlePageSave(pageKey, shouldClose){
       if (errBox) errBox.style.display = "none";
       applySessionAndEnter(akun, akun.mode, form);
       window.dispatchEvent(new Event("pilkadesSessionReady"));
+      if (window.PilkadesCentralOperationalStore) {
+        window.PilkadesCentralOperationalStore.initialize(akun).catch(function (err) {
+          console.error("Pemuatan data pusat setelah login:", err);
+          if (typeof toast === "function") toast("Data pusat masih dimuat. Periksa koneksi lalu muat ulang bila belum tampil.");
+        });
+      }
     } catch (err) {
       console.error("Login username:", err);
       sessionStorage.removeItem("pilkades_session_token");
@@ -9691,8 +9696,9 @@ async function handlePageSave(pageKey, shouldClose){
   async function bootAkun() {
     await pulihkanSesiPortal();
     if (sessionStorage.getItem("pilkades_session_token") && window.PilkadesCentralOperationalStore) {
-      try { await window.PilkadesCentralOperationalStore.initialize(window.currentUser || window.activeUser); window.dispatchEvent(new Event("pilkadesSessionReady")); }
-      catch (err) { console.error("Pemuatan penyimpanan pusat:", err); }
+      window.PilkadesCentralOperationalStore.initialize(window.currentUser || window.activeUser)
+        .then(function () { window.dispatchEvent(new Event("pilkadesSessionReady")); })
+        .catch(function (err) { console.error("Pemuatan penyimpanan pusat:", err); });
     }
     attachContentObserver();
     drawKelolaAkun();
