@@ -5938,7 +5938,10 @@ function monitoringWaktuLokal(value){
 }
 function monitoringStatusHitung(tps,labelLama){
   const semua=monitoringMuatPengaturan();
-  const data=semua[tps]||semua[labelLama]||{};
+  const daftar=monitoringDaftarTps();
+  const dataTPS=daftar.find(item=>item.label===String(tps)||String(item.id)===String(tps));
+  const key=dataTPS?String(dataTPS.id):String(tps);
+  const data=semua[key]||semua[tps]||semua[labelLama]||{};
   const sekarang=Date.now();
   const mulai=data.hitungMulai ? new Date(data.hitungMulai).getTime() : NaN;
   const batasAkhir=data.batasAkhir ? new Date(data.batasAkhir).getTime() : NaN;
@@ -5962,13 +5965,21 @@ async function monitoringMulaiPenghitungan(tps){
     toast(status.pesan);
     return;
   }
+  const daftar=monitoringDaftarTps();
+  const dataTPS=daftar.find(item=>item.label===String(tps)||String(item.id)===String(tps));
+  const key=dataTPS?String(dataTPS.id):String(tps);
   const semua=monitoringMuatPengaturan();
-  semua[tps]=semua[tps]||{};
-  semua[tps].sudahMulai=true;
-  semua[tps].waktuMulaiAktual=new Date().toISOString();
-  monitoringSimpanPengaturan(semua);
-  toast('Penghitungan dibuka untuk '+tps);
-  render();
+  semua[key]=semua[key]||semua[tps]||{};
+  semua[key].sudahMulai=true;
+  semua[key].waktuMulaiAktual=new Date().toISOString();
+  try{
+    if(!(await monitoringSimpanPengaturan(semua))) throw new Error('Penyimpanan server gagal.');
+    toast('Penghitungan dibuka untuk '+(dataTPS?dataTPS.label:tps));
+    render();
+  }catch(err){
+    console.error('Gagal membuka penghitungan:',err);
+    toast('Penghitungan gagal dibuka karena penyimpanan pusat bermasalah.');
+  }
 }
 async function monitoringSimpanJadwal(index){
   const daftar=monitoringDaftarTps();
@@ -6112,23 +6123,43 @@ function monitoringPenghitunganHtml(){
   window.monitoringTambahSuaraCalon=async function(nomor){
     window.qcSuaraCalon[nomor]=
       (Number(window.qcSuaraCalon[nomor])||0)+1;
-    await monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
-    render();
+    try{
+      await monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
+      render();
+    }catch(err){
+      console.error('Gagal menyimpan penambahan suara:',err);
+      window.qcSuaraCalon[nomor]=Math.max(0,(Number(window.qcSuaraCalon[nomor])||1)-1);
+      toast('Suara belum tersimpan. Periksa koneksi penyimpanan pusat.');
+      render();
+    }
   };
   window.monitoringKurangiSuaraCalon=async function(nomor){
-    window.qcSuaraCalon[nomor]=Math.max(
-      0,
-      (Number(window.qcSuaraCalon[nomor])||0)-1
-    );
-    monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
-    render();
+    const sebelumnya=Number(window.qcSuaraCalon[nomor])||0;
+    window.qcSuaraCalon[nomor]=Math.max(0,sebelumnya-1);
+    try{
+      await monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
+      render();
+    }catch(err){
+      console.error('Gagal menyimpan pengurangan suara:',err);
+      window.qcSuaraCalon[nomor]=sebelumnya;
+      toast('Perubahan suara belum tersimpan. Periksa koneksi penyimpanan pusat.');
+      render();
+    }
   };
   window.monitoringClearSemuaSuara=async function(){
+    const sebelumnya={...window.qcSuaraCalon};
     Object.keys(window.qcSuaraCalon).forEach(nomor=>{
       window.qcSuaraCalon[nomor]=0;
     });
-    monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
-    render();
+    try{
+      await monitoringSimpanHasilSuara(tpsId,window.qcSuaraCalon);
+      render();
+    }catch(err){
+      console.error('Gagal mengosongkan hasil suara:',err);
+      window.qcSuaraCalon=sebelumnya;
+      toast('Hasil suara belum berhasil dikosongkan di penyimpanan pusat.');
+      render();
+    }
   };
   // Membentuk tanda pagar: empat garis tegak dan garis miring pada hitungan kelima.
   const monitoringPagarSuara=(jumlah)=>{
