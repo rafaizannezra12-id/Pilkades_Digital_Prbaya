@@ -20,6 +20,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
+import java.text.Collator
+import java.util.Locale
 
 class MainActivity : Activity() {
     companion object {
@@ -393,11 +395,19 @@ class MainActivity : Activity() {
     private fun renderAttendanceRows(panel: LinearLayout) {
         val list = panel.findViewWithTag<LinearLayout>("rows") ?: return
         list.removeAllViews()
-        val q = searchText.trim().lowercase()
+        val q = searchText.trim().lowercase(Locale.ROOT)
+        val queryDigits = q.filter { it.isDigit() }
         val filtered = records.filter {
             val d = data(it)
-            q.isBlank() || d.optString("nama").lowercase().contains(q) ||
-                d.optString("nik").lowercase().contains(q)
+            val name = d.optString("nama").trim().lowercase(Locale.ROOT)
+            val nikDigits = d.optString("nik").filter { it.isDigit() }
+            q.isBlank() || name.contains(q) ||
+                (queryDigits.isNotBlank() && nikDigits.contains(queryDigits))
+        }.sortedWith { left, right ->
+            Collator.getInstance(Locale("id", "ID")).compare(
+                data(left).optString("nama").trim(),
+                data(right).optString("nama").trim()
+            )
         }
         if (filtered.isEmpty()) {
             list.addView(text("Pemilih tidak ditemukan.", 14f, MUTED))
@@ -406,7 +416,7 @@ class MainActivity : Activity() {
         filtered.take(250).forEach { row ->
             val d = data(row)
             val name = d.optString("nama", "Tanpa nama")
-            val nik = d.optString("nik", "NIK tidak tersedia")
+            val nik = maskedNik(d.optString("nik"))
             val status = d.optString("absensi", "Tidak Hadir")
             val item = card()
             item.addView(text(name, 15f, NAVY, true))
@@ -749,6 +759,13 @@ class MainActivity : Activity() {
         panel.addView(statCard("Hadir", hadir.toString(), GREEN), margin(0, 0, 0, 8))
         panel.addView(statCard("Belum hadir", belum.toString(), RED), margin(0, 0, 0, 8))
         panel.addView(button("Muat ulang data", NAVY) { loadAssignmentAndData() }, marginFull(0, 14, 0, 0, 50))
+    }
+
+    private fun maskedNik(value: String): String {
+        val digits = value.filter { it.isDigit() }
+        if (digits.isBlank()) return "NIK tidak tersedia"
+        if (digits.length <= 4) return "*".repeat(digits.length)
+        return digits.take(2) + "*".repeat((digits.length - 4).coerceAtLeast(0)) + digits.takeLast(2)
     }
 
     private fun data(row: JSONObject): JSONObject = row.optJSONObject("data") ?: JSONObject()
