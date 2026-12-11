@@ -1125,6 +1125,7 @@ function setMode(m){
     document.getElementById('avatar').textContent=m==='office'?'AP':'KP';
   }
   nav();render();
+  if(mode==='kpps'&&page==='Dashboard KPPS'&&window.PilkadesSupabaseData){window.PilkadesSupabaseData.logActivityEvent('dashboard_view').catch(function(error){console.warn('Log aktivitas awal KPPS gagal:',error);});}
 }
 function go(p){
   const active=window.__pilkadesActiveUser||window.currentUser||null;
@@ -1241,7 +1242,7 @@ function officeDash(){
   stat('DPT Sudah Hadir',siap?hadir.toLocaleString('id-ID'):'—',siap?'Berdasarkan pencatatan kehadiran KPPS':'Data kehadiran belum dimuat','✓')+
   stat('DPT Belum Tercatat',siap?belumDicatat.toLocaleString('id-ID'):'—',siap?'Belum memiliki catatan absensi':'Data kehadiran belum dimuat','◷')+'</div>'+
   '<div class="cols"><div>'+panel('Ringkasan TPS','<div class="pb"><div class="tools" style="margin-bottom:10px"><select id="dashCameraTps" onchange="dashboardPilihTps(this.value)">'+(opsi||'<option value="">Belum ada TPS</option>')+'</select><span class="state wait">Kamera belum tersedia</span><button class="btn soft" onclick="go(\'Live Monitoring Kamera\')">Buka Monitoring</button></div><div class="camera" style="height:155px;min-height:155px"><div class="camico">▦</div><b id="dashCameraName">'+escapeTpsText(namaAwal)+'</b><small id="dashCameraDetail">'+(dptAwal===null?'Jumlah DPT belum dimuat':'DPT terdaftar: '+dptAwal.toLocaleString('id-ID'))+'</small><em>STATUS KAMERA TIDAK TERSEDIA DI DATA PUSAT</em></div></div>','Pilih TPS untuk melihat jumlah DPT yang terdaftar')+'</div>'+
-  '<div>'+panel('Aktivitas Terbaru',aktivitas,'Log aktivitas belum tersedia pada dataset pusat')+'</div></div>';
+  '<div>'+panel('Aktivitas Terbaru',aktivitas,'Memantau aktivitas petugas dari penyimpanan pusat')+'</div></div>';
 }
 function kppsDash(){
   const penugasan=kppsTPSAktif(),label=penugasan?penugasan.label:'TPS belum ditetapkan';
@@ -9650,6 +9651,6 @@ async function handlePageSave(pageKey, shouldClose){
   }
 })();
 </script>
-<script src="pilkades-supabase-data.js?v=20261211-direct-api1" defer></script>
+<script src="pilkades-supabase-data.js?v=20261211-activity-feed2" defer></script>
 <script src="pilkades-supabase-media.js?v=20261211-media1" defer></script>
 <script src="pilkades-central-operational-store.js?v=20261211-central1" defer></script>
