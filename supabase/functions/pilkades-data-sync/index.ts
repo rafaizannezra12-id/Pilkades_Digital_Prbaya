@@ -265,7 +265,8 @@ Deno.serve(async (req: Request) => {
         .eq("dataset_key", dataset).eq("record_key", key);
       if (isKpps && assignedTpsId) {
         query = query.eq("is_deleted", false);
-        query = dataset === "daftar_tps" ? query.eq("record_key", assignedTpsId) : query.contains("data", { tpsId: assignedTpsId });
+        if (dataset === "daftar_tps") query = query.eq("record_key", assignedTpsId);
+        else if (dataset !== "data_calon") query = query.contains("data", { tpsId: assignedTpsId });
       }
       const { data, error } = await query.maybeSingle();
       if (error) return reply({ error: "Gagal membaca data." }, 500);
