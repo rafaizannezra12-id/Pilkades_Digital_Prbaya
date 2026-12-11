@@ -478,8 +478,9 @@
                         <input type="password" id="inputPinPetugas" placeholder="Masukkan password akun petugas" required
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-black focus:outline-none">
                     </div>
+                    <div id="loginFeedback" role="status" aria-live="polite" class="hidden rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700"></div>
                     <div class="pt-2">
-                        <button type="submit" class="w-full py-3 px-4 rounded-xl bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-pkd-blue transition-colors">
+                        <button id="btnSubmitLoginPetugas" type="submit" class="w-full py-3 px-4 rounded-xl bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-pkd-blue transition-colors">
                             LOGIN
                         </button>
                     </div>
@@ -1370,20 +1371,35 @@
 
         document.getElementById("formLoginPetugas").addEventListener("submit", async (e) => {
             e.preventDefault();
+            const feedback = document.getElementById("loginFeedback");
+            const submitButton = document.getElementById("btnSubmitLoginPetugas");
             const username = document.getElementById("inputUsernamePetugas").value.trim();
             const password = document.getElementById("inputPinPetugas").value;
+            const showLoginFeedback = (message, isError) => {
+                if (!feedback) return;
+                feedback.textContent = message;
+                feedback.classList.remove("hidden", "text-red-700", "text-green-700", "text-gray-700");
+                feedback.classList.add(isError ? "text-red-700" : "text-gray-700");
+            };
+            if (submitButton) { submitButton.disabled = true; submitButton.textContent = "MEMERIKSA..."; }
+            showLoginFeedback("Menghubungi server login...", false);
             try {
                 const result = await panggilApi(LOGIN_URL, { method:"POST", token:SUPABASE_KEY, body:JSON.stringify({action:"login",username,password}) });
                 tokenPetugas = result.token;
                 try { sessionStorage.setItem(SESSION_KEY, tokenPetugas); } catch (_) {}
                 petugasAktif = result.petugas.nama;
+                showLoginFeedback("Login berhasil. Memuat data petugas...", false);
                 await muatDptPusat();
                 await muatKehadiranPusat();
                 tutupModalPetugas();
                 perbaruiTombolPetugasHeader();
                 await bukaHalamanPublik("daftarhadir");
                 tampilkanToast("Berhasil masuk sebagai " + result.petugas.nama);
-            } catch(err) { tampilkanToast(err.message); }
+            } catch(err) {
+                showLoginFeedback(err && err.message ? err.message : "Login gagal. Periksa koneksi dan coba lagi.", true);
+            } finally {
+                if (submitButton) { submitButton.disabled = false; submitButton.textContent = "LOGIN"; }
+            }
         });
 
         async function logoutPetugas() {
