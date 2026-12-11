@@ -1033,41 +1033,107 @@
         }
 
         function formatAngkaDps(val, isKurung = false) {
-            if (!val) return "-";
-            if (isKurung && val < 0) {
-                return `(${Math.abs(val).toLocaleString("id-ID")})`;
+            const angka = Number(val || 0);
+            if (!angka) return "-";
+            if (isKurung && angka < 0) {
+                return `(${Math.abs(angka).toLocaleString("id-ID")})`;
             }
-            return val.toLocaleString("id-ID");
+            return angka.toLocaleString("id-ID");
         }
 
         function renderHalamanRekapDps() {
             const rekap = dataDpsPusat || {};
-            const perDusun = Array.isArray(rekap.per_dusun) ? rekap.per_dusun : [];
-            const totalJml = Number(rekap.total_record || 0);
-            const totalTanpa = Number(rekap.tanpa_alasan || 0);
-            const totalMasalah = Number(rekap.bermasalah || 0);
+            const perDusun = (Array.isArray(rekap.per_dusun) ? rekap.per_dusun : [])
+                .filter(row => String(row.nama || "").trim().toLowerCase() !== "tidak diketahui");
+
+            const jumlah = key => perDusun.reduce((total, row) => total + Number(row[key] || 0), 0);
+            const totalJml = jumlah("jml") || jumlah("total");
+            const totalL = jumlah("l");
+            const totalP = jumlah("p");
+            const totalDP4 = jumlah("dp4");
+            const totalBaru = jumlah("pemilih_baru");
+            const totalLN = jumlah("ln");
+            const totalDisabilitas = jumlah("disabilitas");
+            const totalPindah = jumlah("pindah_domisili");
+            const totalMeninggal = jumlah("meninggal");
+            const totalDps = jumlah("tot_dps");
+
+            const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            })[ch]);
+
             return `
                 <div class="mb-6">
-                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Rekapitulasi Daftar Pemilih Sementara (DPS)</h2>
-                    <p class="text-sm text-pkd-gray leading-relaxed">Rekapitulasi langsung dari penyimpanan pusat SI-PILKADES Pringgabaya.</p>
+                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">
+                        Rekapitulasi Daftar Pemilih Sementara (DPS)
+                    </h2>
+                    <p class="text-sm text-pkd-gray leading-relaxed">
+                        Rincian jumlah pemilih, kategori pemilih, serta total DPS seluruh dusun di Desa Pringgabaya.
+                    </p>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
-                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Total Data DPS</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalJml.toLocaleString("id-ID")}</div></div>
-                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Tanpa Alasan</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalTanpa.toLocaleString("id-ID")}</div></div>
-                    <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-gray-200"><div class="text-[10px] font-bold uppercase tracking-wider text-pkd-gray">Bermasalah</div><div class="font-display font-extrabold text-2xl text-pkd-ink mt-1">${totalMasalah.toLocaleString("id-ID")}</div></div>
-                </div>
+
                 <div class="overflow-x-auto rounded-2xl border border-gray-200 shadow-sm">
-                    <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
-                        <thead><tr class="bg-slate-100 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-700">
-                            <th class="py-3 px-3">DUSUN</th><th class="py-3 px-3 text-right">TOTAL RECORD</th><th class="py-3 px-3 text-right">TANPA ALASAN</th><th class="py-3 px-3 text-right">BERMASALAH</th>
-                        </tr></thead>
+                    <table class="w-full min-w-[980px] text-left border-collapse text-xs whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                                <th rowspan="2" class="py-3 px-3 text-left">DUSUN</th>
+                                <th colspan="3" class="py-3 px-3 text-center">JML PEMILIH</th>
+                                <th colspan="6" class="py-3 px-3 text-center">KATEGORI PEMILIH</th>
+                                <th rowspan="2" class="py-3 px-3 text-right">TOT DPS</th>
+                            </tr>
+                            <tr class="bg-slate-50 border-b border-gray-200 text-[10px] font-bold text-slate-600">
+                                <th class="py-3 px-3 text-right">JML</th>
+                                <th class="py-3 px-3 text-right">L</th>
+                                <th class="py-3 px-3 text-right">P</th>
+                                <th class="py-3 px-3 text-right">DP4</th>
+                                <th class="py-3 px-3 text-right">PEMILIH BARU</th>
+                                <th class="py-3 px-3 text-right">LN</th>
+                                <th class="py-3 px-3 text-right">DISABILITAS</th>
+                                <th class="py-3 px-3 text-right">PINDAH DOMISILI</th>
+                                <th class="py-3 px-3 text-right">MENINGGAL</th>
+                            </tr>
+                        </thead>
                         <tbody class="divide-y divide-gray-200 text-slate-700">
-                            ${perDusun.map(row => `<tr class="hover:bg-slate-50/80 transition-colors"><td class="py-2.5 px-3 font-semibold text-pkd-ink">${row.nama || "Tidak diketahui"}</td><td class="py-2.5 px-3 text-right">${Number(row.total || 0).toLocaleString("id-ID")}</td><td class="py-2.5 px-3 text-right">${Number(row.tanpa_alasan || 0).toLocaleString("id-ID")}</td><td class="py-2.5 px-3 text-right">${Number(row.bermasalah || 0).toLocaleString("id-ID")}</td></tr>`).join("")}
+                            ${perDusun.length ? perDusun.map(row => `
+                                <tr class="hover:bg-slate-50/80 transition-colors">
+                                    <td class="py-2.5 px-3 font-semibold text-pkd-ink">${escapeHtml(row.nama || "Tidak diketahui")}</td>
+                                    <td class="py-2.5 px-3 text-right">${formatAngkaDps(row.jml ?? row.total)}</td>
+                                    <td class="py-2.5 px-3 text-right">${formatAngkaDps(row.l)}</td>
+                                    <td class="py-2.5 px-3 text-right">${formatAngkaDps(row.p)}</td>
+                                    <td class="py-2.5 px-3 text-right">${formatAngkaDps(row.dp4)}</td>
+                                    <td class="py-2.5 px-3 text-right">${formatAngkaDps(row.pemilih_baru)}</td>
+                                    <td class="py-2.5 px-3 text-right">${formatAngkaDps(row.ln)}</td>
+                                    <td class="py-2.5 px-3 text-right">${formatAngkaDps(row.disabilitas)}</td>
+                                    <td class="py-2.5 px-3 text-right">${formatAngkaDps(-Math.abs(Number(row.pindah_domisili || 0)), true)}</td>
+                                    <td class="py-2.5 px-3 text-right">${formatAngkaDps(-Math.abs(Number(row.meninggal || 0)), true)}</td>
+                                    <td class="py-2.5 px-3 text-right font-semibold">${formatAngkaDps(row.tot_dps)}</td>
+                                </tr>
+                            `).join("") : `
+                                <tr><td colspan="11" class="py-8 px-3 text-center text-pkd-gray">Data rekapitulasi DPS belum tersedia dari penyimpanan pusat.</td></tr>
+                            `}
                         </tbody>
-                        <tfoot><tr class="bg-slate-100 border-t-2 border-gray-300 font-extrabold text-pkd-ink"><td class="py-3 px-3">TOTAL</td><td class="py-3 px-3 text-right">${totalJml.toLocaleString("id-ID")}</td><td class="py-3 px-3 text-right">${totalTanpa.toLocaleString("id-ID")}</td><td class="py-3 px-3 text-right">${totalMasalah.toLocaleString("id-ID")}</td></tr></tfoot>
+                        <tfoot>
+                            <tr class="bg-slate-100 border-t-2 border-gray-300 font-extrabold text-pkd-ink">
+                                <td class="py-3 px-3">TOTAL</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(totalJml)}</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(totalL)}</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(totalP)}</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(totalDP4)}</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(totalBaru)}</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(totalLN)}</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(totalDisabilitas)}</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(-Math.abs(totalPindah), true)}</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(-Math.abs(totalMeninggal), true)}</td>
+                                <td class="py-3 px-3 text-right">${formatAngkaDps(totalDps)}</td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
-                <p class="text-[11px] text-pkd-gray mt-3">Catatan: total record DPS tidak otomatis berarti seluruhnya pemilih valid. Kategori validitas mengikuti hasil verifikasi pada data pusat.</p>
+                ${Number(rekap.dusun_tidak_diketahui || 0) > 0 ? `
+                    <p class="text-[11px] text-pkd-gray mt-3">
+                        Catatan: ${Number(rekap.dusun_tidak_diketahui).toLocaleString("id-ID")} data belum memiliki nama dusun sehingga tidak dimasukkan ke rincian per dusun.
+                    </p>
+                ` : ""}
             `;
         }
 
