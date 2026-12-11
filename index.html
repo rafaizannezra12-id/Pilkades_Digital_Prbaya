@@ -891,6 +891,7 @@
                 document.getElementById("navPubDaftarHadir")?.classList.add("font-bold", "text-black");
                 subpageBadge.textContent = petugasAktif ? `MODE PETUGAS: ${petugasAktif}` : "REKAP KEHADIRAN TPS";
                 subpageBody.innerHTML = renderHalamanDaftarHadir();
+                if (!petugasAktif) muatDaftarHadirPublik();
             }
 
             subpageView.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1122,25 +1123,50 @@
             const t = dataTpsPusat.find(x => String(x.id || "") === String(tpsId));
             return t ? String(t.nomor || t.no || t.nama || t.label || tpsId) : String(tpsId || "TPS belum ditetapkan");
         }
+        let daftarHadirPublik = [];
+        let daftarHadirPublikDimuat = false;
+        let daftarHadirPublikMemuat = false;
+
+        async function muatDaftarHadirPublik() {
+            if (daftarHadirPublikDimuat || daftarHadirPublikMemuat) return;
+            daftarHadirPublikMemuat = true;
+            try {
+                const rows = [];
+                for (let offset = 0; ; offset += 500) {
+                    const result = await panggilApi(PUBLIC_DATA_URL + "?action=attendance_public_list&limit=500&offset=" + offset);
+                    rows.push(...(result.records || []));
+                    if (rows.length >= Number(result.total || 0) || !(result.records || []).length) break;
+                }
+                daftarHadirPublik = rows;
+                statusHadirMap = {};
+                rows.forEach(w => { if (w.hadir) statusHadirMap[w.nik] = true; });
+                daftarHadirPublikDimuat = true;
+            } catch (e) {
+                console.error("Daftar hadir publik:", e);
+                tampilkanToast("Data daftar hadir belum dapat dimuat. Silakan segarkan halaman.");
+            } finally {
+                daftarHadirPublikMemuat = false;
+                const body = document.getElementById("dynamicSubpageBody");
+                if (body && !document.getElementById("selectTpsDaftarHadir")) {
+                    body.innerHTML = renderHalamanDaftarHadir();
+                }
+            }
+        }
+
         function renderHalamanDaftarHadir() {
-            if (!petugasAktif) {
+            const sumberDpt = petugasAktif
+                ? dptPusat.map(w => ({ ...w, nik: w.record_key || w.nik, tps: labelTps(w.tpsId) }))
+                : daftarHadirPublik;
+            if (!petugasAktif && !daftarHadirPublikDimuat) {
                 return `
                     <div class="mb-6">
                         <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-pkd-ink tracking-tight mb-2">Daftar Hadir Pemilih TPS</h2>
-                        <p class="text-sm text-pkd-gray leading-relaxed">Halaman daftar hadir hanya dapat diakses oleh petugas yang telah masuk menggunakan akun resmi.</p>
+                        <p class="text-sm text-pkd-gray leading-relaxed">Pantau rekap kehadiran pemilih berdasarkan TPS atau pencarian nama/NIK.</p>
                     </div>
-                    <div class="p-6 sm:p-8 rounded-2xl border border-gray-200 bg-white text-center">
-                        <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3"><span class="text-xl">🔒</span></div>
-                        <div class="font-display font-bold text-base text-pkd-ink mb-2">Login Petugas Diperlukan</div>
-                        <p class="text-xs text-pkd-gray mb-4">Masuk menggunakan username dan password petugas untuk melihat DPT sesuai kewenangan serta mencatat kehadiran ke penyimpanan pusat.</p>
-                        <button type="button" onclick="bukaLoginDaftarHadirPublik()" class="px-5 py-2.5 rounded-xl bg-black text-white text-xs font-bold">Login Petugas</button>
-                    </div>
+                    <div class="p-6 rounded-2xl border border-gray-200 bg-white text-center text-sm text-pkd-gray">Memuat daftar hadir dari penyimpanan pusat...</div>
                 `;
             }
-            const daftarDpt = dptPusat.map(w => ({
-                ...w, nik: w.record_key || w.nik,
-                tps: labelTps(w.tpsId)
-            }));
+            const daftarDpt = sumberDpt;
             const daftarTpsUnik = [...new Set(daftarDpt.map(w => w.tps))];
             const listTersaring = daftarDpt.filter(w => {
                 const cocokTps = filterTpsDaftarHadir === "SEMUA" || w.tps === filterTpsDaftarHadir;
