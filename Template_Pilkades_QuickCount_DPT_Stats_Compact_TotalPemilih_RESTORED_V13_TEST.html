@@ -1170,57 +1170,56 @@ function heading(t,s,a=''){
   }
   return a ? `<div class="head" style="justify-content:flex-end"><div class="actions">${a}</div></div>` : '';
 }
-function officeDash(){return heading('Dashboard Monitoring','Ringkasan pelaksanaan Pilkades dan kondisi operasional seluruh TPS.','<button class="btn">15 November 2026 ▾</button><button class="btn primary" onclick="toast(&#39;Data diperbarui (simulasi)&#39;)">↻ Perbarui</button>')+
-`<div class="kpis">${stat('Total TPS','50','TPS terdaftar dalam sistem','▦')}${stat('TPS Online','48','96% dari total TPS','â—')}${stat('TPS Offline','02','Perlu pemeriksaan koneksi','◌')}${stat('Kehadiran Pemilih','—','Menunggu data operasional','✓')}</div>
-<div class="cols">
-<div>${panel('Live Camera TPS',`<div class="pb"><div class="tools" style="margin-bottom:10px"><select id="dashCameraTps" onchange="document.getElementById('dashCameraName').textContent='Pratinjau Kamera '+this.value"><option>TPS 001</option><option>TPS 002</option><option>TPS 003</option><option>TPS 004</option><option>TPS 005</option></select><span class="state wait">Belum terhubung</span><button class="btn soft" onclick="go('Live Monitoring Kamera')">Buka Monitoring</button></div><div class="camera" style="height:155px;min-height:155px"><div class="camico">◉</div><b id="dashCameraName">Pratinjau Kamera TPS 001</b><small>Siaran tersedia setelah integrasi kamera dan server streaming.</small><em>PLACEHOLDER · BELUM LIVE</em></div></div>`,'Pilih satu TPS untuk pratinjau')}</div>
-<div>${panel('Aktivitas Terbaru',table(['Waktu','TPS','Aktivitas','Status'],[['08:15','TPS 001','Login Ketua KPPS','<span class="state ok">Berhasil</span>'],['08:12','TPS 003','Sinkronisasi data','<span class="state wait">Proses</span>'],['08:02','TPS 002','Pembaruan kehadiran','<span class="state ok">Tersimpan</span>']]),'Aktivitas lintas TPS · data ilustrasi')}</div>
-</div>`}
+function dashboardPerbaruiTampilan(){if(typeof render==='function')render();if(typeof toast==='function')toast('Ringkasan diperbarui dari data yang sudah dimuat.');}
+function dashboardPilihTps(id){
+  const tps=daftarTpsData.find(x=>String(x.id)===String(id));if(!tps)return;
+  const jumlah=jumlahPemilihTPS(tps.id),nama=document.getElementById('dashCameraName'),detail=document.getElementById('dashCameraDetail');
+  if(nama)nama.textContent=String(tps.label||tps.nama||tps.nomor||tps.id);
+  if(detail)detail.textContent='DPT terdaftar: '+(jumlah===null?'belum dimuat':jumlah.toLocaleString('id-ID'))+' · Status kamera: '+(tps.statusKamera||'belum tersedia');
+}
+function officeDash(){
+  const tps=Array.isArray(daftarTpsData)?daftarTpsData:[],siap=loadDptData(),dpt=siap?daftarDptData:[];
+  const hadir=siap?dpt.filter(x=>String(x.absensi||'').trim().toLowerCase()==='hadir').length:null;
+  const sudahDicatat=siap?dpt.filter(x=>String(x.absensi||'').trim()!=='').length:null;
+  const belumDicatat=siap?dpt.length-sudahDicatat:null;
+  const opsi=tps.map((x,i)=>'<option value="'+escapeTpsText(x.id||'')+'">'+escapeTpsText(x.label||x.nama||x.nomor||('TPS '+String(i+1).padStart(3,'0')) )+'</option>').join('');
+  const aktivitas=siap?'<div class="notice"><b>Belum ada catatan aktivitas.</b><br>Dataset aktivitas lintas TPS belum tersedia di penyimpanan pusat. Tidak ada aktivitas contoh yang ditampilkan.</div>':'<div class="notice">Menunggu data TPS dan DPT dimuat dari Supabase.</div>';
+  const namaAwal=tps[0]&&(tps[0].label||tps[0].nama||tps[0].nomor)||'Belum ada TPS';
+  const dptAwal=siap&&tps[0]?jumlahPemilihTPS(tps[0].id):null;
+  return heading('Dashboard Monitoring','Ringkasan pelaksanaan Pilkades berdasarkan data operasional yang tersimpan di pusat.',
+    '<button class="btn">Sumber data · Supabase</button><button class="btn primary" onclick="dashboardPerbaruiTampilan()">↻ Perbarui Tampilan</button>')+
+  '<div class="kpis">'+stat('TPS Terdaftar',tps.length.toLocaleString('id-ID'),'Jumlah TPS pada data pusat','▦')+
+  stat('DPT Aktif',siap?dpt.length.toLocaleString('id-ID'):'—',siap?'Data pemilih tetap tersimpan':'Menunggu data DPT','♙')+
+  stat('DPT Sudah Hadir',siap?hadir.toLocaleString('id-ID'):'—',siap?'Berdasarkan pencatatan kehadiran KPPS':'Data kehadiran belum dimuat','✓')+
+  stat('DPT Belum Tercatat',siap?belumDicatat.toLocaleString('id-ID'):'—',siap?'Belum memiliki catatan absensi':'Data kehadiran belum dimuat','◷')+'</div>'+
+  '<div class="cols"><div>'+panel('Ringkasan TPS','<div class="pb"><div class="tools" style="margin-bottom:10px"><select id="dashCameraTps" onchange="dashboardPilihTps(this.value)">'+(opsi||'<option value="">Belum ada TPS</option>')+'</select><span class="state wait">Kamera belum tersedia</span><button class="btn soft" onclick="go(\'Live Monitoring Kamera\')">Buka Monitoring</button></div><div class="camera" style="height:155px;min-height:155px"><div class="camico">▦</div><b id="dashCameraName">'+escapeTpsText(namaAwal)+'</b><small id="dashCameraDetail">'+(dptAwal===null?'Jumlah DPT belum dimuat':'DPT terdaftar: '+dptAwal.toLocaleString('id-ID'))+'</small><em>STATUS KAMERA TIDAK TERSEDIA DI DATA PUSAT</em></div></div>','Pilih TPS untuk melihat jumlah DPT yang terdaftar')+'</div>'+
+  '<div>'+panel('Aktivitas Terbaru',aktivitas,'Log aktivitas belum tersedia pada dataset pusat')+'</div></div>';
+}
 function kppsDash(){
-  const penugasan=kppsTPSAktif();
-  const label=penugasan?penugasan.label:'TPS belum ditetapkan';
-  const dataDpt=penugasan&&loadDptData()?daftarDptData.filter(x=>String(x.tpsId)===String(penugasan.tps.id)):[];
+  const penugasan=kppsTPSAktif(),label=penugasan?penugasan.label:'TPS belum ditetapkan';
+  const dataDpt=penugasan&&loadDptData()?(daftarDptUntukTPS(penugasan.tps.id)||[]):[];
   const dataDptb=penugasan?dptbAmbil().filter(x=>String(x.tpsId)===String(penugasan.tps.id)):[];
-  return heading(
-    'Dashboard KPPS',
-    'Pusat kendali kegiatan pemungutan suara untuk wilayah kerja '+label+'.',
-    '<button class="btn">'+label+' · Pringgabaya</button>'+
-    '<button class="btn primary" onclick="kameraMulaiPairing()">◉ Hubungkan Live Kamera</button>'+
-    '<button class="btn" onclick="toast(&#39;Sinkronisasi dimulai (simulasi)&#39;)">↻ Sinkronisasi</button>'
-  )+
-  `<div class="notice" style="margin-bottom:15px">
-    <b>Selamat bertugas.</b> Anda masuk sebagai petugas KPPS ${label}.
-    Akses data dibatasi otomatis berdasarkan penugasan TPS pada akun ini.
-  </div>
-  <div id="kameraPairingBox"></div>
-  <div class="kpis">
-    ${stat('Jumlah DPT',dataDpt.length.toLocaleString('id-ID'),'Data pemilih tetap '+label,'♙')}
-    ${stat('Sudah Hadir','—','Menunggu pencatatan kehadiran','✓')}
-    ${stat('Belum Hadir','—','Menunggu proses pemeriksaan','◷')}
-    ${stat('Pemilih Tambahan',dataDptb.length.toLocaleString('id-ID'),'Dicatat terpisah dari DPT','+')}
-  </div>
-  <div class="cols">
-    <div>${panel('Tahapan Kegiatan TPS',`<div class="pb">${[
-      ['01','Persiapan TPS','Kesiapan petugas dan perlengkapan'],
-      ['02','Pemeriksaan Pemilih','Verifikasi identitas dan status pemilih'],
-      ['03','Kehadiran Pemilih','Pencatatan kehadiran DPT dan tambahan'],
-      ['04','Pemungutan Suara','Pelaksanaan pemungutan sesuai prosedur'],
-      ['05','Penghitungan Suara','Pencatatan hasil penghitungan'],
-      ['06','Berita Acara dan Laporan','Pemeriksaan dan penyelesaian dokumen']
-    ].map(x=>`<div class="stage"><div class="stageL"><span class="num">${x[0]}</span><div><b>${x[1]}</b><small>${x[2]}</small></div></div><span class="state wait">Menunggu</span></div>`).join('')}</div>`,'Pantau urutan pekerjaan di TPS')}</div>
-    <div>${panel('Menu Operasional',`<div class="pb"><div class="menuGrid" style="grid-template-columns:1fr 1fr">${[
-      ['Data Pemilih','♙','Daftar DPT'],
-      ['Pemeriksaan Pemilih','⌕','Verifikasi identitas'],
-      ['Kehadiran Pemilih','✓','Catat kehadiran'],
-      ['Pemungutan Suara','▣','Tahapan pemungutan'],
-      ['Penghitungan Suara','▥','Catat hasil'],
-      ['Berita Acara','▧','Dokumen TPS']
-    ].map(x=>`<button class="menuCard" onclick="go('${x[0]}')"><span class="mi">${x[1]}</span><span><b>${x[0]}</b><small>${x[2]}</small></span></button>`).join('')}</div></div>`,'Akses cepat fungsi utama')}</div>
-  </div>
-  <div class="cols">
-    <div>${panel('Informasi Sistem',`<div class="pb"><div class="notice"><b>Status aplikasi:</b> Pratinjau antarmuka<br><b>Sinkronisasi:</b> Server belum dihubungkan<br><b>Identitas penugasan:</b> TPS 001</div></div>`,'Informasi perangkat dan koneksi')}</div>
-    <div>${panel('Pengingat Petugas',`<div class="pb"><div class="notice"><b>Periksa data dengan teliti.</b><br>Hindari pencatatan ganda. Pemilih tambahan harus melalui pemeriksaan dan persetujuan sesuai ketentuan yang berlaku.</div></div>`,'Catatan penting')}</div>
-  </div>`
+  const absensiTercatat=dataDpt.filter(x=>String(x.absensi||'').trim()!=='').length;
+  const hadir=dataDpt.filter(x=>String(x.absensi||'').trim().toLowerCase()==='hadir').length;
+  const belumTercatat=dataDpt.length-absensiTercatat;
+  const tahapan=penugasan&&penugasan.tps.tahapan?penugasan.tps.tahapan:'Belum dicatat';
+  const statusStore=window.PilkadesCentralOperationalStore&&window.PilkadesCentralOperationalStore.isReady();
+  return heading('Dashboard KPPS','Pusat kendali kegiatan pemungutan suara untuk wilayah kerja '+label+'.',
+    '<button class="btn">'+label+' · Pringgabaya</button><button class="btn primary" onclick="kameraMulaiPairing()">◉ Hubungkan Live Kamera</button><button class="btn" onclick="dashboardPerbaruiTampilan()">↻ Perbarui Tampilan</button>')+
+  '<div class="notice" style="margin-bottom:15px"><b>Selamat bertugas.</b> Anda masuk sebagai petugas KPPS '+escapeTpsText(label)+'. Akses data dibatasi otomatis berdasarkan penugasan TPS pada akun ini.</div>'+
+  '<div id="kameraPairingBox"></div><div class="kpis">'+
+  stat('Jumlah DPT',loadDptData()?dataDpt.length.toLocaleString('id-ID'):'—','DPT pada '+label,'♙')+
+  stat('Sudah Hadir',loadDptData()?hadir.toLocaleString('id-ID'):'—','Catatan kehadiran yang tersimpan','✓')+
+  stat('Belum Tercatat',loadDptData()?belumTercatat.toLocaleString('id-ID'):'—','DPT tanpa catatan absensi','◷')+
+  stat('Pemilih Tambahan',dataDptb.length.toLocaleString('id-ID'),'Data DPTb tersimpan terpisah','+')+'</div>'+
+  '<div class="cols"><div>'+panel('Tahapan Kegiatan TPS','<div class="pb"><div class="notice"><b>Status tahapan TPS:</b> '+escapeTpsText(tahapan)+'<br>Daftar berikut merupakan urutan acuan pekerjaan; progres tiap tahapan belum dicatat sebagai data terstruktur.</div>'+[
+  ['01','Persiapan TPS','Kesiapan petugas dan perlengkapan'],['02','Pemeriksaan Pemilih','Verifikasi identitas dan status pemilih'],['03','Kehadiran Pemilih','Pencatatan kehadiran DPT dan tambahan'],['04','Pemungutan Suara','Pelaksanaan pemungutan sesuai prosedur'],['05','Penghitungan Suara','Pencatatan hasil penghitungan'],['06','Berita Acara dan Laporan','Pemeriksaan dan penyelesaian dokumen']
+  ].map(x=>'<div class="stage"><div class="stageL"><span class="num">'+x[0]+'</span><div><b>'+x[1]+'</b><small>'+x[2]+'</small></div></div><span class="state wait">Acuan</span></div>').join('')+'</div>','Urutan pekerjaan untuk TPS yang ditugaskan')+'</div>'+
+  '<div>'+panel('Menu Operasional','<div class="pb"><div class="menuGrid" style="grid-template-columns:1fr 1fr">'+[
+  ['Data Pemilih','♙','Daftar DPT'],['Pemeriksaan Pemilih','⌕','Verifikasi identitas'],['Kehadiran Pemilih','✓','Catat kehadiran'],['Pemungutan Suara','▣','Tahapan pemungutan'],['Penghitungan Suara','▥','Catat hasil'],['Berita Acara','▧','Dokumen TPS']
+  ].map(x=>'<button class="menuCard" onclick="go(\''+x[0]+'\')"><span class="mi">'+x[1]+'</span><span><b>'+x[0]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div></div>','Akses cepat fungsi utama')+'</div></div>'+
+  '<div class="cols"><div>'+panel('Informasi Sistem','<div class="pb"><div class="notice"><b>Status penyimpanan:</b> '+(statusStore?'Terhubung ke Supabase':'Menunggu koneksi Supabase')+'<br><b>Identitas penugasan:</b> '+escapeTpsText(label)+'<br><b>Status tahapan:</b> '+escapeTpsText(tahapan)+'</div></div>','Informasi data dan penugasan')+'</div>'+
+  '<div>'+panel('Pengingat Petugas','<div class="pb"><div class="notice"><b>Periksa data dengan teliti.</b><br>Hindari pencatatan ganda. Pemilih tambahan harus melalui pemeriksaan dan persetujuan sesuai ketentuan yang berlaku.</div></div>','Catatan penting')+'</div></div>';
 }
 /* Data operasional dimuat langsung dari Supabase setelah login. */
 const TPS_STORAGE_KEY='pilkades_daftar_tps_v1';
@@ -6164,7 +6163,7 @@ let c=document.getElementById('content');
     :page==='Dashboard KPPS'
       ?kppsDash()
       :generic())
-    +'<div class="foot">Pilkades Digital · Template konsep untuk review · Data seluruhnya ilustrasi</div>';
+    +'<div class="foot">Pilkades Digital · Data dashboard bersumber dari penyimpanan pusat Supabase</div>';
         // Rekap jumlah pemilih dari tiga tabel hasil impor.
 if (page === 'Rekap DPS') {
   const sumberUtama = Array.isArray(window.__dbDpsRows) ? window.__dbDpsRows : [];
