@@ -3402,8 +3402,8 @@ function dptGenerateCariTps(value){
   if(!s)return null;
   if(!Array.isArray(window.daftarTpsData))window.daftarTpsData=[];
   var sUpper=s.toUpperCase();
-  var angka=sUpper.replace(/^TPS\\s*/,"").trim();
-  var isNumeric=/^\\d+$/.test(angka);
+  var angka=sUpper.replace(/^TPS\s*/,"").trim();
+  var isNumeric=/^\d+$/.test(angka);
   var nomor=isNumeric?parseInt(angka,10):NaN;
 
   // Field nomor adalah nomor TPS resmi. Dahulukan field ini agar
@@ -3411,8 +3411,8 @@ function dptGenerateCariTps(value){
   if(isNumeric){
     var cocokNomor=daftarTpsData.filter(function(x){
       if(!x||typeof x!=="object"||x.nomor==null)return false;
-      var n=String(x.nomor).toUpperCase().replace(/^TPS\\s*/,"").trim();
-      return /^\\d+$/.test(n)&&parseInt(n,10)===nomor;
+      var n=String(x.nomor).toUpperCase().replace(/^TPS\s*/,"").trim();
+      return /^\d+$/.test(n)&&parseInt(n,10)===nomor;
     });
     if(cocokNomor.length===1)return cocokNomor[0];
     if(cocokNomor.length>1)throw new Error("Nomor TPS "+s+" terdaftar lebih dari satu pada master TPS.");
