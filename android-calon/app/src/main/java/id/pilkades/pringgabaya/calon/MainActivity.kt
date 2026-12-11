@@ -339,5 +339,5 @@ class MainActivity : Activity() {
             loginScreen()
         }
     }
-    override fun onDestroy(){super.onDestroy();scope.cancel();io.shutdownNow();try{channel?.let{supabase.realtime.removeChannel(it)}}catch(_:Exception){}}
+    override fun onDestroy(){super.onDestroy();scope.cancel();io.shutdownNow()}
 }
