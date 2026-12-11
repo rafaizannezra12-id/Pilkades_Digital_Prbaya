@@ -1156,7 +1156,7 @@
         function renderHalamanDaftarHadir() {
             const sumberDpt = petugasAktif
                 ? dptPusat.map(w => ({ ...w, nik: w.record_key || w.nik, tps: labelTps(w.tpsId) }))
-                : daftarHadirPublik;
+                : daftarHadirPublik.map(w => ({ ...w, nik: w.record_key }));
             if (!petugasAktif && !daftarHadirPublikDimuat) {
                 return `
                     <div class="mb-6">
