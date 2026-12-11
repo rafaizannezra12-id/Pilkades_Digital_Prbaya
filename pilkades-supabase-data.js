@@ -49,7 +49,7 @@
         !Number.isSafeInteger(offset) || offset < 0) {
       throw new Error("Parameter halaman data tidak valid.");
     }
-    return request({ action: "list", dataset: dataset, limit: limit, offset: offset }, options.sessionToken);
+    return request({ action: "list", dataset: dataset, limit: limit, offset: offset, include_deleted: options.includeDeleted === true }, options.sessionToken);
   }
 
   async function listAll(dataset, options) {
@@ -58,14 +58,14 @@
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500) {
       throw new Error("Ukuran halaman tidak valid.");
     }
-    var first = await listPage(dataset, { limit: pageSize, offset: 0, sessionToken: options.sessionToken });
+    var first = await listPage(dataset, { limit: pageSize, offset: 0, sessionToken: options.sessionToken, includeDeleted: options.includeDeleted });
     var records = Array.isArray(first.records) ? first.records.slice() : [];
     var total = Number(first.total) || 0;
     var offsets = [];
     for (var offset = pageSize; offset < total; offset += pageSize) offsets.push(offset);
     for (var i = 0; i < offsets.length; i += 10) {
       var pages = await Promise.all(offsets.slice(i, i + 10).map(function (nextOffset) {
-        return listPage(dataset, { limit: pageSize, offset: nextOffset, sessionToken: options.sessionToken });
+        return listPage(dataset, { limit: pageSize, offset: nextOffset, sessionToken: options.sessionToken, includeDeleted: options.includeDeleted });
       }));
       pages.forEach(function (page) {
         if (Array.isArray(page.records)) records.push.apply(records, page.records);
