@@ -1253,7 +1253,7 @@ function daftarDptUntukTPS(tpsId){
   // TPS 17-23 memakai ID operasional baru, sedangkan DPT masih memakai kode TPS lama.
   const tps=daftarTpsData.find(x=>String(x.id)===idTPS);
   if(!tps)return [];
-  const sumberNomor=String(tps.nomor||tps.noTps||'').match(/(\\d+)/);
+  const sumberNomor=String(tps.nomor||tps.noTps||'').match(/(\d+)/);
   if(!sumberNomor)return [];
   const kodeLama='TPS-'+String(Number(sumberNomor[1])).padStart(3,'0');
   return daftarDptData.filter(x=>String(x.tpsId??'').trim().toUpperCase()===kodeLama);
