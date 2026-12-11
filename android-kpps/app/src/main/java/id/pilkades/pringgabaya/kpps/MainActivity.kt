@@ -123,7 +123,6 @@ class MainActivity : Activity() {
                 info.text = "Username dan password wajib diisi."
             } else {
                 info.text = "Memverifikasi akun..."
-                setBusy(login = true)
                 io.execute {
                     try {
                         val result = post(LOGIN_URL, JSONObject().put("action", "login")
@@ -150,7 +149,6 @@ class MainActivity : Activity() {
         page.addView(login, fullWidth(52))
         page.addView(text("Terhubung ke data pusat Pilkades Pringgabaya", 12f, MUTED), margin(0, 20, 0, 0))
         setContentView(page)
-        login.isEnabled = true
     }
 
     private fun setBusy(login: Boolean) {
