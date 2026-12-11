@@ -6277,7 +6277,7 @@ function monitoringPenghitunganHtml(){
     : null;
   const koreksiPanel=jumlahHadirPanel===null?null:jumlahTotalSuaraPanel-jumlahHadirPanel;
   const formatPanel=n=>n===null||n===undefined?'—':Number(n).toLocaleString('id-ID');
-  const panelTotalSuara=`<div style="grid-column:span 2;align-self:stretch;min-width:0;border:1px solid #cbd8e8;border-radius:12px;background:#fff;box-shadow:0 3px 10px rgba(30,64,110,.08);padding:12px 14px">
+  const panelTotalSuara=`<div id="panel-total-suara-kpps" style="position:fixed;right:18px;bottom:18px;z-index:1200;width:min(360px,calc(100vw - 36px));box-sizing:border-box;border:1px solid #cbd8e8;border-radius:12px;background:#fff;box-shadow:0 8px 26px rgba(20,45,80,.22);padding:12px 14px">
     <div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#24466f;margin-bottom:8px">TOTAL SUARA TPS</div>
     <div style="display:grid;grid-template-columns:1fr auto;gap:7px 12px;font-size:12px;line-height:1.35">
       <span style="color:#526783">Jml Suara Sah :</span><strong style="color:#172b4d;text-align:right">${formatPanel(jumlahSuaraSahPanel)}</strong>
@@ -6297,20 +6297,20 @@ function monitoringPenghitunganHtml(){
             CLEAR SEMUA CALON
           </button>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;align-items:start">${calonFotoCards}${panelTidakSah}${panelTotalSuara}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;align-items:start">${calonFotoCards}${panelTidakSah}</div>
       </div>`
     : `<div class="notice" style="margin-top:12px">Data calon sedang dimuat atau belum tersedia di Master Data.</div>`;
   if(status.aktif){
     return `<div class="notice" style="margin:12px 0">
       <b>Status ${tps}: PENGHITUNGAN DIBUKA</b><br>${status.pesan}
-    </div>${panelFotoCalon}`;
+    </div>${panelFotoCalon}${panelTotalSuara}`;
   }
   if(status.bolehMulai){
     return `<div class="notice" style="margin:12px 0"><b>Status ${tps}: SIAP DIMULAI</b><br>${status.pesan}</div>
       <div class="actions"><button class="btn primary" onclick="monitoringMulaiPenghitungan('${tps}')">Mulai Penghitungan</button></div>`;
   }
   return `<div class="notice" style="margin:12px 0"><b>Status ${tps}: ${status.status==='terkunci'?'TERKUNCI':'BELUM DIBUKA'}</b><br>${status.pesan}</div>
-    ${panelFotoCalon}`;
+    ${panelFotoCalon}${panelTotalSuara}`;
 }
 function render(){
   if(!window.__rekapDpsReadyListenerAttached){
