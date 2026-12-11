@@ -436,6 +436,29 @@
     }
     return true;
   }
+  // Absensi adalah perubahan satu record: jangan jalankan replace seluruh 11 ribu DPT.
+  async function saveDptAttendance(record) {
+    if (!ready) throw new Error("Penyimpanan pusat belum siap.");
+    var key = keyOf(record);
+    if (!key) throw new Error("ID pemilih tidak valid.");
+    var result = await api.write("dpt_aktif", key, record);
+    if (result && result.conflict_count) {
+      throw new Error("Data pemilih berubah di perangkat lain. Muat ulang daftar hadir lalu coba lagi.");
+    }
+    var saved = result && Array.isArray(result.saved) ? result.saved.find(function (row) {
+      return String(row.record_key) === key;
+    }) : null;
+    if (!saved) throw new Error("Supabase belum mengonfirmasi penyimpanan absensi.");
+    var prior = dptActiveMap.get(key) || { record_key: key, data: {}, version: 0, is_deleted: false };
+    dptActiveMap.set(key, {
+      record_key: key,
+      data: cloneData(record),
+      version: Number(saved.version) || (Number(prior.version) + 1),
+      is_deleted: false
+    });
+    return { saved: true, version: Number(saved.version) || 0 };
+  }
+
   function reset() {
     initializationGeneration++;
     ready = false;
@@ -568,6 +591,7 @@
       initialize: initialize,
       reset: reset,
       replace: replace,
+      saveDptAttendance: saveDptAttendance,
       isReady: function () { return ready; },
       saveQuickCount: saveQuickCount,
       saveSchedules: saveSchedules,
