@@ -41,6 +41,7 @@ class MainActivity : Activity() {
 
     private val io = Executors.newSingleThreadExecutor()
     private val records = mutableListOf<JSONObject>()
+    private val dptbRecords = mutableListOf<JSONObject>()
     private var versions = mutableMapOf<String, Long>()
     private var token = ""
     private var petugas = JSONObject()
@@ -229,9 +230,24 @@ class MainActivity : Activity() {
                             .put("hasil", JSONObject()).put("jadwal", JSONObject()))
                 }
 
+                val allDptb = mutableListOf<JSONObject>()
+                var dptbOffset = 0
+                var dptbTotal = 0
+                do {
+                    val dptbPage = post(DATA_URL, JSONObject().put("action", "list")
+                        .put("dataset", "dptb").put("limit", 500).put("offset", dptbOffset), token)
+                    val dptbBatch = dptbPage.optJSONArray("records") ?: JSONArray()
+                    dptbTotal = dptbPage.optInt("total", dptbTotal)
+                    for (i in 0 until dptbBatch.length()) allDptb.add(dptbBatch.getJSONObject(i))
+                    dptbOffset += dptbBatch.length()
+                    if (dptbBatch.length() == 0) break
+                } while (dptbOffset < dptbTotal)
+
                 synchronized(records) {
                     records.clear()
                     records.addAll(all)
+                    dptbRecords.clear()
+                    dptbRecords.addAll(allDptb)
                     versions.clear()
                     all.forEach { versions[it.optString("record_key")] = it.optLong("version", 1L) }
                     loadedTotal = total
@@ -340,9 +356,8 @@ class MainActivity : Activity() {
     }
 
     private fun renderHome(panel: LinearLayout) {
-        val total = records.size
-        val hadir = records.count { data(it).optString("absensi") == "Hadir" }
-        val belum = total - hadir
+        val dptStats = countSex(records)
+        val dptbStats = countSex(dptbRecords)
         panel.addView(text("Selamat bertugas,", 14f, MUTED))
         panel.addView(text(petugas.optString("nama", "Petugas KPPS"), 25f, NAVY, true), margin(0, 2, 0, 14))
         val tpsCard = card()
@@ -350,14 +365,34 @@ class MainActivity : Activity() {
         tpsCard.addView(text(tps.optString("label", "TPS"), 27f, NAVY, true), margin(0, 4, 0, 2))
         tpsCard.addView(text(tps.optString("dusun", tps.optString("nama", "Desa Pringgabaya")), 13f, MUTED))
         panel.addView(tpsCard, margin(0, 0, 0, 14))
-        panel.addView(text("Ringkasan kehadiran", 17f, NAVY, true), margin(0, 0, 0, 10))
-        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        stats.addView(statCard("Jumlah DPT", total.toString(), BLUE), LinearLayout.LayoutParams(0, dp(100), 1f))
-        stats.addView(statCard("Sudah hadir", hadir.toString(), GREEN), marginWeight(8, 0, 0, 0, 1f, 100))
-        stats.addView(statCard("Belum hadir", belum.toString(), RED), marginWeight(8, 0, 0, 0, 1f, 100))
-        panel.addView(stats)
+        panel.addView(text("Daftar Pemilih Tetap (DPT)", 17f, NAVY, true), margin(0, 0, 0, 8))
+        panel.addView(statRow("Jumlah DPT", records.size, dptStats.first, dptStats.second, BLUE), margin(0, 0, 0, 14))
+        panel.addView(text("Daftar Pemilih Tambahan (DPTb)", 17f, NAVY, true), margin(0, 0, 0, 8))
+        panel.addView(statRow("Jumlah DPTb", dptbRecords.size, dptbStats.first, dptbStats.second, GREEN))
         panel.addView(button("Buka Daftar Hadir", NAVY) { activeTab = "attendance"; renderTab() }, marginFull(0, 16, 0, 0, 52))
         panel.addView(text("Data diperbarui dari Supabase • ${records.size} data pemilih dimuat", 11f, MUTED), margin(0, 14, 0, 0))
+    }
+
+    private fun countSex(rows: List<JSONObject>): Pair<Int, Int> {
+        var male = 0
+        var female = 0
+        rows.forEach { row ->
+            val d = data(row)
+            val sex = d.optString("jenisKelamin", d.optString("jk", d.optString("JK", d.optString("Jenis Kelamin"))))
+                .trim().uppercase(Locale.ROOT)
+            if (sex == "L" || sex == "LAKI-LAKI") male++
+            else if (sex == "P" || sex == "PEREMPUAN") female++
+        }
+        return Pair(male, female)
+    }
+
+    private fun statRow(totalLabel: String, total: Int, male: Int, female: Int, accent: Int): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(statCard(totalLabel, total.toString(), accent), LinearLayout.LayoutParams(0, dp(96), 1f))
+            addView(statCard("Laki-laki", male.toString(), BLUE), marginWeight(6, 0, 0, 0, 1f, 96))
+            addView(statCard("Perempuan", female.toString(), RED), marginWeight(6, 0, 0, 0, 1f, 96))
+        }
     }
 
     private fun statCard(label: String, value: String, accent: Int): LinearLayout {
