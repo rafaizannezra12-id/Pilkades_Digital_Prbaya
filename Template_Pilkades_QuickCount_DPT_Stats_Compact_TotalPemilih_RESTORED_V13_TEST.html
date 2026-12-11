@@ -1180,11 +1180,11 @@ function dashboardPilihTps(id){
   if(detail)detail.textContent='DPT terdaftar: '+(jumlah===null?'belum dimuat':jumlah.toLocaleString('id-ID'))+' · Status kamera: '+(tps.statusKamera||'belum tersedia');
 }
 function aktivitasLabelDataset(dataset){
-  const labels={daftar_tps:'Data TPS',penugasan_petugas:'Penugasan Petugas',data_calon:'Data Calon',quick_count:'Hasil Quick Count',dptb:'Pemilih Tambahan (DPTb)',dpt_koreksi:'Pengajuan Koreksi DPT',dpt_aktif:'Data DPT',dps:'Data DPS',app_config:'Pengaturan Aplikasi',hasil_pendataan:'Pendataan',app_activity:'Aktivitas Aplikasi'};
+  const labels={daftar_tps:'Data TPS',penugasan_petugas:'Penugasan Petugas',data_calon:'Data Calon',quick_count:'Hasil Quick Count',dptb:'Pemilih Tambahan (DPTb)',dpt_koreksi:'Pengajuan Koreksi DPT',dpt_aktif:'Data DPT',dps:'Data DPS',app_config:'Pengaturan Aplikasi',hasil_pendataan:'Pendataan',app_activity:'Aktivitas Petugas'};
   return labels[String(dataset||'')]||String(dataset||'Data');
 }
 function aktivitasLabelAksi(action){
-  return ({insert:'Menambahkan data',update:'Memperbarui data',delete:'Menghapus data',dashboard_view:'Membuka dashboard'})[String(action||'').toLowerCase()]||String(action||'Perubahan');
+  return ({insert:'Menambahkan data',update:'Memperbarui data',delete:'Menghapus data',dashboard_view:'Membuka dashboard',heartbeat:'Sinyal aktif'})[String(action||'').toLowerCase()]||String(action||'Perubahan');
 }
 function aktivitasWaktu(value){
   const date=new Date(value);
@@ -1235,6 +1235,7 @@ function mulaiHeartbeatKpps(){
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='visible'&&mode==='kpps')kirimHeartbeatKpps();
 });
+var __panitiaActivityRefreshTimer=setInterval(function(){if(mode==='office'&&page==='Dashboard Monitoring')dashboardMuatAktivitas();},30000);
 async function logAktivitasMuat(){
   const host=document.getElementById('logAktivitasDaftar');if(!host)return;
   host.innerHTML='<div class="notice">Memuat riwayat aktivitas…</div>';
