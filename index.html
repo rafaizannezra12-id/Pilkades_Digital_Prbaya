@@ -655,12 +655,27 @@
             try {
                 const me = await panggilApi(LOGIN_URL, { method:"POST", token:tokenPetugas, body:JSON.stringify({action:"me"}) });
                 petugasAktif = me.petugas.nama;
+
+                // Sesi petugas yang masih aktif tidak boleh berhenti di portal Daftar Hadir.
+                // Semua akun petugas diarahkan ke aplikasi utama; aplikasi menentukan Dashboard
+                // berdasarkan mode dan peran akun (KPPS -> Dashboard KPPS, Panitia -> Dashboard Monitoring).
+                try { sessionStorage.setItem("pilkades_session_token", tokenPetugas); } catch (_) {}
+                const appUtama = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html";
+                const tujuan = new URL(appUtama, window.location.href).href;
+                if (window.location.pathname.toLowerCase().indexOf(appUtama.toLowerCase()) === -1) {
+                    window.location.replace(tujuan);
+                    return;
+                }
+
                 await muatDptPusat();
                 await muatKehadiranPusat();
                 perbaruiTombolPetugasHeader();
             } catch (_) {
                 tokenPetugas = ""; petugasAktif = null;
-                try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+                try {
+                    sessionStorage.removeItem(SESSION_KEY);
+                    sessionStorage.removeItem("pilkades_session_token");
+                } catch (_) {}
             }
         }
 
