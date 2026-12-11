@@ -1382,10 +1382,13 @@ function kppsTPSAktif(){
   if(!cocok)return null;
   const nomor=Number(cocok[1]);
   if(!Number.isInteger(nomor)||nomor<1)return null;
+  // Identitas TPS wajib dicocokkan dengan nomor resmi pada master.
+  // Jangan memakai posisi array sebagai fallback karena urutan record master
+  // tidak menjamin sama dengan nomor TPS dan dapat mengarahkan akun ke TPS lain.
   const tps=daftarTpsData.find(function(item){
-    const raw=String(item&&(item.nomor||item.noTps||item.kode)||"").replace(/^TPS\s*/i,"").trim();
+    const raw=String(item&&(item.nomor!=null?item.nomor:(item.noTps!=null?item.noTps:item.kode))||"").replace(/^TPS\s*/i,"").trim();
     return /^\d+$/.test(raw)&&Number(raw)===nomor;
-  }) || (daftarTpsData.length===1?daftarTpsData[0]:daftarTpsData[nomor-1]) || null;
+  }) || null;
   if(!tps)return null;
   return {tps,nomor,label:'TPS '+String(nomor).padStart(3,'0')};
 }
@@ -2500,8 +2503,13 @@ function dptUsia(tgl){
   return a>=0?a:'—';
 }
 function dptLabelTps(id){
-  loadDaftarTps();const i=daftarTpsData.findIndex(x=>String(x.id)===String(id));
-  return i<0?'—':'TPS '+String(i+1).padStart(3,'0');
+  loadDaftarTps();
+  const tps=daftarTpsData.find(x=>String(x&&x.id)===String(id));
+  if(!tps)return 'TPS tidak dikenal';
+  // Label harus mengikuti nomor resmi pada record master, bukan urutan array.
+  const raw=tps.nomor!=null?tps.nomor:(tps.noTps!=null?tps.noTps:(tps.kode!=null?tps.kode:(tps.label||tps.nama||'')));
+  const match=String(raw).match(/(?:TPS\s*[-#]?\s*)?0*(\d+)/i);
+  return match?'TPS '+String(Number(match[1])).padStart(3,'0'):'TPS tidak dikenal';
 }
 function dptStatusFlag(r,kode){
   const v=String(r.status||'').toLowerCase();
