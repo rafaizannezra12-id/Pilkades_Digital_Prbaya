@@ -1244,13 +1244,23 @@ async function saveDptData(){
     return false;
   }
 }
-function jumlahPemilihTPS(tpsId){
+function daftarDptUntukTPS(tpsId){
   if(!loadDptData())return null;
   const idTPS=String(tpsId??'').trim();
-  if(!idTPS)return 0;
-  return daftarDptData.filter(x=>
-    String(x.tpsId??'').trim()===idTPS
-  ).length;
+  if(!idTPS)return [];
+  const tepat=daftarDptData.filter(x=>String(x.tpsId??'').trim()===idTPS);
+  if(tepat.length)return tepat;
+  // TPS 17-23 memakai ID operasional baru, sedangkan DPT masih memakai kode TPS lama.
+  const tps=daftarTpsData.find(x=>String(x.id)===idTPS);
+  if(!tps)return [];
+  const sumberNomor=String(tps.nomor||tps.noTps||'').match(/(\d+)/);
+  if(!sumberNomor)return [];
+  const kodeLama='TPS-'+String(Number(sumberNomor[1])).padStart(3,'0');
+  return daftarDptData.filter(x=>String(x.tpsId??'').trim().toUpperCase()===kodeLama);
+}
+function jumlahPemilihTPS(tpsId){
+  const records=daftarDptUntukTPS(tpsId);
+  return records===null?null:records.length;
 }
 const DPT_IMPORTED_KEY='pilkades_dpt_imported_v1';
 let dptImportPreview=null;
@@ -1371,7 +1381,7 @@ function updateTpsField(id,field,value){
 }
 function rekapKehadiranHitungTPS(tpsId){
   const dataSiap=loadDptData();
-  const records=dataSiap?daftarDptData.filter(x=>String(x.tpsId)===String(tpsId)):[];
+  const records=dataSiap?(daftarDptUntukTPS(tpsId)||[]):[];
   const recordsDptb=dptbAmbil().filter(x=>String(x.tpsId)===String(tpsId));
   const hadir=dataSiap?records.filter(x=>x.absensi==="Hadir").length:null;
   const tambahanHadir=recordsDptb.filter(x=>x.absensi==="Hadir").length;
@@ -1695,6 +1705,7 @@ function tampilkanDaftarTPS(){
       String(i+1),
       '<b>'+nomor+'</b>',
       escapeTpsText(tps.wilayah||'—'),
+      tampilanDPT,
       '<span data-tps-ketua="'+id+'">Memuat...</span>',
       '<div style="display:flex;gap:5px;flex-wrap:nowrap;align-items:center;white-space:nowrap">'+
         '<button class="btn primary" type="button" onclick="editTPS(\''+
@@ -1750,7 +1761,7 @@ function tampilkanDaftarTPS(){
   }
   const isiTabel=jumlah
     ?table(
-      ['No','Nomor TPS','Wilayah / Dusun','Ketua KPPS',
+      ['No','Nomor TPS','Wilayah / Dusun','DPT Terdaftar','Ketua KPPS',
        'Aksi'],
       rows
     )
