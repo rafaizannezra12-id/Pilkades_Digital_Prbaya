@@ -6,7 +6,10 @@
   var dptActiveMap = new Map();
   var ready = false;
   var initializing = null;
+  var initializingKey = "";
+  var initializationGeneration = 0;
   var initializedToken = "";
+  var initializedUserId = "";
   var dptbRows = [];
   var dptbMap = new Map();
   var dptArsipRows = [];
@@ -181,35 +184,49 @@
     unpack(refreshed, dataset);
     return true;
   }
-  async function initialize(user) {
-    var tokenNow = "";
-    try { tokenNow = sessionStorage.getItem("pilkades_session_token") || ""; } catch (_) {}
-    if (ready && initializedToken === tokenNow && tokenNow) return true;
-    if (initializing) return initializing;
-    initializing = initializeOnce(user).finally(function () { initializing = null; });
-    return initializing;
+  function readSessionToken() {
+    try { return sessionStorage.getItem("pilkades_session_token") || ""; }
+    catch (_) { return ""; }
   }
-  async function initializeOnce(user) {
-    var tokenNow = "";
-    try { tokenNow = sessionStorage.getItem("pilkades_session_token") || ""; } catch (_) {}
-    if (ready && initializedToken === tokenNow && tokenNow) return true;
-    if (ready && initializedToken !== tokenNow) reset();
+  function initialize(user) {
+    var tokenNow = readSessionToken();
+    if (!tokenNow) return Promise.reject(new Error("Sesi petugas tidak tersedia. Silakan login kembali."));
+    var userId = String(user && (user.id || user.petugas_id || user.username) || "");
+    var requestKey = tokenNow + "::" + userId;
+    if (ready && initializedToken === tokenNow && initializedUserId === userId) return Promise.resolve(true);
+    if (initializing && initializingKey === requestKey) return initializing;
+    if (initializing || (ready && (initializedToken !== tokenNow || initializedUserId !== userId))) reset();
+    var generation = ++initializationGeneration;
+    initializingKey = requestKey;
+    var task = initializeOnce(user, tokenNow, generation).finally(function () {
+      if (initializing === task) {
+        initializing = null;
+        initializingKey = "";
+      }
+    });
+    initializing = task;
+    return task;
+  }
+  async function initializeOnce(user, tokenNow, generation) {
     if (!api) throw new Error("Modul Supabase belum dimuat.");
     var mode = String(user && user.mode || "").toLowerCase();
     var role = String(user && user.peran || "").trim().toLowerCase();
     var isKpps = mode === "kpps" || ["kpps", "ketua kpps", "petugas rekap / quick count"].indexOf(role) >= 0;
     var results = await Promise.all([
-      api.listAll("daftar_tps", { pageSize: 500 }),
-      api.listAll("dptb", { pageSize: 500 }),
-      api.listAll("dpt_aktif", { pageSize: 500 }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 500 }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 500 }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500 }),
-      api.listAll("quick_count", { pageSize: 500 }),
-      api.listAll("dpt_koreksi", { pageSize: 500 }),
-      isKpps ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 500 }),
-      isKpps ? Promise.resolve(null) : api.get("penugasan_petugas", "current")
+      api.listAll("daftar_tps", { pageSize: 500, sessionToken: tokenNow }),
+      api.listAll("dptb", { pageSize: 500, sessionToken: tokenNow }),
+      api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 500, sessionToken: tokenNow }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 500, sessionToken: tokenNow }),
+      isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500, sessionToken: tokenNow }),
+      api.listAll("quick_count", { pageSize: 500, sessionToken: tokenNow }),
+      api.listAll("dpt_koreksi", { pageSize: 500, sessionToken: tokenNow }),
+      isKpps ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 500, sessionToken: tokenNow }),
+      isKpps ? Promise.resolve(null) : api.get("penugasan_petugas", "current", { sessionToken: tokenNow })
     ]);
+    if (generation !== initializationGeneration || readSessionToken() !== tokenNow) {
+      throw new Error("Sesi petugas berubah saat data dimuat. Silakan buka ulang aplikasi.");
+    }
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
     dptbRows = unpack(results[1], "dptb");
     dptbMap = new Map((results[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
@@ -231,6 +248,7 @@
     if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
     ready = true;
     initializedToken = tokenNow;
+    initializedUserId = String(user && (user.id || user.petugas_id || user.username) || "");
     if (typeof w.render === "function") w.render();
     w.dispatchEvent(new Event("pilkadesCentralStoreReady"));
     return true;
@@ -403,9 +421,12 @@
     return true;
   }
   function reset() {
+    initializationGeneration++;
     ready = false;
     initializing = null;
+    initializingKey = "";
     initializedToken = "";
+    initializedUserId = "";
     dptbRows = [];
     dptbMap = new Map();
     dptArsipRows = [];

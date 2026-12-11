@@ -14,8 +14,8 @@
     catch (_) { return ""; }
   }
 
-  async function request(payload) {
-    var sessionToken = token();
+  async function request(payload, sessionTokenOverride) {
+    var sessionToken = typeof sessionTokenOverride === "string" ? sessionTokenOverride : token();
     if (!sessionToken) throw new Error("Sesi petugas tidak tersedia. Silakan login kembali.");
     var response = await fetch(API, {
       method: "POST",
@@ -49,7 +49,7 @@
         !Number.isSafeInteger(offset) || offset < 0) {
       throw new Error("Parameter halaman data tidak valid.");
     }
-    return request({ action: "list", dataset: dataset, limit: limit, offset: offset });
+    return request({ action: "list", dataset: dataset, limit: limit, offset: offset }, options.sessionToken);
   }
 
   async function listAll(dataset, options) {
@@ -58,14 +58,14 @@
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500) {
       throw new Error("Ukuran halaman tidak valid.");
     }
-    var first = await listPage(dataset, { limit: pageSize, offset: 0 });
+    var first = await listPage(dataset, { limit: pageSize, offset: 0, sessionToken: options.sessionToken });
     var records = Array.isArray(first.records) ? first.records.slice() : [];
     var total = Number(first.total) || 0;
     var offsets = [];
     for (var offset = pageSize; offset < total; offset += pageSize) offsets.push(offset);
     for (var i = 0; i < offsets.length; i += 10) {
       var pages = await Promise.all(offsets.slice(i, i + 10).map(function (nextOffset) {
-        return listPage(dataset, { limit: pageSize, offset: nextOffset });
+        return listPage(dataset, { limit: pageSize, offset: nextOffset, sessionToken: options.sessionToken });
       }));
       pages.forEach(function (page) {
         if (Array.isArray(page.records)) records.push.apply(records, page.records);
@@ -74,7 +74,7 @@
     return records;
   }
 
-  async function writeBatch(dataset, records) {
+  async function writeBatch(dataset, records, options) {
     checkDataset(dataset);
     if (!Array.isArray(records) || !records.length || records.length > 200) {
       throw new Error("Batch harus berisi 1 sampai 200 record.");
@@ -90,45 +90,45 @@
         data: item.data
       };
     });
-    return request({ action: "upsert", dataset: dataset, records: normalized });
+    return request({ action: "upsert", dataset: dataset, records: normalized }, options && options.sessionToken);
   }
 
-  async function get(dataset, recordKey) {
+  async function get(dataset, recordKey, options) {
     checkDataset(dataset);
     var key = String(recordKey == null ? "" : recordKey).trim();
     if (!key) throw new Error("ID data wajib diisi.");
-    var result = await request({ action: "get", dataset: dataset, record_key: key });
+    var result = await request({ action: "get", dataset: dataset, record_key: key }, options && options.sessionToken);
     return result.record || null;
   }
 
-  async function write(dataset, recordKey, data) {
+  async function write(dataset, recordKey, data, options) {
     checkDataset(dataset);
     var key = String(recordKey == null ? "" : recordKey).trim();
     if (!key || !data || typeof data !== "object" || Array.isArray(data)) {
       throw new Error("ID dan isi data tidak valid.");
     }
-    var existing = await get(dataset, key);
+    var existing = await get(dataset, key, options);
     var expectedVersion = existing ? Number(existing.version) : 0;
     var result = await request({
       action: "upsert",
       dataset: dataset,
       records: [{ record_key: key, expected_version: expectedVersion, data: data }]
-    });
+    }, options && options.sessionToken);
     if (result.conflict_count) throw new Error("Data berubah di perangkat lain. Muat ulang data sebelum menyimpan lagi.");
     return result;
   }
 
-  async function remove(dataset, recordKey) {
+  async function remove(dataset, recordKey, options) {
     checkDataset(dataset);
     var key = String(recordKey == null ? "" : recordKey).trim();
     if (!key) throw new Error("ID data wajib diisi.");
-    var existing = await get(dataset, key);
+    var existing = await get(dataset, key, options);
     if (!existing || existing.is_deleted) return { deleted: false, alreadyMissing: true };
     var result = await request({
       action: "delete",
       dataset: dataset,
       records: [{ record_key: key, expected_version: Number(existing.version) }]
-    });
+    }, options && options.sessionToken);
     if (result.conflict_count) throw new Error("Data berubah di perangkat lain. Muat ulang sebelum menghapus.");
     return result;
   }
