@@ -1396,30 +1396,22 @@ function loadDaftarTps(){
   return Array.isArray(daftarTpsData);
 }
 function kppsTPSAktif(){
-  loadDaftarTps();
-  // Dahulukan identitas sesi yang baru saja lolos autentikasi.
-  // localStorage dapat menyimpan akun lama ketika petugas berganti akun.
-  let akun=window.__pilkadesActiveUser||window.currentUser||window.activeUser||null;
-  if(!akun){
-    try{akun=JSON.parse(sessionStorage.getItem('pilkades_active_user')||'null');}catch(e){akun=null;}
-  }
-  if(!akun){
-    try{akun=JSON.parse(localStorage.getItem('pilkades_active_user')||localStorage.getItem('pilkades_session_user')||'null');}catch(e){akun=null;}
-  }
-  const wilayah=String((akun&&(akun.wilayah||akun.tps))||sessionStorage.getItem('pilkades_petugas_tps')||'').trim();
-  const cocok=wilayah.match(/TPS\s*0*(\d+)/i);
-  if(!cocok)return null;
-  const nomor=Number(cocok[1]);
-  if(!Number.isInteger(nomor)||nomor<1)return null;
-  // Identitas TPS wajib dicocokkan dengan nomor resmi pada master.
-  // Jangan memakai posisi array sebagai fallback karena urutan record master
-  // tidak menjamin sama dengan nomor TPS dan dapat mengarahkan akun ke TPS lain.
+  // Penugasan dan master TPS wajib berasal dari respons server Supabase
+  // untuk token sesi yang sedang aktif. Profil browser tidak menjadi sumber otorisasi.
+  const store=window.PilkadesCentralOperationalStore;
+  const assignment=store&&typeof store.getKppsAssignment==='function'
+    ?store.getKppsAssignment():null;
+  if(!assignment||!assignment.tps||!assignment.tps.id)return null;
+  const assigned=assignment.tps;
+  const tpsId=String(assigned.id).trim();
   const tps=daftarTpsData.find(function(item){
-    const raw=String(item&&(item.nomor!=null?item.nomor:(item.noTps!=null?item.noTps:item.kode))||"").replace(/^TPS\s*/i,"").trim();
-    return /^\d+$/.test(raw)&&Number(raw)===nomor;
-  }) || null;
+    return String(item&&item.id||'').trim()===tpsId;
+  })||null;
   if(!tps)return null;
-  return {tps,nomor,label:'TPS '+String(nomor).padStart(3,'0')};
+  const cocok=String(assigned.nomor||assigned.label||'').match(/TPS\s*0*(\d+)/i);
+  const nomor=cocok?Number(cocok[1]):0;
+  if(!Number.isInteger(nomor)||nomor<1)return null;
+  return {tps,nomor,label:String(assigned.label||('TPS '+String(nomor).padStart(3,'0')))};
 }
 function saveDaftarTps(){
   if(!window.PilkadesCentralOperationalStore || !window.PilkadesCentralOperationalStore.isReady()) return Promise.reject(new Error('Penyimpanan Supabase belum siap.'));
