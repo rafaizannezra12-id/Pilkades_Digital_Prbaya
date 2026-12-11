@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private var busy = false
     private var lastLoad = 0L
     private var queued = false
+    private var refreshJob: Job? = null
     private var root: LinearLayout? = null
     private var body: LinearLayout? = null
     private var channel: io.github.jan.supabase.realtime.RealtimeChannel? = null
@@ -175,7 +176,9 @@ class MainActivity : Activity() {
                 val ch = supabase.realtime.createChannel("pilkades:updates"); channel = ch
                 val events = ch.broadcastFlow<JsonObject>(event = "dataset_changed")
                 launch { events.collect {
-                    if (System.currentTimeMillis() - lastLoad > 800) {
+                    refreshJob?.cancel()
+                    refreshJob = launch {
+                        delay(1200)
                         statusRealtime = "Perubahan diterima • memperbarui"
                         load()
                     }
