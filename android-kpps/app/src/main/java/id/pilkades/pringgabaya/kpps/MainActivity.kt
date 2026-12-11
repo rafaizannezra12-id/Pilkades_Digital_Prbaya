@@ -2,6 +2,8 @@ package id.pilkades.pringgabaya.kpps
 
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
@@ -50,6 +52,8 @@ class MainActivity : Activity() {
     private var loadedTotal = 0
     private var searchBox: EditText? = null
     private val candidates = mutableListOf<JSONObject>()
+    private val candidatePhotoCache = mutableMapOf<String, Bitmap>()
+    private val candidatePhotoLoading = mutableSetOf<String>()
     private var quickCountRecord = JSONObject()
     private var quickCountVersion = 0L
     private var quickCountSaving = false
@@ -490,25 +494,80 @@ class MainActivity : Activity() {
             candidates.take(5).forEachIndexed { index, row ->
                 val candidate = data(row)
                 val number = String.format("%02d", index + 1)
-                val key = row.optString("record_key").ifBlank { candidate.optString("id") }
+                val candidateId = row.optString("record_key").ifBlank { candidate.optString("id") }
                 val votes = hasil.optInt(number, 0).coerceAtLeast(0)
-                val item = card()
-                item.addView(text("CALON $number", 10f, BLUE, true))
+                val percent = if (totalSuara > 0) (votes * 100 / totalSuara) else 0
+                val photoUrl = candidatePhotoUrl(candidate, index)
+
+                val item = card().apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(16), dp(16), dp(16), dp(16))
+                }
+                val order = text("NO. URUT ${candidate.optString("no", (index + 1).toString())}", 10f, INK, true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(12), dp(5), dp(12), dp(5))
+                    background = rounded(0xFFF0F2F5.toInt(), 30)
+                }
+                item.addView(order, LinearLayout.LayoutParams(-2, -2))
+
+                val photoFrame = FrameLayout(this).apply {
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(0xFFE8EDF5.toInt())
+                        setStroke(dp(2), NAVY)
+                    }
+                    clipToOutline = true
+                    elevation = dp(2).toFloat()
+                }
+                val photo = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = rounded(0xFFE8EDF5.toInt(), 60)
+                    contentDescription = "Foto ${candidate.optString("nama", "calon")}"
+                    setImageDrawable(android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(0xFFE8EDF5.toInt())
+                    })
+                }
+                photoFrame.addView(photo, FrameLayout.LayoutParams(-1, -1))
+                item.addView(photoFrame, LinearLayout.LayoutParams(dp(104), dp(104)).apply {
+                    topMargin = dp(12)
+                    bottomMargin = dp(10)
+                })
+                if (photoUrl.isNotBlank()) loadCandidatePhoto(photoUrl, photo)
+
                 item.addView(text(candidate.optString("nama", "Nama calon belum diisi"),
-                    16f, NAVY, true), margin(0, 5, 0, 8))
-                item.addView(text("Perolehan suara", 10f, MUTED))
-                item.addView(text(votes.toString(), 28f, NAVY, true), margin(0, 2, 0, 8))
+                    16f, NAVY, true).apply { gravity = Gravity.CENTER },
+                    margin(0, 0, 0, 4))
+                val position = candidate.optString("jabatan").ifBlank { "Calon Kepala Desa Pringgabaya" }
+                item.addView(text(position, 11f, MUTED).apply {
+                    gravity = Gravity.CENTER
+                }, margin(0, 0, 0, 12))
+
+                item.addView(text("TOTAL SUARA", 10f, MUTED, true).apply { gravity = Gravity.CENTER })
+                item.addView(text("$votes", 29f, NAVY, true).apply { gravity = Gravity.CENTER },
+                    margin(0, 1, 0, 1))
+                item.addView(text("$percent% dari seluruh suara masuk", 11f, MUTED).apply {
+                    gravity = Gravity.CENTER
+                }, margin(0, 0, 0, 8))
+                val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 100
+                    this.progress = percent.coerceIn(0, 100)
+                    progressTintList = android.content.res.ColorStateList.valueOf(NAVY)
+                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFFE9EDF3.toInt())
+                }
+                item.addView(progress, marginFull(0, 0, 0, 12, 8))
+
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 actions.addView(button("− Kurangi", RED) {
-                    if (key.isBlank()) toast("ID calon tidak valid.")
+                    if (candidateId.isBlank()) toast("ID calon tidak valid.")
                     else changeCandidateVote(number, -1)
                 }, LinearLayout.LayoutParams(0, dp(46), 1f))
                 actions.addView(button("+ Tambah", GREEN) {
-                    if (key.isBlank()) toast("ID calon tidak valid.")
+                    if (candidateId.isBlank()) toast("ID calon tidak valid.")
                     else changeCandidateVote(number, 1)
                 }, marginWeight(8, 0, 0, 0, 1f, 46))
                 item.addView(actions)
-                panel.addView(item, margin(0, 0, 0, 9))
+                panel.addView(item, margin(0, 0, 0, 12))
             }
         }
 
@@ -528,6 +587,46 @@ class MainActivity : Activity() {
         }
         panel.addView(text("ID TPS pusat: $assignedTpsId • Versi data: $quickCountVersion",
             10f, MUTED), margin(0, 10, 0, 0))
+    }
+
+    private fun candidatePhotoUrl(candidate: JSONObject, index: Int): String {
+        var path = candidate.optString("foto").ifBlank { candidate.optString("photo") }.trim()
+        if (path.isBlank()) return ""
+        if (path.startsWith("http://", true) || path.startsWith("https://", true)) return path
+        path = path.removePrefix("./").removePrefix("/")
+        return "https://rafaizannezra12-id.github.io/Pilkades_Digital_Prbaya/$path"
+    }
+
+    private fun loadCandidatePhoto(imageUrl: String, target: ImageView) {
+        synchronized(candidatePhotoCache) {
+            val cached = candidatePhotoCache[imageUrl]
+            if (cached != null) {
+                target.setImageBitmap(cached)
+                return
+            }
+            if (!candidatePhotoLoading.add(imageUrl)) return
+        }
+        io.execute {
+            var bitmap: Bitmap? = null
+            try {
+                val connection = URL(imageUrl).openConnection().apply {
+                    connectTimeout = 12000
+                    readTimeout = 20000
+                    setRequestProperty("User-Agent", "Pilkades-KPPS-Android")
+                }
+                connection.getInputStream().use { bitmap = BitmapFactory.decodeStream(it) }
+            } catch (_: Exception) {
+                bitmap = null
+            }
+            synchronized(candidatePhotoCache) {
+                candidatePhotoLoading.remove(imageUrl)
+                if (bitmap != null) candidatePhotoCache[imageUrl] = bitmap!!
+            }
+            val loaded = bitmap
+            if (loaded != null) runOnUiThread {
+                if (target.parent != null) target.setImageBitmap(loaded)
+            }
+        }
     }
 
     private fun changeCandidateVote(key: String, delta: Int) {
