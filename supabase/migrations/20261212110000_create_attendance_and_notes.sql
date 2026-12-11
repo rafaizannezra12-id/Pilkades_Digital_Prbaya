@@ -46,7 +46,12 @@ begin
       check (status in ('Menunggu Tinjauan', 'Diproses', 'Selesai', 'Ditolak')) not valid;
   end if;
 end
-$$;
+$;
+
+alter table public.pilkades_catatan_pemilih
+  validate constraint pilkades_catatan_pemilih_catatan_length_check;
+alter table public.pilkades_catatan_pemilih
+  validate constraint pilkades_catatan_pemilih_status_check;
 
 alter table public.pilkades_kehadiran_pemilih enable row level security;
 alter table public.pilkades_catatan_pemilih enable row level security;
