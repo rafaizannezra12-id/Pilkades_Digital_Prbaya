@@ -88,6 +88,37 @@ Deno.serve(async (req: Request) => {
     }
 
     const action = String(body.action || "");
+    if (action === "assignment") {
+      if (!isKpps) return reply({ error: "Penugasan TPS khusus akun KPPS." }, 403);
+      const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
+      const assignedNumber = match ? Number(match[1]) : 0;
+      if (!Number.isSafeInteger(assignedNumber) || assignedNumber < 1) {
+        return reply({ error: "Penugasan TPS pada profil KPPS di Supabase belum valid." }, 403);
+      }
+      const { data: tpsRows, error: tpsError } = await db.from("pilkades_operational_data")
+        .select("record_key, data")
+        .eq("dataset_key", "daftar_tps").eq("is_deleted", false);
+      if (tpsError) return reply({ error: "Gagal membaca master TPS pusat." }, 500);
+      const matches = (tpsRows || []).filter((row: any) => {
+        const d = isObject(row.data) ? row.data : {};
+        const raw = String(d.nomor ?? d.noTps ?? d.kode ?? "").trim().replace(/^TPS\s*/i, "");
+        return /^\d+$/.test(raw) && Number(raw) === assignedNumber;
+      });
+      if (matches.length !== 1) {
+        return reply({ error: matches.length ? "Nomor TPS pada master pusat terduplikasi." : "TPS penugasan akun tidak ditemukan pada master TPS pusat." }, 403);
+      }
+      const row = matches[0];
+      const source = isObject(row.data) ? row.data : {};
+      const tpsId = String(source.id || row.record_key || "").trim();
+      if (!tpsId) return reply({ error: "ID TPS pusat tidak valid." }, 403);
+      const label = "TPS " + String(assignedNumber).padStart(3, "0");
+      return reply({
+        assignment: {
+          petugas: { id: caller.id, nama: caller.nama, peran: caller.peran, mode: caller.mode },
+          tps: { ...source, id: tpsId, recordKey: String(row.record_key), nomor: label, label }
+        }
+      });
+    }
     if (action === "event") {
       const eventType = String(body.event_type || "");
       if (!new Set(["dashboard_view", "heartbeat"]).has(eventType)) {
