@@ -1,18 +1,26 @@
 # Aplikasi Android KPPS Pilkades Pringgabaya
 
-Proyek Android terpisah untuk menyediakan pintasan aplikasi KPPS yang dapat dipasang pada perangkat petugas.
+Aplikasi Android khusus petugas KPPS dengan antarmuka native Jetpack Compose.
 
-## Cara kerja
+## Fitur
 
-- Aplikasi membuka portal resmi Pilkades Digital melalui Android WebView.
-- Petugas tetap login menggunakan akun KPPS yang sudah dikelola panitia.
-- Halaman portal meneruskan sesi ke aplikasi utama yang sudah ada.
-- Penugasan TPS, daftar pemilih, dan pencatatan kehadiran tetap menggunakan layanan pusat Supabase.
-- Koneksi internet diperlukan untuk penggunaan dan penyimpanan data pusat.
-- Izin kamera hanya diminta saat fitur kamera digunakan.
+- Login username dan password melalui layanan autentikasi petugas Supabase.
+- Verifikasi penugasan TPS dari server sebelum data ditampilkan.
+- Beranda dengan identitas petugas, lokasi TPS, jumlah pemilih, dan progres kehadiran.
+- Daftar pemilih DPT aktif dan DPTb, pencarian nama/NIK, serta pencatatan kehadiran.
+- Rekap jumlah pemilih, hadir, belum hadir, dan persentase kehadiran.
 
-## Build APK debug
+## Penyimpanan dan keamanan akses
 
-Build dilakukan otomatis oleh GitHub Actions melalui workflow `.github/workflows/build-kpps-android.yml`. Workflow menyiapkan Android command-line tools resmi secara langsung pada runner GitHub dan menerima lisensi SDK secara non-interaktif.
+- Aplikasi menggunakan Edge Function `login-username` dan `pilkades-data-sync`.
+- Data dibaca dan ditulis ke Supabase pusat; aplikasi tidak membuat salinan database lokal.
+- Setiap permintaan data membawa sesi petugas. Server tetap memvalidasi status akun dan TPS penugasan.
+- Aplikasi hanya menerima akun KPPS. Akun non-KPPS ditolak.
+- Koneksi internet diperlukan untuk login, membaca data, dan menyimpan kehadiran.
+- Token sesi hanya disimpan selama aplikasi berjalan dan tidak ditulis ke penyimpanan lokal perangkat.
 
-APK debug ditandatangani dengan debug key otomatis dari Android Gradle Plugin dan hanya ditujukan untuk pengujian internal. Sebelum distribusi publik, alur rilis APK bertanda tangan produksi perlu disiapkan dengan kunci rilis yang disimpan sebagai GitHub Actions secrets.
+## Build dan distribusi
+
+Build APK dilakukan otomatis oleh GitHub Actions melalui `.github/workflows/build-kpps-android.yml`.
+
+APK debug ditandatangani dengan debug key otomatis Android Gradle Plugin dan ditujukan untuk pengujian. Sebelum digunakan secara luas, siapkan APK release dengan kunci penandatanganan produksi yang disimpan sebagai GitHub Actions secrets.
