@@ -7785,11 +7785,17 @@ async function handlePageSave(pageKey, shouldClose){
   var dp4Draft = null;
   var logIndex = null;
   var pdSaveQueue = Promise.resolve();
+  var pdHasLocalChanges = false;
   function persistPendataanCentral(){
+    // Tandai perubahan sebelum memeriksa kesiapan agar tidak hilang saat store masih memuat.
+    pdHasLocalChanges = true;
     var central = window.PilkadesCentralOperationalStore;
     if (!central || !central.isReady()) return Promise.resolve(false);
     pdSaveQueue = pdSaveQueue.then(function(){
       return central.savePendataanState({ logs: logs, dp4Baru: dp4Baru });
+    }).then(function(ok){
+      if (ok !== false) pdHasLocalChanges = false;
+      return ok !== false;
     }).catch(function(err){
       console.error("Penyimpanan pendataan ke Supabase gagal:", err);
       if (typeof toast === "function") toast("Gagal menyimpan hasil pendataan ke server: " + err.message);
@@ -7810,8 +7816,13 @@ async function handlePageSave(pageKey, shouldClose){
     var central = window.PilkadesCentralOperationalStore;
     if (!central || !central.isReady()) return;
     var saved = central.getPendataanState();
-    logs = saved.logs && typeof saved.logs === "object" ? saved.logs : {};
-    dp4Baru = Array.isArray(saved.dp4Baru) ? saved.dp4Baru.map(normalizeRow13) : [];
+    if (pdHasLocalChanges) {
+      // Jangan timpa perubahan yang dibuat sebelum Supabase siap; kirim perubahan itu ke pusat.
+      persistPendataanCentral();
+    } else {
+      logs = saved.logs && typeof saved.logs === "object" ? saved.logs : {};
+      dp4Baru = Array.isArray(saved.dp4Baru) ? saved.dp4Baru.map(normalizeRow13) : [];
+    }
     var savedAssignment = central.getAssignmentState();
     asg = savedAssignment && Array.isArray(savedAssignment.officers)
       ? savedAssignment
