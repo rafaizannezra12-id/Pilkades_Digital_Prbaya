@@ -7816,12 +7816,17 @@ async function handlePageSave(pageKey, shouldClose){
     var central = window.PilkadesCentralOperationalStore;
     if (!central || !central.isReady()) return;
     var saved = central.getPendataanState();
-    if (pdHasLocalChanges) {
-      // Jangan timpa perubahan yang dibuat sebelum Supabase siap; kirim perubahan itu ke pusat.
+    var centralLogs = saved.logs && typeof saved.logs === "object" ? saved.logs : {};
+    var centralDp4 = Array.isArray(saved.dp4Baru) ? saved.dp4Baru : [];
+    var hasLocalRecovery = Object.keys(logs || {}).length > 0 || (Array.isArray(dp4Baru) && dp4Baru.length > 0);
+    var hasCentralData = Object.keys(centralLogs).length > 0 || centralDp4.length > 0;
+    if (pdHasLocalChanges || (!hasCentralData && hasLocalRecovery)) {
+      // Pertahankan dan kirim data pendataan lama yang belum berhasil tersimpan.
+      pdHasLocalChanges = true;
       persistPendataanCentral();
     } else {
-      logs = saved.logs && typeof saved.logs === "object" ? saved.logs : {};
-      dp4Baru = Array.isArray(saved.dp4Baru) ? saved.dp4Baru.map(normalizeRow13) : [];
+      logs = centralLogs;
+      dp4Baru = centralDp4.map(normalizeRow13);
     }
     var savedAssignment = central.getAssignmentState();
     asg = savedAssignment && Array.isArray(savedAssignment.officers)
