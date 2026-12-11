@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - main
+      - feature/android-kpps-app-20261211
     paths:
       - "android-kpps/**"
       - ".github/workflows/build-kpps-android.yml"
