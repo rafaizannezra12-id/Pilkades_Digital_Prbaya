@@ -173,7 +173,7 @@ class MainActivity : Activity() {
     private fun realtime() {
         scope.launch {
             try {
-                val ch = supabase.pluginManager.getPlugin(Realtime).createChannel("pilkades:updates"); channel = ch
+                val ch = supabase.pluginManager.getPlugin(Realtime).channel("pilkades:updates"); channel = ch
                 val events = ch.broadcastFlow<JsonObject>(event = "dataset_changed")
                 launch { events.collect {
                     refreshJob?.cancel()
@@ -183,8 +183,7 @@ class MainActivity : Activity() {
                         load()
                     }
                 } }
-                supabase.pluginManager.getPlugin(Realtime).connect()
-                ch.join()
+                ch.subscribe()
                 statusRealtime = "Terhubung • realtime aktif"; render()
             } catch (_: Exception) { statusRealtime = "Realtime terputus • menunggu koneksi"; render() }
         }
