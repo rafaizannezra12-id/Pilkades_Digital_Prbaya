@@ -90,13 +90,14 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action || "");
     if (action === "event") {
       const eventType = String(body.event_type || "");
-      if (!new Set(["dashboard_view"]).has(eventType)) {
+      if (!new Set(["dashboard_view", "heartbeat"]).has(eventType)) {
         return reply({ error: "Jenis aktivitas tidak diizinkan." }, 400);
       }
       if (!isAdminPanitia && !isKpps) return reply({ error: "Akses pencatatan aktivitas tidak diizinkan." }, 403);
       const eventData = {
         event_type: eventType,
         page: isKpps ? "Dashboard KPPS" : "Dashboard Monitoring",
+        status: eventType === "heartbeat" ? "active" : "viewed",
         tpsId: isKpps ? String(caller.wilayah || "") : null,
         mode: String(caller.mode || ""),
       };
@@ -144,6 +145,35 @@ Deno.serve(async (req: Request) => {
         if (actorError) return reply({ error: "Gagal membaca identitas pelaku aktivitas." }, 500);
         (actors || []).forEach((actor: any) => actorsById.set(String(actor.id), actor));
       }
+      const { data: heartbeats, error: heartbeatError } = await db.from("pilkades_operational_data_audit")
+        .select("changed_by,new_data,changed_at")
+        .eq("dataset_key", "app_activity")
+        .eq("action", "heartbeat")
+        .order("changed_at", { ascending: false })
+        .limit(200);
+      if (heartbeatError) return reply({ error: "Gagal membaca status aktif petugas." }, 500);
+      const latestByPetugas = new Map<string, any>();
+      (heartbeats || []).forEach((row: any) => {
+        const id = String(row.changed_by || "");
+        if (id && !latestByPetugas.has(id)) latestByPetugas.set(id, row);
+      });
+      const activeIds = Array.from(latestByPetugas.keys());
+      const { data: activeActors, error: activeActorError } = activeIds.length
+        ? await db.from("petugas").select("id,nama,peran,mode,wilayah,status").in("id", activeIds)
+        : { data: [], error: null };
+      if (activeActorError) return reply({ error: "Gagal membaca petugas yang aktif." }, 500);
+      const now = Date.now();
+      const activePetugas = (activeActors || []).map((actor: any) => {
+        const heartbeat = latestByPetugas.get(String(actor.id));
+        const lastSeen = new Date(heartbeat.changed_at).getTime();
+        const isActive = Number.isFinite(lastSeen) && now - lastSeen <= 120000 &&
+          String(actor.status || "").trim().toLowerCase() === "aktif";
+        return {
+          id: actor.id, nama: actor.nama, peran: actor.peran, mode: actor.mode,
+          wilayah: actor.wilayah, status: isActive ? "Aktif" : "Tidak aktif",
+          last_seen: heartbeat.changed_at,
+        };
+      }).filter((actor: any) => actor.status === "Aktif");
       return reply({
         records: (logs || []).map((row: any) => ({
           id: row.id,
@@ -156,6 +186,7 @@ Deno.serve(async (req: Request) => {
           changed_at: row.changed_at,
           actor: actorsById.get(String(row.changed_by || "")) || null,
         })),
+        active_petugas: activePetugas,
         total: count || 0,
         limit,
         offset,
