@@ -9715,7 +9715,7 @@ async function handlePageSave(pageKey, shouldClose){
       const tpsCnt = list.filter(function (a) { return /^TPS\b/i.test(a.wilayah) || a.mode === "kpps"; }).length;
       const nonaktifCnt = list.length - aktifCnt;
       const ed = flt.editId ? (list.find(function (a) { return a.id === flt.editId; }) || null) : null;
-      const peranList = ["Administrator Panitia","Operator Verifikasi / DPT","Ketua KPPS","Anggota KPPS","Petugas Rekap / Quick Count"];
+      const peranList = ["Administrator Panitia","Operator Verifikasi / DPT","Ketua KPPS","Anggota KPPS","Petugas Rekap / Quick Count","Calon Kepala Desa"];
       const daftarTpsAkun = monitoringDaftarTps();
       const bodyRows = rows.length ? rows.map(function (a, i) {
         const stStyle = a.status === "Aktif" ? "background:#dcfce7;color:#166534;border:1px solid #86efac;" : "background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;";
@@ -9757,7 +9757,7 @@ async function handlePageSave(pageKey, shouldClose){
       const bannerHtml = infoMsg ? ("<div style=\x27background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;\x27>" + esc(infoMsg) + "</div>") : "";
       c.innerHTML = "<div data-akun-v17=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
         "<div style=\x27display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;\x27>" +
-          "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun panitia, operator, dan petugas TPS.</div></div>" +
+          "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun Panitia, KPPS, dan Calon Kepala Desa. Admin dapat menetapkan atau mengganti password login.</div></div>" +
           "<button type=\x27button\x27 data-ptg=\x27add\x27 style=\x27padding:8px 14px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:8px;cursor:pointer;\x27>+ Tambah Akun Petugas</button>" +
         "</div>" +
         bannerHtml +
@@ -9834,7 +9834,9 @@ async function handlePageSave(pageKey, shouldClose){
       const wilVal = isKppsAccount ? (((document.getElementById("fWilTps") && document.getElementById("fWilTps").value) || "")).trim() : (((document.getElementById("fWil") && document.getElementById("fWil").value) || "TPS 001")).trim();
       if (isKppsAccount && !wilVal) { alert("Pilih TPS penugasan akun KPPS."); b.disabled = false; return; }
       if (!oldItem && !passVal) { alert("Password wajib diisi untuk akun baru."); b.disabled = false; return; }
-      const item = { id: flt.editId || "", nama: nama, username: username, password: passVal, peran: peranVal, mode: isKppsAccount ? "kpps" : "office", wilayah: wilVal, kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(), status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif" };
+      if (passVal && passVal.length < 8) { alert("Password minimal 8 karakter."); b.disabled = false; return; }
+      const isCalonAccount = /calon/i.test(peranVal);
+      const item = { id: flt.editId || "", nama: nama, username: username, password: passVal, peran: peranVal, mode: isKppsAccount ? "kpps" : (isCalonAccount ? "calon" : "office"), wilayah: wilVal, kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(), status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif" };
       try { await akunCloud("save", { petugas: item }); await akunMuatDariServer(); flt.editId = null; window.__ptgFormOpen = false; infoMsg = "Akun @" + item.username + " berhasil disimpan ke database dengan mode " + item.mode.toUpperCase() + "."; }
       catch(err) { infoMsg = "Gagal menyimpan akun: " + err.message; }
       drawKelolaAkun(); return;
