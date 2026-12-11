@@ -8418,6 +8418,9 @@ async function handlePageSave(pageKey, shouldClose){
   window.pdAmbilHasilAkhirPendataan = function(){
     return getSesuaiList(false).map(function(item){
       return normalizeRow13(item.data || {});
+    }).filter(function(row){
+      // Rekap aplikasi hanya menghitung baris yang memiliki dusun.
+      return String(row.klpDusun || "").trim() !== "";
     });
   };
 
