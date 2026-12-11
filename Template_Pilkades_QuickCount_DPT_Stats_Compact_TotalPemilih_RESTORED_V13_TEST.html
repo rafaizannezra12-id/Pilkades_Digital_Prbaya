@@ -3655,8 +3655,10 @@ async function dptGenerateKonfirmasi(){
     if(!loadDptData())throw new Error("Data DPT utama belum siap.");
 
     previousDpt=daftarDptData.slice();
-    var hasilGenerate=draft.siap.map(function(x){
-      return Object.assign({},x);
+    // Simpan nomor urut sumber secara eksplisit agar Panitia dan KPPS
+    // menampilkan urutan DPT yang sama meskipun urutan hasil query Supabase berubah.
+    var hasilGenerate=draft.siap.map(function(x,index){
+      return Object.assign({},x,{urutanDpt:index+1});
     });
 
     var ids=new Set();
@@ -3691,7 +3693,17 @@ async function dptGenerateKonfirmasi(){
 }
 function tampilkanHalamanDaftarDPT(){
   loadDaftarTps();
-  const ok=loadDptData();const data=ok?daftarDptData:[];const dataDptb=dptbAmbil();const dataGabungan=[...data,...dataDptb];
+  const ok=loadDptData();const data=ok?daftarDptData:[];const dataDptb=dptbAmbil();
+  // DPT Induk memakai nomor urut yang disimpan saat Generate-DPT.
+  // DPTb tetap berada setelah DPT dan tidak mengubah urutan induk.
+  data.sort(function(a,b){
+    const ua=Number(a.urutanDpt),ub=Number(b.urutanDpt);
+    if(Number.isFinite(ua)&&ua>0&&Number.isFinite(ub)&&ub>0)return ua-ub;
+    if(Number.isFinite(ua)&&ua>0)return -1;
+    if(Number.isFinite(ub)&&ub>0)return 1;
+    return 0;
+  });
+  const dataGabungan=[...data,...dataDptb];
   window.__dptMainState={
     records:dataGabungan.map(r=>({
       record:r,
@@ -3818,7 +3830,13 @@ function tampilkanDPTKpps(){
   const tps=penugasan&&penugasan.tps;
   if(!tps)return '<div class="notice">Penugasan TPS akun KPPS belum terbaca. Data tidak ditampilkan.</div>';
   const recordsDpt=tps
-    ?daftarDptData.filter(x=>String(x.tpsId)===String(tps.id))
+    ?daftarDptData.filter(x=>String(x.tpsId)===String(tps.id)).sort(function(a,b){
+      const ua=Number(a.urutanDpt),ub=Number(b.urutanDpt);
+      if(Number.isFinite(ua)&&ua>0&&Number.isFinite(ub)&&ub>0)return ua-ub;
+      if(Number.isFinite(ua)&&ua>0)return -1;
+      if(Number.isFinite(ub)&&ub>0)return 1;
+      return 0;
+    })
     :[];
   const recordsDptb=tps
     ?dptbAmbil().filter(x=>String(x.tpsId)===String(tps.id))
