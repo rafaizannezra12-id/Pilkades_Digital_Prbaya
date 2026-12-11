@@ -20,6 +20,8 @@
   var pendataanState = { logs: {}, dp4Baru: [], rows: [] };
   var assignmentState = null;
   var kppsAssignmentState = null;
+  var deferredLoaded = Object.create(null);
+  var deferredPromises = Object.create(null);
 
   function stableValue(value) {
     if (Array.isArray(value)) return value.map(stableValue);
@@ -225,12 +227,12 @@
       api.listAll("daftar_tps", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dptb", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 500, sessionToken: tokenNow }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 500, sessionToken: tokenNow }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500, sessionToken: tokenNow }),
+      Promise.resolve([]),
+      Promise.resolve([]),
+      Promise.resolve([]),
       api.listAll("quick_count", { pageSize: 500, sessionToken: tokenNow }),
-      api.listAll("dpt_koreksi", { pageSize: 500, sessionToken: tokenNow }),
-      isKpps ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 500, sessionToken: tokenNow }),
+      Promise.resolve([]),
+      Promise.resolve([]),
       isKpps
         ? api.request({ action: "assignment" }, tokenNow)
         : api.get("penugasan_petugas", "current", { sessionToken: tokenNow })
@@ -247,7 +249,9 @@
     dptRiwayatRows = unpack(results[4], "dpt_riwayat");
     dptJurnalRows = unpack(results[5], "dpt_jurnal");
     dptCorrectionsRows = unpack(results[7], "dpt_koreksi");
-    pendataanState = loadPendataanChunks(results[8]);
+    pendataanState = { logs: {}, dp4Baru: [], rows: [] };
+    deferredLoaded = Object.create(null);
+    deferredPromises = Object.create(null);
     assignmentState = !isKpps && results[9] && results[9].data && typeof results[9].data === "object" ? results[9].data : null;
     kppsAssignmentState = isKpps && results[9] && results[9].assignment && results[9].assignment.tps
       ? results[9].assignment : null;
@@ -268,6 +272,48 @@
     if (typeof w.render === "function") w.render();
     w.dispatchEvent(new Event("pilkadesCentralStoreReady"));
     return true;
+  }
+  // Dataset berat Panitia diambil saat menu terkait dibuka, bukan saat login.
+  function ensureDeferredDataset(dataset) {
+    if (deferredLoaded[dataset]) return Promise.resolve(true);
+    if (deferredPromises[dataset]) return deferredPromises[dataset];
+    var tokenNow = readSessionToken();
+    var promise;
+    if (dataset === "hasil_pendataan") {
+      promise = api.listAll(dataset, { pageSize: 500, sessionToken: tokenNow }).then(function(rows) {
+        pendataanState = loadPendataanChunks(rows);
+      });
+    } else {
+      var target = {
+        dpt_arsip: function(rows) { dptArsipRows = unpack(rows, "dpt_arsip"); },
+        dpt_riwayat: function(rows) { dptRiwayatRows = unpack(rows, "dpt_riwayat"); },
+        dpt_jurnal: function(rows) { dptJurnalRows = unpack(rows, "dpt_jurnal"); },
+        dpt_koreksi: function(rows) { dptCorrectionsRows = unpack(rows, "dpt_koreksi"); }
+      }[dataset];
+      if (!target) return Promise.reject(new Error("Dataset tambahan tidak dikenal."));
+      promise = api.listAll(dataset, { pageSize: 500, sessionToken: tokenNow }).then(target);
+    }
+    deferredPromises[dataset] = promise.then(function() {
+      if (readSessionToken() !== tokenNow) throw new Error("Sesi berubah saat data tambahan dimuat.");
+      deferredLoaded[dataset] = true;
+      delete deferredPromises[dataset];
+      return true;
+    }).catch(function(error) {
+      delete deferredPromises[dataset];
+      throw error;
+    });
+    return deferredPromises[dataset];
+  }
+  function ensurePageData(pageName) {
+    var jobs = [];
+    if (pageName === "Daftar Pemilih (DPT)") {
+      jobs = ["dpt_arsip", "dpt_riwayat", "dpt_jurnal"];
+    } else if (pageName === "Pendataan Pemilih (DPS)" || pageName === "Database DPS" || pageName === "Rekap DPS") {
+      jobs = ["hasil_pendataan"];
+    } else if (pageName === "Data TPS" || pageName === "Daftar Hadir Pemilih (All)" || pageName === "Daftar Hadir Pemilih" || pageName === "Rekap Daftar hadir pemilih") {
+      jobs = ["dpt_koreksi"];
+    }
+    return Promise.all(jobs.map(ensureDeferredDataset));
   }
   // Hasil pendataan disimpan sebagai beberapa record kecil agar setiap request
   // tetap jauh di bawah batas payload Edge Function 1 MB.
@@ -436,6 +482,29 @@
     }
     return true;
   }
+  // Absensi adalah perubahan satu record: jangan jalankan replace seluruh 11 ribu DPT.
+  async function saveDptAttendance(record) {
+    if (!ready) throw new Error("Penyimpanan pusat belum siap.");
+    var key = keyOf(record);
+    if (!key) throw new Error("ID pemilih tidak valid.");
+    var result = await api.write("dpt_aktif", key, record);
+    if (result && result.conflict_count) {
+      throw new Error("Data pemilih berubah di perangkat lain. Muat ulang daftar hadir lalu coba lagi.");
+    }
+    var saved = result && Array.isArray(result.saved) ? result.saved.find(function (row) {
+      return String(row.record_key) === key;
+    }) : null;
+    if (!saved) throw new Error("Supabase belum mengonfirmasi penyimpanan absensi.");
+    var prior = dptActiveMap.get(key) || { record_key: key, data: {}, version: 0, is_deleted: false };
+    dptActiveMap.set(key, {
+      record_key: key,
+      data: cloneData(record),
+      version: Number(saved.version) || (Number(prior.version) + 1),
+      is_deleted: false
+    });
+    return { saved: true, version: Number(saved.version) || 0 };
+  }
+
   function reset() {
     initializationGeneration++;
     ready = false;
@@ -451,7 +520,9 @@
     dptCorrectionsRows = [];
     dptActiveMap = new Map();
     quickCountMap = {};
-    pendataanState = { logs: {}, dp4Baru: [] };
+    pendataanState = { logs: {}, dp4Baru: [], rows: [] };
+    deferredLoaded = Object.create(null);
+    deferredPromises = Object.create(null);
     assignmentState = null;
     kppsAssignmentState = null;
     if (typeof daftarTpsData !== "undefined") daftarTpsData = [];
@@ -568,6 +639,8 @@
       initialize: initialize,
       reset: reset,
       replace: replace,
+      ensurePageData: ensurePageData,
+      saveDptAttendance: saveDptAttendance,
       isReady: function () { return ready; },
       saveQuickCount: saveQuickCount,
       saveSchedules: saveSchedules,
