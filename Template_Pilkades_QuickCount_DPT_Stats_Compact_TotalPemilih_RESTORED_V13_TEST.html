@@ -3402,47 +3402,34 @@ function dptGenerateCariTps(value){
   if(!s)return null;
   if(!Array.isArray(window.daftarTpsData))window.daftarTpsData=[];
   var sUpper=s.toUpperCase();
+  var angka=sUpper.replace(/^TPS\\s*/,"").trim();
+  var isNumeric=/^\\d+$/.test(angka);
+  var nomor=isNumeric?parseInt(angka,10):NaN;
 
-  var tepat=daftarTpsData.filter(function(x){
-    if(!x||typeof x!=="object")return false;
-    return [x.id,x.nomor,x.nama,x.kode,x.label].some(function(v){
-      return v!=null && String(v).trim().toUpperCase()===sUpper;
+  // Field nomor adalah nomor TPS resmi. Dahulukan field ini agar
+  // nama/label internal seperti "TPS 009" tidak menimpa nomor resmi "TPS 003".
+  if(isNumeric){
+    var cocokNomor=daftarTpsData.filter(function(x){
+      if(!x||typeof x!=="object"||x.nomor==null)return false;
+      var n=String(x.nomor).toUpperCase().replace(/^TPS\\s*/,"").trim();
+      return /^\\d+$/.test(n)&&parseInt(n,10)===nomor;
     });
-  });
-  if(tepat.length>=1)return tepat[0];
-
-  var angka=sUpper.replace(/^TPS\s*/,"").trim();
-  if(!/^\d+$/.test(angka))return null;
-  var nomor=parseInt(angka,10);
-  if(!Number.isFinite(nomor)||nomor<1)return null;
-
-  var cocokAngka=daftarTpsData.filter(function(x){
-    if(!x||typeof x!=="object")return false;
-    var kandidat=[x.nomor,x.id,x.kode,x.nama,x.label];
-    return kandidat.some(function(v){
-      if(v==null)return false;
-      var m=String(v).toUpperCase().replace(/^TPS\s*/,"").trim();
-      return /^\d+$/.test(m) && parseInt(m,10)===nomor;
-    });
-  });
-  if(cocokAngka.length>=1)return cocokAngka[0];
-
-  if(nomor<=daftarTpsData.length&&daftarTpsData[nomor-1]){
-    return daftarTpsData[nomor-1];
+    if(cocokNomor.length===1)return cocokNomor[0];
+    if(cocokNomor.length>1)throw new Error("Nomor TPS "+s+" terdaftar lebih dari satu pada master TPS.");
   }
 
-  // Fallback otomatis jika daftar master TPS di origin baru masih kosong
-  var labelTps="TPS "+String(nomor).padStart(3,"0");
-  var idTps="TPS-"+String(nomor).padStart(3,"0");
-  var tpsBaru={id:idTps,nomor:String(nomor).padStart(3,"0"),nama:labelTps,label:labelTps};
-  daftarTpsData.push(tpsBaru);
-  daftarTpsData.sort(function(a,b){
-    var na=parseInt(String(a.nomor||a.id||"").replace(/\D+/g,""),10)||0;
-    var nb=parseInt(String(b.nomor||b.id||"").replace(/\D+/g,""),10)||0;
-    return na-nb;
+  // Untuk nilai non-numerik, izinkan pencocokan kode/ID yang eksplisit.
+  var tepat=daftarTpsData.filter(function(x){
+    if(!x||typeof x!=="object")return false;
+    return [x.id,x.kode,x.nomor].some(function(v){
+      return v!=null&&String(v).trim().toUpperCase()===sUpper;
+    });
   });
-  saveDaftarTps().catch(function(err){ console.error('Penyimpanan TPS pusat gagal:',err); });
-  return tpsBaru;
+  if(tepat.length===1)return tepat[0];
+  if(tepat.length>1)throw new Error("Identitas TPS "+s+" cocok dengan lebih dari satu master TPS.");
+
+  // Jangan menebak nomor berdasarkan ID, nama, posisi array, atau membuat TPS baru.
+  return null;
 }
 
 function dptGenerateBukaPreview(){
