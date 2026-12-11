@@ -19,6 +19,7 @@
   var quickCountMap = {};
   var pendataanState = { logs: {}, dp4Baru: [], rows: [] };
   var assignmentState = null;
+  var kppsAssignmentState = null;
 
   function stableValue(value) {
     if (Array.isArray(value)) return value.map(stableValue);
@@ -222,7 +223,9 @@
       api.listAll("quick_count", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dpt_koreksi", { pageSize: 500, sessionToken: tokenNow }),
       isKpps ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 500, sessionToken: tokenNow }),
-      isKpps ? Promise.resolve(null) : api.get("penugasan_petugas", "current", { sessionToken: tokenNow })
+      isKpps
+        ? api.request({ action: "assignment" }, tokenNow)
+        : api.get("penugasan_petugas", "current", { sessionToken: tokenNow })
     ]);
     if (generation !== initializationGeneration || readSessionToken() !== tokenNow) {
       throw new Error("Sesi petugas berubah saat data dimuat. Silakan buka ulang aplikasi.");
@@ -237,7 +240,12 @@
     dptJurnalRows = unpack(results[5], "dpt_jurnal");
     dptCorrectionsRows = unpack(results[7], "dpt_koreksi");
     pendataanState = loadPendataanChunks(results[8]);
-    assignmentState = results[9] && results[9].data && typeof results[9].data === "object" ? results[9].data : null;
+    assignmentState = !isKpps && results[9] && results[9].data && typeof results[9].data === "object" ? results[9].data : null;
+    kppsAssignmentState = isKpps && results[9] && results[9].assignment && results[9].assignment.tps
+      ? results[9].assignment : null;
+    if (isKpps && (!kppsAssignmentState || !kppsAssignmentState.tps.id)) {
+      throw new Error("Penugasan TPS KPPS belum berhasil diverifikasi dari Supabase.");
+    }
     quickCountMap = {};
     unpack(results[6], "quick_count").forEach(function (row) {
       if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = {
@@ -437,6 +445,7 @@
     quickCountMap = {};
     pendataanState = { logs: {}, dp4Baru: [] };
     assignmentState = null;
+    kppsAssignmentState = null;
     if (typeof daftarTpsData !== "undefined") daftarTpsData = [];
     if (typeof daftarDptData !== "undefined") daftarDptData = [];
     if (typeof dptDataSiap !== "undefined") dptDataSiap = false;
@@ -563,6 +572,7 @@
         return savePendataanChunks(state);
       },
       getAssignmentState: function () { return assignmentState; },
+      getKppsAssignment: function () { return kppsAssignmentState; },
       saveAssignmentState: async function (state) {
         if (!state || typeof state !== "object") throw new Error("Data penugasan tidak valid.");
         await api.write("penugasan_petugas", "current", state);
