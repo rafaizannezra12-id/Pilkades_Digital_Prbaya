@@ -1289,12 +1289,15 @@
             } catch(err) { tampilkanToast(err.message); }
         });
 
-        function logoutPetugas() {
-            petugasAktif = null; tokenPetugas = "";
+        async function logoutPetugas() {
+            try {
+                if (tokenPetugas) await panggilApi(OPERATIONS_URL, { method:"POST", body:JSON.stringify({action:"logout"}) });
+            } catch (e) { console.warn("Penutupan sesi:", e.message); }
+            petugasAktif = null; tokenPetugas = ""; dptPusat = []; statusHadirMap = {};
             try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
             perbaruiTombolPetugasHeader();
             bukaHalamanPublik("daftarhadir");
-            tampilkanToast("Anda telah keluar dari mode Petugas KPPS.");
+            tampilkanToast("Sesi petugas telah diakhiri.");
         }
 
         function perbaruiTombolPetugasHeader() {
