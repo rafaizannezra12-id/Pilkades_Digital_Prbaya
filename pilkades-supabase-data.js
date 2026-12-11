@@ -133,6 +133,21 @@
     return result;
   }
 
+  async function logActivityEvent(eventType) {
+    if (String(eventType || "") !== "dashboard_view") throw new Error("Jenis aktivitas tidak diizinkan.");
+    return request({ action: "event", event_type: String(eventType) });
+  }
+
+  async function listActivity(options) {
+    options = options || {};
+    var limit = Number(options.limit == null ? 30 : options.limit);
+    var offset = Number(options.offset == null ? 0 : options.offset);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
+      throw new Error("Parameter log aktivitas tidak valid.");
+    }
+    return request({ action: "activity", limit: limit, offset: offset });
+  }
+
   global.PilkadesSupabaseData = Object.freeze({
     listPage: listPage,
     listAll: listAll,
@@ -140,6 +155,8 @@
     get: get,
     write: write,
     remove: remove,
-    request: request
+    request: request,
+    listActivity: listActivity,
+    logActivityEvent: logActivityEvent
   });
 })(window);

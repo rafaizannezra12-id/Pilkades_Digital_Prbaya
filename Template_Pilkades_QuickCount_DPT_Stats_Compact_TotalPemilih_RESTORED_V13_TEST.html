@@ -1134,6 +1134,7 @@ function go(p){
     return;
   }
   page=p;
+  if(p==='Dashboard KPPS'&&mode==='kpps'&&window.PilkadesSupabaseData){window.PilkadesSupabaseData.logActivityEvent('dashboard_view').catch(function(error){console.warn('Log aktivitas dashboard KPPS gagal:',error);});}
   window.dispatchEvent(new CustomEvent('pilkades:page-changed',{detail:{page:p}}));
   const activeGroup=groups.find(([g,items])=>items.some(([n])=>(n==='Data TPS dan Kehadiran'?'Data TPS':n)===p));
   if(activeGroup){
@@ -1177,13 +1178,60 @@ function dashboardPilihTps(id){
   if(nama)nama.textContent=String(tps.label||tps.nama||tps.nomor||tps.id);
   if(detail)detail.textContent='DPT terdaftar: '+(jumlah===null?'belum dimuat':jumlah.toLocaleString('id-ID'))+' · Status kamera: '+(tps.statusKamera||'belum tersedia');
 }
+function aktivitasLabelDataset(dataset){
+  const labels={daftar_tps:'Data TPS',penugasan_petugas:'Penugasan Petugas',data_calon:'Data Calon',quick_count:'Hasil Quick Count',dptb:'Pemilih Tambahan (DPTb)',dpt_koreksi:'Pengajuan Koreksi DPT',dpt_aktif:'Data DPT',dps:'Data DPS',app_config:'Pengaturan Aplikasi',hasil_pendataan:'Pendataan',app_activity:'Aktivitas Aplikasi'};
+  return labels[String(dataset||'')]||String(dataset||'Data');
+}
+function aktivitasLabelAksi(action){
+  return ({insert:'Menambahkan data',update:'Memperbarui data',delete:'Menghapus data',dashboard_view:'Membuka dashboard'})[String(action||'').toLowerCase()]||String(action||'Perubahan');
+}
+function aktivitasWaktu(value){
+  const date=new Date(value);
+  return Number.isNaN(date.getTime())?'-':date.toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
+}
+function aktivitasTps(row){
+  const data=row&&((row.new_data&&typeof row.new_data==='object'&&row.new_data)||(row.old_data&&typeof row.old_data==='object'&&row.old_data))||{};
+  if(data.tpsId)return String(data.tpsId).replace(/^TPS-/i,'TPS ');
+  if(row&&row.dataset_key==='daftar_tps')return String(row.record_key||'').replace(/^TPS-/i,'TPS ');
+  return 'Pusat';
+}
+function aktivitasBaris(row){
+  const actor=row.actor||{},nama=actor.nama||row.changed_by||'Pengguna tidak dikenal';
+  const peran=actor.peran||'Peran tidak tersedia',tps=aktivitasTps(row);
+  const keterangan=aktivitasLabelDataset(row.dataset_key)+' · '+String(row.record_key||'');
+  return '<div class="stage"><div class="stageL"><span class="num">◷</span><div><b>'+escapeTpsText(aktivitasLabelAksi(row.action)+' · '+aktivitasLabelDataset(row.dataset_key))+'</b><small>'+escapeTpsText(nama)+' · '+escapeTpsText(peran)+' · '+escapeTpsText(tps)+'</small><small>'+escapeTpsText(keterangan)+' · '+escapeTpsText(aktivitasWaktu(row.changed_at))+'</small></div></div></div>';
+}
+async function dashboardMuatAktivitas(){
+  const host=document.getElementById('dashboardAktivitasLista');if(!host)return;
+  try{
+    const result=await window.PilkadesSupabaseData.listActivity({limit:8});
+    if(!document.getElementById('dashboardAktivitasLista'))return;
+    const rows=Array.isArray(result.records)?result.records:[];
+    host.innerHTML=rows.length?rows.map(aktivitasBaris).join(''):'<div class="notice">Belum ada perubahan operasional yang tercatat.</div>';
+  }catch(error){
+    host.innerHTML='<div class="notice">Riwayat aktivitas gagal dimuat: '+escapeTpsText(error.message||error)+'</div>';
+  }
+}
+async function logAktivitasMuat(){
+  const host=document.getElementById('logAktivitasDaftar');if(!host)return;
+  host.innerHTML='<div class="notice">Memuat riwayat aktivitas…</div>';
+  try{
+    const result=await window.PilkadesSupabaseData.listActivity({limit:50});
+    if(!document.getElementById('logAktivitasDaftar'))return;
+    const rows=Array.isArray(result.records)?result.records:[];
+    if(!rows.length){host.innerHTML='<div class="notice">Belum ada perubahan operasional yang tercatat.</div>';return;}
+    host.innerHTML='<div class="tools" style="margin-bottom:10px"><b>'+Number(result.total||rows.length).toLocaleString('id-ID')+' catatan aktivitas</b><span class="muted">Menampilkan '+rows.length+' terbaru</span></div>'+rows.map(aktivitasBaris).join('');
+  }catch(error){
+    host.innerHTML='<div class="notice">Riwayat aktivitas gagal dimuat: '+escapeTpsText(error.message||error)+'</div>';
+  }
+}
 function officeDash(){
   const tps=Array.isArray(daftarTpsData)?daftarTpsData:[],siap=loadDptData(),dpt=siap?daftarDptData:[];
   const hadir=siap?dpt.filter(x=>String(x.absensi||'').trim().toLowerCase()==='hadir').length:null;
   const sudahDicatat=siap?dpt.filter(x=>String(x.absensi||'').trim()!=='').length:null;
   const belumDicatat=siap?dpt.length-sudahDicatat:null;
   const opsi=tps.map((x,i)=>'<option value="'+escapeTpsText(x.id||'')+'">'+escapeTpsText(x.label||x.nama||x.nomor||('TPS '+String(i+1).padStart(3,'0')) )+'</option>').join('');
-  const aktivitas=siap?'<div class="notice"><b>Belum ada catatan aktivitas.</b><br>Dataset aktivitas lintas TPS belum tersedia di penyimpanan pusat. Tidak ada aktivitas contoh yang ditampilkan.</div>':'<div class="notice">Menunggu data TPS dan DPT dimuat dari Supabase.</div>';
+  const aktivitas='<div id="dashboardAktivitasLista" class="pb"><div class="notice">Memuat riwayat aktivitas dari Supabase…</div></div>';
   const namaAwal=tps[0]&&(tps[0].label||tps[0].nama||tps[0].nomor)||'Belum ada TPS';
   const dptAwal=siap&&tps[0]?jumlahPemilihTPS(tps[0].id):null;
   return heading('Dashboard Monitoring','Ringkasan pelaksanaan Pilkades berdasarkan data operasional yang tersimpan di pusat.',
@@ -5647,10 +5695,9 @@ else if(p==='Pengguna & Hak Akses'){
  panel('Matriks Hak Akses',table(['Fungsi','Admin Panitia','Ketua KPPS','Operator KPPS'],[['Pantau seluruh TPS','Ya','Tidak','Tidak'],['Kelola DPT pusat','Ya','Tidak','Tidak'],['Lihat DPT TPS tugas','Ya','Ya','Ya'],['Catat kehadiran','Sesuai izin','Ya','Ya'],['Sahkan hasil TPS','Sesuai kewenangan','Ya','Tidak'],['Kelola pengguna','Ya','Tidak','Tidak'],['Lihat log aktivitas','Ya','TPS sendiri','TPS sendiri']]));
 }
 else if(p==='Log Aktivitas'){
- buttons='<button class="btn" onclick="toast(&#39;Ekspor log (simulasi)&#39;)">⇩ Ekspor Log</button>';
- body=info('Audit trail','Riwayat login, perubahan data, impor, persetujuan, pembatalan/koreksi, dan sinkronisasi harus tercatat. Log tidak boleh dapat diubah oleh pengguna biasa.')+
- `<div class="tools" style="margin-bottom:13px">${search}${tpsSelect}<select><option>Semua aktivitas</option><option>Login</option><option>Perubahan data</option><option>Persetujuan</option><option>Sinkronisasi</option></select></div>`+
- panel('Riwayat Aktivitas',table(['Waktu','Pengguna','Peran','TPS','Aktivitas','Keterangan'],[['08:15:22','admin.pusat','Admin Panitia','Pusat','Login','Berhasil'],['08:12:10','kpps.001','Ketua KPPS','TPS 001','Buka dashboard','Berhasil'],['08:02:45','operator.002','Operator KPPS','TPS 002','Pembaruan kehadiran','Simulasi'],['07:55:01','admin.pusat','Admin Panitia','Pusat','Lihat rekap','Berhasil']]));
+ buttons='<button class="btn primary" onclick="logAktivitasMuat()">↻ Perbarui Log</button>';
+ body=info('Audit trail terpusat','Riwayat perubahan operasional dibaca langsung dari tabel audit Supabase. Catatan impor massal DPS/DPT dikecualikan agar daftar berisi tindakan operasional, bukan ribuan baris impor.')+
+ panel('Riwayat Aktivitas', '<div id="logAktivitasDaftar" class="pb"><div class="notice">Memuat riwayat aktivitas dari Supabase…</div></div>');
 }
 else if(p==='Pengaturan Sistem'){
  buttons='<button class="btn primary" onclick="toast(&#39;Pengaturan disimpan (simulasi)&#39;)">Simpan Pengaturan</button>';
@@ -6164,6 +6211,8 @@ let c=document.getElementById('content');
       ?kppsDash()
       :generic())
     +'<div class="foot">Pilkades Digital · Data dashboard bersumber dari penyimpanan pusat Supabase</div>';
+  if(page==='Dashboard Monitoring')dashboardMuatAktivitas();
+  if(page==='Log Aktivitas')logAktivitasMuat();
         // Rekap jumlah pemilih dari tiga tabel hasil impor.
 if (page === 'Rekap DPS') {
   const sumberUtama = Array.isArray(window.__dbDpsRows) ? window.__dbDpsRows : [];

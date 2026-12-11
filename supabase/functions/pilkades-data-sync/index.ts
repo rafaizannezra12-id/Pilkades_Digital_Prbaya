@@ -88,6 +88,79 @@ Deno.serve(async (req: Request) => {
     }
 
     const action = String(body.action || "");
+    if (action === "event") {
+      const eventType = String(body.event_type || "");
+      if (!new Set(["dashboard_view"]).has(eventType)) {
+        return reply({ error: "Jenis aktivitas tidak diizinkan." }, 400);
+      }
+      if (!isAdminPanitia && !isKpps) return reply({ error: "Akses pencatatan aktivitas tidak diizinkan." }, 403);
+      const eventData = {
+        event_type: eventType,
+        page: isKpps ? "Dashboard KPPS" : "Dashboard Monitoring",
+        tpsId: isKpps ? String(caller.wilayah || "") : null,
+        mode: String(caller.mode || ""),
+      };
+      const { error: eventError } = await db.from("pilkades_operational_data_audit").insert({
+        dataset_key: "app_activity",
+        record_key: crypto.randomUUID(),
+        action: eventType,
+        old_data: null,
+        new_data: eventData,
+        old_version: null,
+        new_version: 1,
+        changed_by: caller.id,
+      });
+      if (eventError) {
+        console.error("Activity event:", eventError.message);
+        return reply({ error: "Gagal mencatat aktivitas dashboard." }, 500);
+      }
+      return reply({ recorded: true });
+    }
+    if (action === "activity") {
+      if (!isAdminPanitia) return reply({ error: "Log aktivitas hanya dapat diakses Panitia." }, 403);
+      const limit = Number(body.limit ?? 30);
+      const offset = Number(body.offset ?? 0);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 ||
+          !Number.isSafeInteger(offset) || offset < 0 || offset > 10000) {
+        return reply({ error: "Parameter halaman log tidak valid." }, 400);
+      }
+      // Abaikan INSERT massal hasil impor DPS/DPT agar log dashboard berisi
+      // tindakan operasional, bukan ribuan baris impor individual.
+      const { data: logs, error: logError, count } = await db.from("pilkades_operational_data_audit")
+        .select("id,dataset_key,record_key,action,old_data,new_data,changed_by,changed_at", { count: "exact" })
+        .or("dataset_key.not.in.(dps,dpt_aktif),and(dataset_key.eq.dpt_aktif,action.eq.update),and(dataset_key.eq.dpt_aktif,action.eq.delete),and(dataset_key.eq.dps,action.eq.update),and(dataset_key.eq.dps,action.eq.delete)")
+        .order("changed_at", { ascending: false })
+        .range(offset, offset + limit - 1);
+      if (logError) {
+        console.error("Activity log:", logError.message);
+        return reply({ error: "Gagal membaca riwayat aktivitas." }, 500);
+      }
+      const actorIds = Array.from(new Set((logs || []).map((row: any) => String(row.changed_by || "")).filter(Boolean)));
+      const actorsById = new Map<string, Record<string, unknown>>();
+      if (actorIds.length) {
+        const { data: actors, error: actorError } = await db.from("petugas")
+          .select("id,nama,peran,mode,wilayah")
+          .in("id", actorIds);
+        if (actorError) return reply({ error: "Gagal membaca identitas pelaku aktivitas." }, 500);
+        (actors || []).forEach((actor: any) => actorsById.set(String(actor.id), actor));
+      }
+      return reply({
+        records: (logs || []).map((row: any) => ({
+          id: row.id,
+          dataset_key: row.dataset_key,
+          record_key: row.record_key,
+          action: row.action,
+          old_data: row.old_data,
+          new_data: row.new_data,
+          changed_by: row.changed_by,
+          changed_at: row.changed_at,
+          actor: actorsById.get(String(row.changed_by || "")) || null,
+        })),
+        total: count || 0,
+        limit,
+        offset,
+      });
+    }
     const dataset = String(body.dataset || "");
     if (!DATASETS.has(dataset)) return reply({ error: "Dataset tidak dikenal." }, 400);
 
