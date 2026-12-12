@@ -9,8 +9,17 @@ import android.view.View
 import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
 import java.net.URL
+import java.net.InetAddress
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.dnsoverhttps.DnsOverHttps
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,6 +35,54 @@ class MainActivity : Activity() {
         const val RED = 0xFFD9535D.toInt()
     }
     private val io = Executors.newSingleThreadExecutor()
+    // Resolve API hosts through encrypted DNS, bypassing incorrect DNS answers from some Wi-Fi routers.
+    private val secureDns: Dns by lazy {
+        val cloudflareBootstrap = Dns { hostname ->
+            if (hostname.equals("cloudflare-dns.com", ignoreCase = true))
+                listOf(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("1.0.0.1"))
+            else throw UnknownHostException(hostname)
+        }
+        val cloudflareDns = DnsOverHttps.Builder()
+            .client(OkHttpClient())
+            .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
+            .bootstrapDns(cloudflareBootstrap)
+            .includeIPv6(false)
+            .build()
+
+        val googleBootstrap = Dns { hostname ->
+            if (hostname.equals("dns.google", ignoreCase = true))
+                listOf(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("8.8.4.4"))
+            else throw UnknownHostException(hostname)
+        }
+        val googleDns = DnsOverHttps.Builder()
+            .client(OkHttpClient())
+            .url("https://dns.google/dns-query".toHttpUrl())
+            .bootstrapDns(googleBootstrap)
+            .includeIPv6(false)
+            .build()
+
+        Dns { hostname ->
+            try {
+                cloudflareDns.lookup(hostname)
+            } catch (_: Exception) {
+                try {
+                    googleDns.lookup(hostname)
+                } catch (second: Exception) {
+                    throw UnknownHostException("DNS aman gagal menemukan alamat server: " + hostname).apply {
+                        initCause(second)
+                    }
+                }
+            }
+        }
+    }
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(secureDns)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(45, TimeUnit.SECONDS)
+            .build()
+    }
     private var token = ""; private var user = JSONObject(); private var tab = "home"
     private var summary = JSONObject(); private var activityRows = JSONArray()
     private lateinit var body: LinearLayout
@@ -41,35 +98,26 @@ class MainActivity : Activity() {
     private fun bg(color:Int,r:Int=14)=android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius=dp(r).toFloat() }
     private fun button(s:String,color:Int=BLUE,action:()->Unit)=Button(this).apply { text=s; isAllCaps=false; textSize=12f; setTextColor(Color.WHITE); background=bg(color,10); setOnClickListener{action()} }
     private fun post(url:String,payload:JSONObject,bearer:String):JSONObject {
-        val endpoint=url.trim().trimEnd('/')
-        val parsed=try{URL(endpoint)}catch(_:Exception){throw Exception("Alamat layanan tidak valid: $endpoint")}
+        val parsed=try{URL(url.trim().trimEnd('/'))}catch(_:Exception){throw Exception("Alamat layanan tidak valid.")}
         if(parsed.protocol!="https" || parsed.host.isBlank()) throw Exception("Alamat layanan harus menggunakan HTTPS dan host yang valid.")
-        val c=parsed.openConnection() as HttpURLConnection
-        try {
-            c.requestMethod="POST"
-            c.connectTimeout=45000
-            c.readTimeout=45000
-            c.instanceFollowRedirects=true
-            c.doOutput=true
-            c.setRequestProperty("User-Agent","Pilkades-Pemantau-Pemenangan-Android/1.0")
-            c.setRequestProperty("Accept","application/json")
-            c.setRequestProperty("Content-Type","application/json; charset=utf-8")
-            c.setRequestProperty("Connection","keep-alive")
-            if(bearer.isNotBlank()) c.setRequestProperty("Authorization","Bearer $bearer")
-            c.outputStream.use{it.write(payload.toString().toByteArray(Charsets.UTF_8))}
-            val status=c.responseCode
-            val stream=if(status in 200..299)c.inputStream else c.errorStream
-            val raw=stream?.bufferedReader()?.use{it.readText()}?.trim().orEmpty()
-            if(status !in 200..299) {
+        val mediaType="application/json; charset=utf-8".toMediaType()
+        val request=Request.Builder()
+            .url(parsed)
+            .post(payload.toString().toRequestBody(mediaType))
+            .header("User-Agent","Pilkades-Pemantau-Pemenangan-Android/1.0")
+            .header("Accept","application/json")
+            .apply { if(bearer.isNotBlank()) header("Authorization","Bearer $bearer") }
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            val raw=response.body?.string()?.trim().orEmpty()
+            if(!response.isSuccessful) {
                 val detail=try{JSONObject(raw).optString("error").ifBlank{raw.take(180)}}catch(_:Exception){raw.take(180)}
-                throw Exception("Layanan menolak permintaan (HTTP $status): ${detail.ifBlank{"tanpa keterangan"}}")
+                throw Exception("Layanan menolak permintaan (HTTP " + response.code + "): " + detail.ifBlank{"tanpa keterangan"})
             }
-            if(raw.isBlank()) throw Exception("Layanan mengirim jawaban kosong (HTTP $status).")
-            val result=try{JSONObject(raw)}catch(_:Exception){throw Exception("Jawaban layanan bukan JSON yang valid (HTTP $status).")}
+            if(raw.isBlank()) throw Exception("Layanan mengirim jawaban kosong (HTTP " + response.code + ").")
+            val result=try{JSONObject(raw)}catch(_:Exception){throw Exception("Jawaban layanan bukan JSON yang valid (HTTP " + response.code + ").")}
             if(result.has("error")) throw Exception(result.optString("error"))
             return result
-        } finally {
-            c.disconnect()
         }
     }
     private fun networkMessage(e:Exception):String {
@@ -78,6 +126,7 @@ class MainActivity : Activity() {
             is java.net.SocketTimeoutException -> "Koneksi ke Cloudflare melewati batas waktu. Coba lagi saat jaringan Wi-Fi stabil."
             is java.net.ConnectException -> "Tidak berhasil membuka koneksi HTTPS ke Cloudflare. Periksa akses jaringan Wi-Fi."
             is javax.net.ssl.SSLException -> "Koneksi aman HTTPS ke Cloudflare gagal: ${e.message ?: "SSL"}"
+            is java.io.IOException -> "Koneksi ke server gagal: ${e.message ?: "periksa jaringan Wi-Fi"}"
             else -> e.message ?: "Terjadi kesalahan komunikasi dengan layanan."
         }
     }
