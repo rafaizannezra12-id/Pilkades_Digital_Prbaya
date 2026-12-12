@@ -88,6 +88,7 @@ Deno.serve(async (req: Request) => {
       });
       if (!source.ok) throw new Error("parent_dpt_export_failed_http_" + source.status);
       const rows = await source.json() as Array<{ record_key: string; data: Record<string, unknown> }>;
+      if (offset === 0 && rows.length === 0) throw new Error("parent_dpt_snapshot_empty_refusing_to_replace_team_dataset");
       const complete = rows.length < pageSize;
       const records = rows.map((row) => ({
         record_key: row.record_key,
