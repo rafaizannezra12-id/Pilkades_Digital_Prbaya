@@ -85,15 +85,16 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const saved=[] as Array<Record<string,unknown>>,conflicts=[] as Array<Record<string,unknown>>;
    for(const item of body.records){
     const key=String(item.record_key||"").trim(),candidate=String(item.data?.calon||""),expected=Number(item.expected_version);
-    if(!key||!/^0[1-5]$/.test(candidate)||item.data?.simulasi!==true)return reply(req,env,{error:"simulation_choice_required"},400);
+    if(!key||!/^0[1-5]$/.test(candidate)||item.data?.simulasi!==true||!Number.isSafeInteger(expected)||expected<0)return reply(req,env,{error:"simulation_choice_required"},400);
     const voter=await env.DB.prepare("SELECT tps_id FROM voters WHERE record_key=?").bind(key).first<{tps_id:string}>();
     if(!voter)return reply(req,env,{error:"voter_not_found"},404);if(voter.tps_id!==assigned.tps_id)return reply(req,env,{error:"voter_outside_assigned_tps"},403);
     const current=await env.DB.prepare("SELECT version,candidate,actor_id FROM team_choices WHERE record_key=?").bind(key).first<{version:number;candidate:string;actor_id:string}>();
     const version=Number(current?.version||0);
     if(version!==expected){conflicts.push({record_key:key,expected_version:expected,current_version:version,reason:"version_conflict"});continue;}
     const next=version+1;
-    await env.DB.prepare(`INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at) VALUES(?,?,?,?,?,?,unixepoch())
-    ON CONFLICT(record_key) DO UPDATE SET candidate=excluded.candidate,tps_id=excluded.tps_id,actor_id=excluded.actor_id,actor_name=excluded.actor_name,version=excluded.version,updated_at=unixepoch()`).bind(key,candidate,voter.tps_id,session.id,session.nama,next).run();
+    const write=await env.DB.prepare(`INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at) VALUES(?,?,?,?,?,?,unixepoch())
+    ON CONFLICT(record_key) DO UPDATE SET candidate=excluded.candidate,tps_id=excluded.tps_id,actor_id=excluded.actor_id,actor_name=excluded.actor_name,version=excluded.version,updated_at=unixepoch() WHERE team_choices.version=?`).bind(key,candidate,voter.tps_id,session.id,session.nama,next,expected).run() as {meta?:{changes?:number}};
+    if(Number(write.meta?.changes||0)===0){const actual=await env.DB.prepare("SELECT version FROM team_choices WHERE record_key=?").bind(key).first<{version:number}>();conflicts.push({record_key:key,expected_version:expected,current_version:Number(actual?.version||0),reason:"version_conflict"});continue;}
     const eventId=crypto.randomUUID();await env.DB.prepare("INSERT INTO team_activity(event_id,actor_id,actor_name,actor_username,actor_region,action,record_key,tps_id,changed_at) VALUES(?,?,?,?,?,?,?,?,unixepoch())").bind(eventId,session.id,session.nama,session.username,session.wilayah,"pilihan_simulasi_diperbarui",key,voter.tps_id).run();
     await queueMonitor(env,{type:"activity.append",activity:{event_id:eventId,actor_name:session.nama,actor_region:session.wilayah,action:"pilihan_simulasi_diperbarui",tps_id:voter.tps_id,changed_at:Math.floor(Date.now()/1000)}});
     let latest:Record<string,any>;
