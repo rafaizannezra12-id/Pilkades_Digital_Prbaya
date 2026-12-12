@@ -157,7 +157,12 @@ jobs:
             exit 1
           fi
           wrangler d1 migrations apply DB --remote
-          output="$(wrangler deploy 2>&1 | tee /tmp/identity-deploy.log)"
+          if ! wrangler deploy 2>&1 | tee /tmp/identity-deploy.log; then
+            echo "::error::Identity Worker deployment failed. Wrangler output follows:"
+            cat /tmp/identity-deploy.log
+            exit 1
+          fi
+          output="$(cat /tmp/identity-deploy.log)"
           identity_url="$(printf '%s\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n1)"
           if [[ -z "$identity_url" ]]; then
             echo "::error::Identity Worker URL was not found in Wrangler deployment output."
@@ -183,7 +188,12 @@ jobs:
             exit 1
           fi
           wrangler d1 migrations apply DB --remote
-          output="$(wrangler deploy 2>&1 | tee /tmp/monitor-deploy.log)"
+          if ! wrangler deploy 2>&1 | tee /tmp/monitor-deploy.log; then
+            echo "::error::Monitor Worker deployment failed. Wrangler output follows:"
+            cat /tmp/monitor-deploy.log
+            exit 1
+          fi
+          output="$(cat /tmp/monitor-deploy.log)"
           monitor_url="$(printf '%s\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n1)"
           if [[ -z "$monitor_url" ]]; then
             echo "::error::Monitor Worker URL was not found in Wrangler deployment output."
@@ -209,7 +219,12 @@ jobs:
             exit 1
           fi
           wrangler d1 migrations apply DB --remote
-          output="$(wrangler deploy 2>&1 | tee /tmp/team-deploy.log)"
+          if ! wrangler deploy 2>&1 | tee /tmp/team-deploy.log; then
+            echo "::error::Team Worker deployment failed. Wrangler output follows:"
+            cat /tmp/team-deploy.log
+            exit 1
+          fi
+          output="$(cat /tmp/team-deploy.log)"
           team_url="$(printf '%s\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n1)"
           if [[ -z "$team_url" ]]; then
             echo "::error::Team Worker URL was not found in Wrangler deployment output."
