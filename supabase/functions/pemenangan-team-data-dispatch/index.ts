@@ -18,14 +18,17 @@ async function sign(raw: string, secret: string) {
   return toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(raw))));
 }
 
-function minimalVoter(source: Record<string, unknown>) {
+function minimalVoter(source: Record<string, unknown>, tpsById: Map<string, { number: number; label: string }>) {
+  const tpsId = String(source.tpsId ?? source.tps_id ?? source.tps ?? "");
+  const tps = tpsById.get(tpsId);
   return {
     nama: source.nama ?? "",
     nik: source.nik ?? "",
     dusun: source.dusun ?? "",
     alamat: source.alamat ?? "",
-    tpsId: source.tpsId ?? source.tps_id ?? source.tps ?? "",
-    tpsLabel: source.tpsLabel ?? source.tps_label ?? "",
+    tpsId,
+    tpsNumber: tps?.number ?? 0,
+    tpsLabel: tps?.label ?? "",
   };
 }
 
@@ -45,6 +48,39 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const tpsQuery = new URLSearchParams({
+      select: "record_key,data",
+      dataset_key: "eq.daftar_tps",
+      is_deleted: "eq.false",
+      order: "record_key.asc",
+      limit: "100",
+    });
+    const tpsResponse = await fetch(supabaseUrl + "/rest/v1/pilkades_operational_data?" + tpsQuery, {
+      headers: { apikey: serviceKey, authorization: "Bearer " + serviceKey },
+    });
+    if (!tpsResponse.ok) throw new Error("parent_tps_export_failed_http_" + tpsResponse.status);
+    const tpsRows = await tpsResponse.json() as Array<{ record_key: string; data: Record<string, unknown> }>;
+    const tpsById = new Map<string, { number: number; label: string }>();
+    const tpsRecords = tpsRows.map((row) => {
+      const data = row.data ?? {};
+      const tpsId = String(data.id ?? row.record_key);
+      const rawNumber = String(data.nomor ?? data.noTps ?? data.kode ?? "").replace(/^TPS\\s*/i, "").trim();
+      const number = Number(rawNumber);
+      if (!Number.isSafeInteger(number) || number < 1) throw new Error("invalid_parent_tps_reference");
+      const label = String(data.label ?? ("TPS " + String(number).padStart(3, "0")));
+      tpsById.set(tpsId, { number, label });
+      return { tps_id: tpsId, tps_number: number, tps_label: label };
+    });
+    if (!tpsRecords.length) throw new Error("parent_tps_reference_empty");
+    const tpsBody = JSON.stringify({ records: tpsRecords });
+    const tpsSignature = await sign(tpsBody, importSecret);
+    const tpsImport = await fetch(teamWorkerUrl + "/internal/import/tps", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-team-import-signature": tpsSignature },
+      body: tpsBody,
+    });
+    if (!tpsImport.ok) throw new Error("team_tps_import_failed_http_" + tpsImport.status);
+
     const batchId = crypto.randomUUID();
     const pageSize = 500;
     let offset = 0;
@@ -67,7 +103,7 @@ Deno.serve(async (req: Request) => {
       const complete = rows.length < pageSize;
       const records = rows.map((row) => ({
         record_key: row.record_key,
-        data: minimalVoter(row.data ?? {}),
+        data: minimalVoter(row.data ?? {}, tpsById),
       }));
       const body = JSON.stringify({ batch_id: batchId, records, complete });
       const signature = await sign(body, importSecret);
