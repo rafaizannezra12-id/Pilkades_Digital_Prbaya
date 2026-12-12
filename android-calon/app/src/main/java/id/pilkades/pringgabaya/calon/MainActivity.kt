@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private var detailQuery = ""
     private var query = ""
     private var attendanceStatus = "Semua"
+    private var attendancePage = 1
     private val attendanceSearchHandler = Handler(Looper.getMainLooper())
     private var attendanceSearchTask: Runnable? = null
     private var statusRealtime = "Menghubungkan..."
@@ -381,6 +382,7 @@ class MainActivity : Activity() {
             override fun onItemSelected(p:AdapterView<*>?, view:View?, pos:Int, id:Long) {
                 if (selectedTps != options[pos]) {
                     selectedTps = options[pos]
+                    attendancePage = 1
                     attendanceRows(v)
                 }
             }
@@ -400,6 +402,7 @@ class MainActivity : Activity() {
                 setPadding(dp(5), dp(11), dp(5), dp(11))
                 setOnClickListener {
                     attendanceStatus = label
+                    attendancePage = 1
                     for (i in 0 until tabs.childCount) {
                         val child = tabs.getChildAt(i) as TextView
                         val chosen = child.text.toString() == attendanceStatus
@@ -426,15 +429,16 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int) {}
                 override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int) {
                     query = s?.toString().orEmpty()
+                    attendancePage = 1
                     attendanceSearchTask?.let { attendanceSearchHandler.removeCallbacks(it) }
                     val task = Runnable {
                         attendanceSearchTask = null
                         attendanceRows(v)
                     }
                     attendanceSearchTask = task
-                    // Tunggu jeda singkat setelah input terakhir agar daftar tidak dibangun ulang
-                    // pada setiap karakter yang diketik atau dihapus.
-                    attendanceSearchHandler.postDelayed(task, 140L)
+                    // Saat kolom dikosongkan, tampilkan kembali 25 data pertama seketika.
+                    // Saat mengetik, tunggu jeda singkat agar tidak merender pada setiap karakter.
+                    if (query.isBlank()) task.run() else attendanceSearchHandler.postDelayed(task, 120L)
                 }
                 override fun afterTextChanged(s:android.text.Editable?) {}
             })
@@ -477,31 +481,45 @@ class MainActivity : Activity() {
             "Tidak Hadir" -> "${rows.size} pemilih belum hadir"
             else -> "${rows.size} pemilih • Hadir $hadirCount • Belum hadir $belumCount"
         }
-        list.addView(txt(countLabel,12f,if (attendanceStatus=="Hadir") GREEN else if(attendanceStatus=="Tidak Hadir") RED else NAVY,true),gap(0,8))
+        list.addView(txt(countLabel,12f,if (attendanceStatus=="Hadir") GREEN else if(attendanceStatus=="Tidak Hadir") RED else NAVY,true),gap(0,7))
 
-        rows.take(500).forEach { row ->
+        val pageSize = 25
+        val visibleCount = minOf(rows.size, attendancePage * pageSize)
+        rows.take(visibleCount).forEach { row ->
             val d = data(row)
             val tpsId = d.optString("tpsId")
             val tpsRow = tps.firstOrNull {
                 data(it).optString("id").ifBlank { it.optString("record_key") } == tpsId
             }
             val label = tpsRow?.let { attendanceTpsLabel(it) } ?: tpsId.ifBlank { "TPS tidak diketahui" }
-            val rawNik = d.optString("nik","-")
+            val rawNik = d.optString("nik","")
+            val maskedNik = if (rawNik.length >= 8) rawNik.take(4) + "********" + rawNik.takeLast(4) else rawNik.ifBlank { "-" }
             val millis = d.optLong("waktuPencoblosan",0)
             val isHadir = d.optString("absensi").equals("Hadir",true)
             val waktu = if (isHadir && millis > 0)
                 SimpleDateFormat("dd-MM-yyyy HH:mm:ss",Locale("id","ID")).format(Date(millis))
                 else if (isHadir) "Waktu hadir tidak tercatat" else "Belum melakukan pencoblosan"
 
-            val c = card()
-            c.addView(txt(d.optString("nama","Tanpa nama"),14f,NAVY,true))
-            c.addView(txt("$label • NIK: $rawNik",11f,MUTED),gap(3))
-            c.addView(txt(if (isHadir) "✓ HADIR" else "○ TIDAK HADIR",11f,if(isHadir) GREEN else RED,true),gap(5))
-            c.addView(txt("Waktu memilih: $waktu",11f,MUTED),gap(3))
-            list.addView(c,gap(0,8))
+            val c = card().apply { setPadding(dp(10), dp(8), dp(10), dp(8)); elevation = 0f }
+            val header = LinearLayout(this).apply { orientation = 0; gravity = Gravity.CENTER_VERTICAL }
+            header.addView(txt(d.optString("nama","Tanpa nama"),13f,NAVY,true), LinearLayout.LayoutParams(0,-2,1f))
+            header.addView(txt(if (isHadir) "HADIR" else "TIDAK HADIR",10f,if(isHadir) GREEN else RED,true))
+            c.addView(header)
+            c.addView(txt("NIK: $maskedNik • $label",10f,MUTED),gap(2))
+            c.addView(txt(if (isHadir) "Waktu: $waktu" else "Belum melakukan pencoblosan",10f,MUTED),gap(2))
+            list.addView(c,gap(0,5))
         }
-        if (rows.isEmpty()) list.addView(txt("Tidak ada data pemilih yang sesuai dengan pilihan TPS, TAB, atau pencarian.",13f,MUTED))
-        if (rows.size > 500) list.addView(txt("Menampilkan 500 data pertama. Gunakan dropdown TPS atau pencarian untuk mempersempit hasil.",11f,MUTED))
+        if (rows.isEmpty()) {
+            list.addView(txt("Tidak ada data pemilih yang sesuai dengan pilihan TPS, TAB, atau pencarian.",13f,MUTED))
+        } else if (visibleCount < rows.size) {
+            list.addView(btn("Tampilkan 25 berikutnya") {
+                attendancePage += 1
+                attendanceRows(v)
+            },gap(8,8))
+            list.addView(txt("Menampilkan $visibleCount dari ${rows.size} pemilih",10f,MUTED))
+        } else {
+            list.addView(txt("Menampilkan ${rows.size} pemilih",10f,MUTED))
+        }
     }
     private fun recap(v:LinearLayout) {
         status(v); v.addView(txt("Rekap Perhitungan Suara",21f,NAVY,true)); v.addView(txt("Rincian hasil masing-masing TPS",12f,MUTED),gap(3,12))
