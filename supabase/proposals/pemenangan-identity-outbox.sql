@@ -1,4 +1,5 @@
 -- REVIEW-ONLY proposal. Do not apply until reviewed and explicitly approved.
+-- Production activation additionally requires the protected dispatcher endpoint and its manual deployment workflow.
 -- Adds a private transactional outbox to the parent account database.
 -- No password, password_hash, password_secret_id, or Vault value is ever copied.
 
