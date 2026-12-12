@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
     if (!url || !serviceKey) return reply({ error: "Konfigurasi server belum lengkap." }, 500);
 
     const authorization = req.headers.get("Authorization") || "";
-    const tokenMatch = authorization.match(/^Bearer\\s+(.+)$/i);
+    const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
     const token = tokenMatch?.[1]?.trim() || "";
     const identity = await verifyPetugasToken(token, serviceKey);
     if (!identity) return reply({ error: "Token login tidak valid atau telah kedaluwarsa. Silakan login kembali." }, 401);
