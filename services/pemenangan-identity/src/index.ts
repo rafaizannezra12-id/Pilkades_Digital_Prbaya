@@ -15,10 +15,6 @@ const normalize = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/
 const encoder = new TextEncoder();
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
 async function sha256(value: string) { return hex(await crypto.subtle.digest("SHA-256", encoder.encode(value))); }
-async function hmac(secret: string, value: string) {
-  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
-}
 function cors(req: Request, env: Env) {
   const origin = req.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
@@ -123,6 +119,9 @@ export default {
         const seen = await env.DB.prepare("SELECT event_id FROM identity_events WHERE event_id=?").bind(event.event_id).first();
         if (seen) return response(req, env, { success: true, duplicate: true });
         if (event.type === "account.upsert" && event.account?.id) await syncAccount(env, event.account);
+        else if (event.type === "account.password_changed" && event.petugas_id) {
+          await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL").bind(event.petugas_id).run();
+        }
         else if ((event.type === "account.delete" || event.type === "account.revoke") && event.petugas_id) {
           await env.DB.prepare("UPDATE identity_accounts SET status='Nonaktif',updated_at=unixepoch() WHERE petugas_id=?").bind(event.petugas_id).run();
           await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL").bind(event.petugas_id).run();
