@@ -69,6 +69,7 @@ class MainActivity : Activity() {
     private var refreshJob: Job? = null
     private var root: LinearLayout? = null
     private var body: LinearLayout? = null
+    private var scrollContainer: ScrollView? = null
     private var channel: io.github.jan.supabase.realtime.RealtimeChannel? = null
     private val supabase = createSupabaseClient(supabaseUrl = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co", supabaseKey = KEY) {
         install(Realtime)
@@ -213,7 +214,7 @@ class MainActivity : Activity() {
         header.addView(txt(user.optString("nama", "Calon") + " • Akun Pemantauan", 12f, 0xFFE0E9F8.toInt()), gap(4))
         root!!.addView(header)
         body = LinearLayout(this).apply { orientation = 1; setPadding(dp(13), dp(13), dp(13), dp(10)) }
-        val scroll = ScrollView(this); scroll.addView(body); root!!.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val scroll = ScrollView(this); scrollContainer=scroll; scroll.addView(body); root!!.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val nav = LinearLayout(this).apply { gravity = Gravity.CENTER; setBackgroundColor(WHITE); elevation = dp(8).toFloat() }
         listOf(Triple("home","⌂","Beranda"), Triple("monitor","▦","Monitoring TPS"), Triple("hadir","✓","Daftar Hadir"), Triple("rekap","▤","Rekap TPS"), Triple("total","▥","Total Suara")).forEach { item ->
             nav.addView(TextView(this).apply {
@@ -244,6 +245,8 @@ class MainActivity : Activity() {
     }
     private fun render() {
         val v=body ?: return; v.removeAllViews()
+        scrollContainer?.setOnTouchListener { _, _ -> tab == "total" }
+        scrollContainer?.isVerticalScrollBarEnabled = tab != "total"
         when(tab) {
             "home" -> home(v)
             "monitor" -> monitoring(v)
