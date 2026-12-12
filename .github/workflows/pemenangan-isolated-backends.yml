@@ -40,6 +40,7 @@ jobs:
         run: |
           deno test --no-check services/pemenangan-identity/tests
           deno test --no-check services/team-pemenangan/tests
+          deno test --no-check supabase/functions/_shared/tests
 
   database-isolation:
     runs-on: ubuntu-latest
