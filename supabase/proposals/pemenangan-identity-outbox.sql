@@ -32,7 +32,7 @@ create or replace function private.enqueue_pemenangan_account_upsert()
 returns trigger
 language plpgsql
 security definer
-set search_path = pg_catalog, public, private
+set search_path = pg_catalog
 as $$
 begin
   insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
@@ -63,7 +63,7 @@ create or replace function private.enqueue_pemenangan_password_change()
 returns trigger
 language plpgsql
 security definer
-set search_path = pg_catalog, public, private
+set search_path = pg_catalog
 as $$
 begin
   if tg_op = 'INSERT' or new.password_hash is distinct from old.password_hash then
@@ -89,7 +89,7 @@ create or replace function private.enqueue_pemenangan_account_delete()
 returns trigger
 language plpgsql
 security definer
-set search_path = pg_catalog, public, private
+set search_path = pg_catalog
 as $
 begin
   insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
