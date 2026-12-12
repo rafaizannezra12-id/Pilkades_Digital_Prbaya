@@ -3174,6 +3174,8 @@ async function dptProsesPersetujuan(koreksiId,terima){
   const list=dptAmbilKoreksi();
   const k=list.find(x=>x.id===koreksiId);
   if(!k || k.status!=='Menunggu Persetujuan')return;
+  let targetUntukRollback=null;
+  let cadanganUntukRollback=null;
   if(terima){
     if(!loadDptData()){
       alert('Data DPT utama gagal dibaca.');
@@ -3194,12 +3196,13 @@ async function dptProsesPersetujuan(koreksiId,terima){
       alert('NIK tersebut sudah digunakan pemilih lain.');
       return;
     }
-    const cadangan={...target};
+    targetUntukRollback=target;
+    cadanganUntukRollback={...target};
     Object.assign(target,k.changes);
     target.absensiKoreksiTerbuka=true;
     target.absensiKunciPada=0;
     if(!(await saveDptData())){
-      Object.assign(target,cadangan);
+      Object.assign(target,cadanganUntukRollback);
       return;
     }
     k.status='Disetujui';
@@ -3214,7 +3217,18 @@ async function dptProsesPersetujuan(koreksiId,terima){
       'Administrator Panitia';
     k.waktuKeputusan=new Date().toISOString();
   }
-  dptSimpanKoreksi(list);
+  try{
+    await dptSimpanKoreksi(list);
+  }catch(error){
+    if(targetUntukRollback && cadanganUntukRollback){
+      Object.assign(targetUntukRollback,cadanganUntukRollback);
+      const rollbackBerhasil=await saveDptData();
+      alert('Status koreksi gagal disimpan. '+(rollbackBerhasil?'Perubahan DPT dibatalkan. ':'Perubahan DPT perlu diperiksa kembali. ')+(error&&error.message?error.message:''));
+    }else{
+      alert('Keputusan koreksi gagal disimpan. '+(error&&error.message?error.message:''));
+    }
+    return;
+  }
   render();
   toast(
     terima
