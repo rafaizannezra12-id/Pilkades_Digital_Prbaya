@@ -66,7 +66,14 @@ security definer
 set search_path = pg_catalog
 as $$
 begin
-  if tg_op = 'INSERT' or new.password_hash is distinct from old.password_hash then
+  if tg_op = 'INSERT' then
+    insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
+    values (
+      'account.password_changed',
+      new.petugas_id,
+      jsonb_build_object('petugas_id', new.petugas_id)
+    );
+  elsif new.password_hash is distinct from old.password_hash then
     insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
     values (
       'account.password_changed',
