@@ -7,7 +7,7 @@ This is an additive, non-production Cloudflare Worker scaffold for a dedicated i
 - `POST /v1/login`: accepts `{username,password,app:"team"|"monitor"}`. Looks up the active profile in the parent Supabase `petugas` table and calls only `verifikasi_password_petugas(p_petugas_id,p_password)`. It never reads `petugas_kredensial.password_hash` and never reads decrypted Vault passwords.
 - `POST /v1/session/check`: accepts `{app:"team"|"monitor"}` and validates an opaque 15-minute token against the dedicated D1 session registry, requested app scope, role, and mirrored account status.
 - `POST /v1/logout`: revokes the current token.
-- `POST /internal/account-sync`: accepts HMAC-signed events with a unique `event_id`: `account.upsert`, `account.revoke`, and `account.delete`. Duplicate event IDs are ignored. This is not connected to the parent app yet.
+- `POST /internal/account-sync`: accepts HMAC-signed events with a unique `event_id`: `account.upsert`, `account.password_changed`, `account.revoke`, and `account.delete`. Duplicate event IDs are ignored. This is not connected to the parent app yet.
 
 ## D1
 
