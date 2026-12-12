@@ -24,7 +24,7 @@ Record key sumber berupa kunci acak/hash; NIK disamarkan di Edge Function induk 
 
 ## Impor DPT
 
-Supabase Edge Function `pemenangan-team-data-dispatch` mengirim snapshot DPT aktif ke endpoint internal HMAC. Impor menggunakan batch 500 record. Dataset tetap berstatus belum siap sampai batch terakhir diterima, sehingga aplikasi tidak membaca snapshot setengah jadi.
+Supabase Edge Function `pemenangan-team-data-dispatch` mengirim snapshot DPT aktif ke endpoint internal HMAC. Impor menggunakan halaman 250 record dan D1 batch berukuran 50 statement. Dataset tetap berstatus belum siap sampai batch terakhir diterima, sehingga aplikasi tidak membaca snapshot setengah jadi.
 
 Untuk menjalankan publisher, set secret Supabase:
 - `TEAM_WORKER_URL`
