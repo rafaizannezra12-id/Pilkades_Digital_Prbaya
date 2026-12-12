@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -60,6 +62,8 @@ class MainActivity : Activity() {
     private var quickCountRecord = JSONObject()
     private var quickCountVersion = 0L
     private var quickCountSaving = false
+    private val dptbRefreshHandler = Handler(Looper.getMainLooper())
+    private var dptbRefreshRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -369,8 +373,93 @@ class MainActivity : Activity() {
         panel.addView(statRow("Jumlah DPT", records.size, dptStats.first, dptStats.second, BLUE), margin(0, 0, 0, 14))
         panel.addView(text("Daftar Pemilih Tambahan (DPTb)", 17f, NAVY, true), margin(0, 0, 0, 8))
         panel.addView(statRow("Jumlah DPTb", dptbRecords.size, dptbStats.first, dptbStats.second, GREEN))
-        panel.addView(button("Buka Daftar Hadir", NAVY) { activeTab = "attendance"; renderTab() }, marginFull(0, 16, 0, 0, 52))
+        panel.addView(button("Ajukan Pemilih DPTb", GREEN) { showDptbForm() }, marginFull(0, 16, 0, 0, 52))
+        panel.addView(text("Pengajuan akan masuk ke Admin. DPTb resmi bertambah setelah disetujui.", 11f, MUTED), margin(0, 8, 0, 0))
         panel.addView(text("Data diperbarui dari Supabase • ${records.size} data pemilih dimuat", 11f, MUTED), margin(0, 14, 0, 0))
+    }
+
+
+    private fun showDptbForm() {
+        val fields = linkedMapOf(
+            "nik" to EditText(this).apply { hint = "NIK (16 digit)"; inputType = 2; filters = arrayOf(android.text.InputFilter.LengthFilter(16)) },
+            "nama" to EditText(this).apply { hint = "Nama Lengkap" },
+            "tempatLahir" to EditText(this).apply { hint = "Tempat Lahir" },
+            "tanggalLahir" to EditText(this).apply { hint = "Tanggal Lahir (YYYY-MM-DD)" },
+            "jenisKelamin" to EditText(this).apply { hint = "Jenis Kelamin (L/P)" },
+            "status" to EditText(this).apply { hint = "Status Perkawinan" },
+            "alamat" to EditText(this).apply { hint = "Alamat" },
+            "rt" to EditText(this).apply { hint = "RT" },
+            "rw" to EditText(this).apply { hint = "RW" },
+            "disabilitas" to EditText(this).apply { hint = "Disabilitas (jenis / tidak ada)" },
+            "ket" to EditText(this).apply { hint = "Keterangan" },
+            "alasan" to EditText(this).apply { hint = "Alasan / Dasar DPTb"; minLines = 2; gravity = Gravity.TOP }
+        )
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(18), dp(12)) }
+        form.addView(text("TPS Tujuan: \${tps.optString("label", "TPS")}", 14f, NAVY, true), margin(0, 0, 0, 12))
+        fields.values.forEach { field ->
+            field.setPadding(dp(12), dp(10), dp(12), dp(10))
+            field.background = rounded(WHITE, 10)
+            form.addView(field, margin(0, 0, 0, 9))
+        }
+        val scroll = ScrollView(this).apply { addView(form) }
+        val dialog = android.app.AlertDialog.Builder(this).setTitle("Formulir Pengajuan DPTb").setView(scroll)
+            .setNegativeButton("Batal", null).setPositiveButton("Konfirmasi Atasan", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val values = JSONObject()
+                fields.forEach { (key, field) -> values.put(key, field.text.toString().trim()) }
+                val nik = values.optString("nik")
+                if (!nik.matches(Regex("\\d{16}"))) { toast("NIK harus terdiri dari 16 digit."); return@setOnClickListener }
+                if (values.optString("nama").isBlank()) { toast("Nama lengkap wajib diisi."); return@setOnClickListener }
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                io.execute {
+                    try {
+                        post(DATA_URL, JSONObject().put("action", "dptb_submit").put("data", values), token)
+                        runOnUiThread { dialog.dismiss(); toast("Pengajuan DPTb berhasil dikirim ke Admin.") }
+                    } catch (e: Exception) {
+                        runOnUiThread { dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true; toast(e.message ?: "Pengajuan gagal dikirim.") }
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun refreshApprovedDptb() {
+        if (dptbRefreshRunning || token.isBlank()) return
+        dptbRefreshRunning = true
+        io.execute {
+            try {
+                val page = post(DATA_URL, JSONObject().put("action", "list").put("dataset", "dptb").put("limit", 500).put("offset", 0), token)
+                val rows = page.optJSONArray("records") ?: JSONArray()
+                val updated = mutableListOf<JSONObject>()
+                for (i in 0 until rows.length()) updated.add(rows.getJSONObject(i))
+                synchronized(dptbRecords) { dptbRecords.clear(); dptbRecords.addAll(updated) }
+                runOnUiThread { if (activeTab == "home") renderTab() }
+            } catch (_: Exception) {
+                // Gangguan jaringan sementara tidak menghapus data terakhir yang sudah tampil.
+            } finally { dptbRefreshRunning = false }
+        }
+    }
+
+    private val dptbRefreshTask = object : Runnable {
+        override fun run() {
+            if (!isFinishing && token.isNotBlank()) {
+                refreshApprovedDptb()
+                dptbRefreshHandler.postDelayed(this, 5000)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        dptbRefreshHandler.removeCallbacks(dptbRefreshTask)
+        dptbRefreshHandler.postDelayed(dptbRefreshTask, 5000)
+    }
+
+    override fun onPause() {
+        dptbRefreshHandler.removeCallbacks(dptbRefreshTask)
+        super.onPause()
     }
 
     private fun countSex(rows: List<JSONObject>): Pair<Int, Int> {
