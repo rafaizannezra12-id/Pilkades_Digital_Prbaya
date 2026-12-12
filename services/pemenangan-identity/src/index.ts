@@ -70,10 +70,12 @@ async function currentSession(req: Request, env: Env) {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token || token.length < 32 || token.length > 256) return null;
   const hash = await sha256(token);
-  return await env.DB.prepare(`SELECT s.petugas_id,s.app,s.expires_at,a.nama,a.username,a.peran,a.mode,a.wilayah,a.status
+  const session = await env.DB.prepare(`SELECT s.petugas_id,s.app,s.expires_at,a.nama,a.username,a.peran,a.mode,a.wilayah,a.status
     FROM identity_sessions s JOIN identity_accounts a ON a.petugas_id=s.petugas_id
     WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>unixepoch() AND lower(a.status)='aktif'`)
     .bind(hash).first<Record<string, unknown>>();
+  if (session) await env.DB.prepare("UPDATE identity_sessions SET expires_at=unixepoch()+? WHERE token_hash=? AND revoked_at IS NULL").bind(12 * 60 * 60, hash).run();
+  return session;
 }
 
 export default {
@@ -95,7 +97,7 @@ export default {
         if (!(await verifyPassword(env, account.id, password))) return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
         await syncAccount(env, account);
         const token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
-        const ttl = 15 * 60;
+        const ttl = 12 * 60 * 60;
         await env.DB.prepare("INSERT INTO identity_sessions (token_hash,petugas_id,app,expires_at) VALUES (?,?,?,unixepoch()+?)")
           .bind(await sha256(token), account.id, app, ttl).run();
         return response(req, env, { token, expires_in: ttl, account: { id: account.id, nama: account.nama, username: account.username, peran: account.peran, mode: account.mode, wilayah: account.wilayah, app } });
