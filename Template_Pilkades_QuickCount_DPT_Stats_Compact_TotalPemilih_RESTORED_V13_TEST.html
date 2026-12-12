@@ -2523,6 +2523,11 @@ async function dptSimpanKoreksi(records){
   return window.PilkadesCentralOperationalStore.saveCorrections(records);
 }
 function dptEscape(v){return escapeTpsText(v===undefined||v===null?'':String(v));}
+function dptKoreksiDisetujui(dptId){
+  return dptAmbilKoreksi().some(k=>
+    String(k.dptId)===String(dptId) && k.status==='Disetujui'
+  );
+}
 function dptFormatTanggal(tgl){
   const s=String(tgl||'').trim();
   const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -2560,7 +2565,7 @@ function dptTabelHTML(records,showActions,showKppsColumns,nomorAwal=0){
       <td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${dptEscape(dptLabelTps(r.tpsId))}</td><td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${(Number(r._nomorTps)>0?r._nomorTps:(Number(r.urutanDpt)>0?r.urutanDpt:nomorAwal+i+1))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td>
       <td>${dptEscape(r.tempatLahir)}</td><td>${dptEscape(dptFormatTanggal(tgl))}</td><td>${dptUsia(tgl)}</td><td>${dptEscape(alamat)}</td>
       <td>${dptEscape(r.jenisKelamin)}</td><td>${dptStatusFlag(r,'K')}</td><td>${dptStatusFlag(r,'JD')}</td><td>${dptStatusFlag(r,'BK')}</td>
-      <td>${dptEscape(r.rt)}</td><td>${dptEscape(r.rw)}</td><td>${dptEscape(r.disabilitas||'')}</td><td>${dptEscape(showKppsColumns ? ((String(r.id).startsWith("DPTB-") || String(r.jenisData||"").toLowerCase()==="dptb") ? "DPTb" : "DPT") : (r.ket||r.keterangan||""))}${!showKppsColumns&&aksi?'<div style="margin-top:6px">'+aksi+'</div>':''}</td>${showKppsColumns&&showActions?'<td>'+(aksi||'&mdash;')+'</td><td><select class="dpt-absensi-select" data-id="'+dptEscape(r.id)+'" onchange="dptUbahAbsensi(this)" '+(r.absensi==="Hadir"&&(!r.absensiKoreksiTerbuka||(Number(r.absensiKunciPada)>0&&Date.now()>=Number(r.absensiKunciPada)))?'disabled title="Absensi Hadir terkunci. Gunakan Ajukan Koreksi untuk perbaikan."':'')+'><option value="Tidak Hadir" '+(r.absensi!=="Hadir"?'selected':'')+'>Tidak Hadir</option><option value="Hadir" '+(r.absensi==="Hadir"?'selected':'')+'>Hadir</option></select></td>':''}
+      <td>${dptEscape(r.rt)}</td><td>${dptEscape(r.rw)}</td><td>${dptEscape(r.disabilitas||'')}</td><td>${dptEscape(showKppsColumns ? ((String(r.id).startsWith("DPTB-") || String(r.jenisData||"").toLowerCase()==="dptb") ? "DPTb" : "DPT") : (r.ket||r.keterangan||""))}${!showKppsColumns&&aksi?'<div style="margin-top:6px">'+aksi+'</div>':''}</td>${showKppsColumns&&showActions?'<td>'+(aksi||'&mdash;')+'</td><td><select class="dpt-absensi-select" data-id="'+dptEscape(r.id)+'" onchange="dptUbahAbsensi(this)" '+(r.absensi==="Hadir"&&!r.absensiKoreksiTerbuka&&!dptKoreksiDisetujui(r.id)?'disabled title="Absensi Hadir terkunci. Gunakan Ajukan Koreksi untuk perbaikan."':'')+'><option value="Tidak Hadir" '+(r.absensi!=="Hadir"?'selected':'')+'>Tidak Hadir</option><option value="Hadir" '+(r.absensi==="Hadir"?'selected':'')+'>Hadir</option></select></td>':''}
     </tr>`;    return showKppsColumns&&r.absensi==="Hadir"
       ?rowHtml.replace(/<td(?:\s+style="[^"]*")?>/g,'<td style="background-color:#d9ecff !important">')
       :rowHtml;
@@ -3173,68 +3178,30 @@ async function dptKirimKoreksi(){
 async function dptProsesPersetujuan(koreksiId,terima){
   const list=dptAmbilKoreksi();
   const k=list.find(x=>x.id===koreksiId);
-  if(!k || k.status!=='Menunggu Persetujuan')return;
-  let targetUntukRollback=null;
-  let cadanganUntukRollback=null;
-  if(terima){
-    if(!loadDptData()){
-      alert('Data DPT utama gagal dibaca.');
-      return;
-    }
-    const target=daftarDptData.find(
-      x=>String(x.id)===String(k.dptId)
-    );
-    if(!target){
-      alert('Pemilih tidak ditemukan. Usulan tidak dapat diterapkan.');
-      return;
-    }
-    const nikBaru=String(k.changes.nik||'').trim();
-    if(nikBaru && daftarDptData.some(
-      x=>String(x.id)!==String(k.dptId) &&
-         String(x.nik)===nikBaru
-    )){
-      alert('NIK tersebut sudah digunakan pemilih lain.');
-      return;
-    }
-    targetUntukRollback=target;
-    cadanganUntukRollback={...target};
-    Object.assign(target,k.changes);
-    target.absensiKoreksiTerbuka=true;
-    target.absensiKunciPada=0;
-    if(!(await saveDptData())){
-      Object.assign(target,cadanganUntukRollback);
-      return;
-    }
-    k.status='Disetujui';
-    k.disetujuiOleh=
-      document.getElementById('username')?.textContent ||
-      'Administrator Panitia';
-    k.waktuKeputusan=new Date().toISOString();
-  }else{
-    k.status='Ditolak';
-    k.disetujuiOleh=
-      document.getElementById('username')?.textContent ||
-      'Administrator Panitia';
-    k.waktuKeputusan=new Date().toISOString();
-  }
+  if(!k || k.status!=='Menunggu Persetujuan' || k._sedangDiproses)return;
+  k._sedangDiproses=true;
+  const statusSebelumnya=k.status;
+  const keputusanOleh=
+    document.getElementById('username')?.textContent ||
+    'Administrator Panitia';
+  k.status=terima?'Disetujui':'Ditolak';
+  k.disetujuiOleh=keputusanOleh;
+  k.waktuKeputusan=new Date().toISOString();
+  render();
   try{
     await dptSimpanKoreksi(list);
+    toast(terima
+      ? 'Koreksi disetujui. Dropdown absensi KPPS telah dibuka kembali.'
+      : 'Usulan koreksi ditolak.'
+    );
   }catch(error){
-    if(targetUntukRollback && cadanganUntukRollback){
-      Object.assign(targetUntukRollback,cadanganUntukRollback);
-      const rollbackBerhasil=await saveDptData();
-      alert('Status koreksi gagal disimpan. '+(rollbackBerhasil?'Perubahan DPT dibatalkan. ':'Perubahan DPT perlu diperiksa kembali. ')+(error&&error.message?error.message:''));
-    }else{
-      alert('Keputusan koreksi gagal disimpan. '+(error&&error.message?error.message:''));
-    }
-    return;
+    k.status=statusSebelumnya;
+    delete k.disetujuiOleh;
+    delete k.waktuKeputusan;
+    delete k._sedangDiproses;
+    render();
+    alert('Keputusan koreksi gagal disimpan. '+(error&&error.message?error.message:''));
   }
-  render();
-  toast(
-    terima
-      ? 'Koreksi disetujui dan DPT utama diperbarui.'
-      : 'Usulan koreksi ditolak. DPT utama tidak berubah.'
-  );
 }
 function dptDownloadFormatDPT(){
   try{
