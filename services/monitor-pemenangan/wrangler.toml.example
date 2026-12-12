@@ -11,3 +11,14 @@ migrations_dir = "migrations"
 [vars]
 IDENTITY_WORKER_URL = "https://REPLACE_WITH_IDENTITY_WORKER.workers.dev"
 ALLOWED_ORIGINS = ""
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = false
+head_sampling_rate = 1
+persist = true
