@@ -16,8 +16,8 @@ export function maskNik(raw:string){const d=raw.replace(/\D/g,"");if(d.length<8)
 export function safeVoter(input:Record<string,unknown>){const tps=String(input.tpsId??input.tps_id??"").trim();const number=Number(input.tpsNumber??input.tps_number);if(!tps||!Number.isInteger(number)||number<1)throw new Error("tps_assignment_required");return {nama:String(input.nama??"").slice(0,160),nik:maskNik(String(input.nik??"")),dusun:String(input.dusun??"").slice(0,120),alamat:String(input.alamat??"").slice(0,240),tpsId:tps,tpsNumber:number,tpsLabel:String(input.tpsLabel??input.tps_label??("TPS "+String(number).padStart(3,"0"))).slice(0,80)};}
 async function assignedTps(env:Env,session:Session){const match=String(session.wilayah||"").trim().match(/^TPS\\s*0*(\\d+)$/i);const number=match?Number(match[1]):0;if(!Number.isSafeInteger(number)||number<1)return null;return env.DB.prepare("SELECT tps_id,tps_number,tps_label FROM tps_reference WHERE tps_number=?").bind(number).first<{tps_id:string;tps_number:number;tps_label:string}>();}
 async function makeSummary(env:Env){
- const totals=await env.DB.prepare("SELECT count(*) total FROM voters WHERE tps_id=?").bind(assigned.tps_id).first<{total:number}>();
- const picked=await env.DB.prepare("SELECT count(*) total FROM team_choices WHERE tps_id=?").bind(assigned.tps_id).first<{total:number}>();
+ const totals=await env.DB.prepare("SELECT count(*) total FROM voters").first<{total:number}>();
+ const picked=await env.DB.prepare("SELECT count(*) total FROM team_choices").first<{total:number}>();
  const cand=await env.DB.prepare("SELECT candidate calon,count(*) jumlah FROM team_choices GROUP BY candidate ORDER BY candidate").all<{calon:string;jumlah:number}>();
  const tps=await env.DB.prepare(`SELECT r.tps_id,r.tps_label label,count(v.record_key) total_pemilih,sum(CASE WHEN c.record_key IS NOT NULL THEN 1 ELSE 0 END) sudah_didata
  FROM tps_reference r LEFT JOIN voters v ON v.tps_id=r.tps_id LEFT JOIN team_choices c ON c.record_key=v.record_key GROUP BY r.tps_id,r.tps_label,r.tps_number ORDER BY r.tps_number`).all<{tps_id:string;label:string;total_pemilih:number;sudah_didata:number}>();
@@ -39,6 +39,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  const path=new URL(req.url).pathname;
  try{
   if(path==="/internal/import/tps"){
+   await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {records?:Array<{tps_id?:string;tps_number?:number;tps_label?:string}>};
    if(!Array.isArray(body.records)||body.records.length>100)return reply(req,env,{error:"invalid_tps_batch"},400);
@@ -63,13 +64,13 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const assigned=await assignedTps(env,session);if(!assigned)return reply(req,env,{error:"TPS penugasan akun Team Pemenangan belum valid."},403);
    if(body.dataset==="dpt_aktif"){
     const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
-    const count=await env.DB.prepare("SELECT count(*) total FROM voters").first<{total:number}>();
+    const count=await env.DB.prepare("SELECT count(*) total FROM voters WHERE tps_id=?").bind(assigned.tps_id).first<{total:number}>();
     const rows=await env.DB.prepare("SELECT record_key,data_json,0 version FROM voters WHERE tps_id=? ORDER BY record_key LIMIT ? OFFSET ?").bind(assigned.tps_id,limit,offset).all<{record_key:string;data_json:string;version:number}>();
     return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({record_key:x.record_key,data:JSON.parse(x.data_json),version:0}))});
    }
    if(body.dataset==="team_pemenangan_data"){
     const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
-    const count=await env.DB.prepare("SELECT count(*) total FROM team_choices").first<{total:number}>();
+    const count=await env.DB.prepare("SELECT count(*) total FROM team_choices WHERE tps_id=?").bind(assigned.tps_id).first<{total:number}>();
     const rows=await env.DB.prepare("SELECT record_key,candidate,tps_id,version FROM team_choices WHERE tps_id=? ORDER BY record_key LIMIT ? OFFSET ?").bind(assigned.tps_id,limit,offset).all<{record_key:string;candidate:string;tps_id:string;version:number}>();
     return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({record_key:x.record_key,data:{calon:x.candidate,simulasi:true,tpsId:x.tps_id},version:x.version}))});
    }
