@@ -42,8 +42,10 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  try{
   if(path==="/internal/import/tps"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
-   const body=JSON.parse(raw) as {records?:Array<{tps_id?:string;tps_number?:number;tps_label?:string}>};
-   if(!Array.isArray(body.records)||body.records.length<1||body.records.length>100)return reply(req,env,{error:"invalid_tps_batch"},400);
+   const body=JSON.parse(raw) as {batch_id?:string;records?:Array<{tps_id?:string;tps_number?:number;tps_label?:string}>};
+   if(!body.batch_id||body.batch_id.length>100||!Array.isArray(body.records)||body.records.length<1||body.records.length>100)return reply(req,env,{error:"invalid_tps_batch"},400);
+   const acquired=await env.DB.prepare("UPDATE import_lock SET batch_id=?,lease_until=unixepoch()+900 WHERE dataset_key=? AND (lease_until<unixepoch() OR batch_id=?)").bind(body.batch_id,"dpt_aktif",body.batch_id).run() as {meta?:{changes?:number}};
+   if(Number(acquired.meta?.changes||0)!==1)return reply(req,env,{error:"import_already_in_progress"},409);
    const records=body.records.map(item=>({id:String(item.tps_id||"").trim(),number:Number(item.tps_number),label:String(item.tps_label||"").trim()}));
    const ids=new Set<string>(),numbers=new Set<number>();
    for(const item of records){if(!item.id||!Number.isInteger(item.number)||item.number<1||!item.label||ids.has(item.id)||numbers.has(item.number))return reply(req,env,{error:"invalid_or_duplicate_tps_record"},400);ids.add(item.id);numbers.add(item.number);}
@@ -57,13 +59,15 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {batch_id?:string;records?:Array<{record_key?:string;data?:Record<string,unknown>}>;complete?:boolean};
    if(!body.batch_id||!Array.isArray(body.records)||body.records.length>500)return reply(req,env,{error:"invalid_import_batch"},400);
+   const renewed=await env.DB.prepare("UPDATE import_lock SET lease_until=unixepoch()+900 WHERE dataset_key=? AND batch_id=? AND lease_until>=unixepoch()").bind("dpt_aktif",body.batch_id).run() as {meta?:{changes?:number}};
+   if(Number(renewed.meta?.changes||0)!==1)return reply(req,env,{error:"import_lock_expired_or_owned_by_another_batch"},409);
    await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
    const tpsRows=await env.DB.prepare("SELECT tps_id,tps_number FROM tps_reference").all<{tps_id:string;tps_number:number}>();const knownTps=new Map(tpsRows.results.map(x=>[x.tps_id,Number(x.tps_number)]));
    const statements:Statement[]=[];let count=0;
    for(const item of body.records){const key=String(item.record_key||"").trim();if(!key||key.length>300||!item.data)continue;const data=safeVoter(item.data);if(knownTps.get(data.tpsId)!==data.tpsNumber)throw new Error("unknown_tps_reference");statements.push(env.DB.prepare(`INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,unixepoch()) ON CONFLICT(record_key) DO UPDATE SET data_json=excluded.data_json,tps_id=excluded.tps_id,import_batch_id=excluded.import_batch_id,updated_at=unixepoch()`).bind(key,JSON.stringify(data),data.tpsId,body.batch_id));count++;}
    for(let i=0;i<statements.length;i+=50)await env.DB.batch(statements.slice(i,i+50));
    await env.DB.prepare("INSERT INTO import_batches(batch_id,received_count,completed,received_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(batch_id) DO UPDATE SET received_count=received_count+excluded.received_count,completed=max(completed,excluded.completed)").bind(body.batch_id,count,body.complete?1:0).run();
-   if(body.complete){await env.DB.prepare("DELETE FROM team_choices WHERE record_key IN (SELECT record_key FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?)").bind(body.batch_id).run();await env.DB.prepare("DELETE FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?").bind(body.batch_id).run();await env.DB.prepare("UPDATE team_choices SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key) WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)").run();await env.DB.prepare("UPDATE dataset_state SET ready=1,updated_at=unixepoch() WHERE dataset_key=?").bind("dpt_aktif").run();await publishSnapshot(env);}
+   if(body.complete){await env.DB.prepare("DELETE FROM team_choices WHERE record_key IN (SELECT record_key FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?)").bind(body.batch_id).run();await env.DB.prepare("DELETE FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?").bind(body.batch_id).run();await env.DB.prepare("UPDATE team_choices SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key) WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)").run();await env.DB.prepare("UPDATE dataset_state SET ready=1,updated_at=unixepoch() WHERE dataset_key=?").bind("dpt_aktif").run();await publishSnapshot(env);await env.DB.prepare("UPDATE import_lock SET batch_id='',lease_until=0 WHERE dataset_key=? AND batch_id=?").bind("dpt_aktif",body.batch_id).run();}
    return reply(req,env,{success:true,received:count,complete:!!body.complete});
   }
   const session=await readSession(req,env);if(!session)return reply(req,env,{error:"unauthorized"},401);
@@ -86,6 +90,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    return reply(req,env,{error:"dataset_not_allowed"},400);
   }
   if(path==="/v1/team/upsert"){
+   const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
    const assigned=await assignedTps(env,session);if(!assigned)return reply(req,env,{error:"TPS penugasan akun Team Pemenangan belum valid."},403);
    const body=await req.json() as {records?:Array<{record_key:string;expected_version:number;data:{calon:string;simulasi:boolean;tpsId:string}}>};
    if(!Array.isArray(body.records)||body.records.length!==1)return reply(req,env,{error:"one_record_per_request_required"},400);
