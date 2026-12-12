@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
     const tpsRecords = tpsRows.map((row) => {
       const data = row.data ?? {};
       const tpsId = String(data.id ?? row.record_key);
-      const rawNumber = String(data.nomor ?? data.noTps ?? data.kode ?? "").replace(/^TPS\\s*/i, "").trim();
+      const rawNumber = String(data.nomor ?? data.noTps ?? data.kode ?? "").replace(/^TPS\s*/i, "").trim();
       const number = Number(rawNumber);
       if (!Number.isSafeInteger(number) || number < 1) throw new Error("invalid_parent_tps_reference");
       const label = String(data.label ?? ("TPS " + String(number).padStart(3, "0")));
