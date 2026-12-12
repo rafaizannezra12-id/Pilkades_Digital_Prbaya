@@ -25,6 +25,23 @@ type Account = {
 const encoder = new TextEncoder();
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
 async function sha256(value: string) { return hex(await crypto.subtle.digest("SHA-256", encoder.encode(value))); }
+async function loginBucketKey(username: string, ip: string) { return sha256("pemenangan-login-v1|" + username + "|" + ip); }
+async function loginRateLimit(env: Env, key: string) {
+  return env.DB.prepare("SELECT failures,blocked_until FROM identity_login_attempts WHERE bucket_key=?")
+    .bind(key).first<{ failures: number; blocked_until: number }>();
+}
+async function recordLoginFailure(env: Env, key: string) {
+  await env.DB.prepare(`INSERT INTO identity_login_attempts(bucket_key,window_started_at,failures,blocked_until)
+    VALUES(?,unixepoch(),1,0)
+    ON CONFLICT(bucket_key) DO UPDATE SET
+      failures=CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-900 THEN 1 ELSE identity_login_attempts.failures+1 END,
+      window_started_at=CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-900 THEN unixepoch() ELSE identity_login_attempts.window_started_at END,
+      blocked_until=CASE WHEN (CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-900 THEN 1 ELSE identity_login_attempts.failures+1 END)>=8 THEN unixepoch()+900 ELSE identity_login_attempts.blocked_until END`)
+    .bind(key).run();
+}
+async function clearLoginFailures(env: Env, key: string) {
+  await env.DB.prepare("DELETE FROM identity_login_attempts WHERE bucket_key=?").bind(key).run();
+}
 function cors(req: Request, env: Env) {
   const origin = req.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
@@ -90,11 +107,28 @@ export default {
         const password = typeof body.password === "string" ? body.password : "";
         const app = body.app === "team" || body.app === "monitor" ? body.app : "";
         if (!/^[a-z0-9._-]{3,40}$/.test(username) || !password || !app) return response(req, env, { error: "credentials_and_app_required" }, 400);
+        const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+        const bucketKey = await loginBucketKey(username, ip);
+        const attempts = await loginRateLimit(env, bucketKey);
+        const blockedUntil = Number(attempts?.blocked_until || 0);
+        if (blockedUntil > Math.floor(Date.now() / 1000)) {
+          const retryAfter = blockedUntil - Math.floor(Date.now() / 1000);
+          const limited = response(req, env, { error: "too_many_login_attempts", retry_after_seconds: retryAfter }, 429);
+          limited.headers.set("Retry-After", String(retryAfter));
+          return limited;
+        }
         const account = await supabaseAccount(env, username);
-        if (!account || normalize(account.status) !== "aktif") return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
+        if (!account || normalize(account.status) !== "aktif") {
+          await recordLoginFailure(env, bucketKey);
+          return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
+        }
         const role = normalize(account.peran);
         if (appForRole(role) !== app) return response(req, env, { error: "role_not_allowed_for_app" }, 403);
-        if (!(await verifyPassword(env, account.id, password))) return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
+        if (!(await verifyPassword(env, account.id, password))) {
+          await recordLoginFailure(env, bucketKey);
+          return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
+        }
+        await clearLoginFailures(env, bucketKey);
         await syncAccount(env, account);
         const token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
         const ttl = 12 * 60 * 60;
