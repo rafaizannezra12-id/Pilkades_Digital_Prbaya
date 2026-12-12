@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     companion object {
         const val LOGIN = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username"
         const val DATA = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-data-sync"
+        const val MEDIA = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-media-storage"
         const val KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
         const val NAVY = 0xFF102C59.toInt()
         const val BLUE = 0xFF3978E8.toInt()
