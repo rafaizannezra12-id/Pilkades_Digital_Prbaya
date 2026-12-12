@@ -276,7 +276,7 @@ Deno.serve(async (req: Request) => {
         const choiceByTps = new Map<string,number>(); const candidateCounts = new Map<string,number>();
         let unselected=0;
         for (const row of choices) { const d=isObject(row.data)?row.data:{}; const id=String(d.tpsId||""); const c=String(d.calon||""); if(id)choiceByTps.set(id,(choiceByTps.get(id)||0)+1); if(c)candidateCounts.set(c,(candidateCounts.get(c)||0)+1); }
-        const tpsIds=new Set([...voterByTps.keys(),...choiceByTps.keys()]);
+        const tpsIds=new Set([...tpsRows.map((row:any)=>{const d=isObject(row.data)?row.data:{};return String(d.id||row.record_key||"");}).filter(Boolean),...voterByTps.keys(),...choiceByTps.keys()]);
         const tps=Array.from(tpsIds).map(id=>{const total=voterByTps.get(id)||0;const done=choiceByTps.get(id)||0;return {id,label:tpsName.get(id)||id,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Math.min(100,done/total*100):0};}).sort((a,b)=>a.label.localeCompare(b.label,"id",{numeric:true}));
         const total=voters.length, selected=choices.length; const petugasRows=actors.data||[];
         const actorWork=new Map<string,{count:number,last:string}>();
