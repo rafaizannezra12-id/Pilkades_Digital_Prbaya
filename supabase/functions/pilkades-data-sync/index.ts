@@ -81,7 +81,9 @@ Deno.serve(async (req: Request) => {
     const mode = String(caller.mode || "").trim().toLowerCase();
     const isCalon = CALON_ROLES.has(role) || LIMITED_ROLES.has(role) || mode === "calon" || mode === "pemantau";
     const isTeamPemenangan = TEAM_ROLES.has(role) || mode === "team-pemenangan";
-    // Hanya akun pemantau khusus yang dibatasi ke endpoint ringkasan/riwayat.\n    // Admin Pusat dan Calon tetap mengikuti kewenangan masing-masing di aplikasi induk.\n    const isMonitor = MONITOR_ROLES.has(role) || mode === "pemantau-pemenangan";
+    // Hanya akun pemantau khusus yang dibatasi ke endpoint ringkasan/riwayat.
+    // Admin Pusat dan Calon tetap mengikuti kewenangan masing-masing di aplikasi induk.
+    const isMonitor = MONITOR_ROLES.has(role) || mode === "pemantau-pemenangan";
     if (!isAdminPanitia && !isKpps && !isCalon && !isTeamPemenangan && !isMonitor) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
