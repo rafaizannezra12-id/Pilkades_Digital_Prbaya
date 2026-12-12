@@ -43,10 +43,15 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(path==="/internal/import/tps"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {records?:Array<{tps_id?:string;tps_number?:number;tps_label?:string}>};
-   if(!Array.isArray(body.records)||body.records.length>100)return reply(req,env,{error:"invalid_tps_batch"},400);
+   if(!Array.isArray(body.records)||body.records.length<1||body.records.length>100)return reply(req,env,{error:"invalid_tps_batch"},400);
+   const records=body.records.map(item=>({id:String(item.tps_id||"").trim(),number:Number(item.tps_number),label:String(item.tps_label||"").trim()}));
+   const ids=new Set<string>(),numbers=new Set<number>();
+   for(const item of records){if(!item.id||!Number.isInteger(item.number)||item.number<1||!item.label||ids.has(item.id)||numbers.has(item.number))return reply(req,env,{error:"invalid_or_duplicate_tps_record"},400);ids.add(item.id);numbers.add(item.number);}
    await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
-   for(const item of body.records){const id=String(item.tps_id||"").trim(),number=Number(item.tps_number),label=String(item.tps_label||"").trim();if(!id||!Number.isInteger(number)||number<1||!label)return reply(req,env,{error:"invalid_tps_record"},400);await env.DB.prepare("INSERT INTO tps_reference(tps_id,tps_number,tps_label) VALUES(?,?,?) ON CONFLICT(tps_id) DO UPDATE SET tps_number=excluded.tps_number,tps_label=excluded.tps_label").bind(id,number,label).run();}
-   return reply(req,env,{success:true,received:body.records.length});
+   const statements:Statement[]=[env.DB.prepare("DELETE FROM tps_reference")];
+   for(const item of records)statements.push(env.DB.prepare("INSERT INTO tps_reference(tps_id,tps_number,tps_label) VALUES(?,?,?)").bind(item.id,item.number,item.label));
+   await env.DB.batch(statements);
+   return reply(req,env,{success:true,received:records.length});
   }
   if(path==="/internal/import/voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
