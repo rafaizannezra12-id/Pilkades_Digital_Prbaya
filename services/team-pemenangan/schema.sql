@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS voters (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS voters_tps ON voters(tps_id);
+CREATE INDEX IF NOT EXISTS voters_import_batch ON voters(import_batch_id);
 CREATE INDEX IF NOT EXISTS voters_name ON voters(json_extract(data_json,'$.nama'));
 
 CREATE TABLE IF NOT EXISTS team_choices (
