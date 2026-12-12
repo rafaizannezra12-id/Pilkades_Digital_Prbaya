@@ -12,10 +12,11 @@ const DATASETS = new Set([
 // Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
 const ALLOWED_ROLES = new Set(["admin pusat", "admin"]);
 const LIMITED_ROLES = new Set(["calon kepala desa", "pemantau"]);
-const LIMITED_ROLE_DATASETS = new Set(["dpt_aktif", "dptb", "quick_count", "dpt_koreksi", "dpt_jurnal", "dpt_riwayat"]);
+const LIMITED_ROLE_DATASETS = new Set(["daftar_tps", "dpt_aktif", "dptb", "data_calon", "quick_count", "dpt_koreksi"]);
+const LIMITED_ROLE_WRITE_DATASETS = new Set(["dptb", "quick_count", "dpt_koreksi"]);
 const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]);
 const CALON_ROLES = new Set(["calon", "calon kepala desa", "calon kades"]);
-const CALON_READ_ONLY_DATASETS = new Set(["daftar_tps", "dpt_aktif", "dptb", "data_calon", "quick_count", "app_config"]);
+
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_BATCH = 200;
 
@@ -85,7 +86,8 @@ Deno.serve(async (req: Request) => {
     const isAdminPanitia = ALLOWED_ROLES.has(role);
     const isAdminPusat = role === "admin pusat";
     const isKpps = KPPS_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "kpps";
-    const isCalon = CALON_ROLES.has(role) || LIMITED_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "calon";
+    const mode = String(caller.mode || "").trim().toLowerCase();
+    const isCalon = CALON_ROLES.has(role) || LIMITED_ROLES.has(role) || mode === "calon" || mode === "pemantau";
     if (!isAdminPanitia && !isKpps && !isCalon) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
@@ -135,7 +137,7 @@ Deno.serve(async (req: Request) => {
       if (!new Set(["dashboard_view", "heartbeat"]).has(eventType)) {
         return reply({ error: "Jenis aktivitas tidak diizinkan." }, 400);
       }
-      if (!isAdminPanitia && !isKpps) return reply({ error: "Akses pencatatan aktivitas tidak diizinkan." }, 403);
+      if (!isAdminPanitia && !isKpps && !isCalon) return reply({ error: "Akses pencatatan aktivitas tidak diizinkan." }, 403);
       const eventData = {
         event_type: eventType,
         page: isKpps ? "Dashboard KPPS" : "Dashboard Monitoring",
@@ -250,8 +252,8 @@ Deno.serve(async (req: Request) => {
     }
     const dataset = String(body.dataset || "");
     if (!DATASETS.has(dataset)) return reply({ error: "Dataset tidak dikenal." }, 400);
-    if (isCalon && !CALON_READ_ONLY_DATASETS.has(dataset)) {
-      return reply({ error: "Dataset ini tidak tersedia untuk akun calon." }, 403);
+    if (isCalon && !LIMITED_ROLE_DATASETS.has(dataset)) {
+      return reply({ error: "Dataset ini termasuk Master Data atau Administrasi Sistem dan tidak tersedia untuk akun ini." }, 403);
     }
 
     // KPPS hanya boleh mengakses DPT/DPTb milik TPS yang ditetapkan pada profilnya.
@@ -323,6 +325,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "upsert" || action === "delete") {
+      if (isCalon && (!LIMITED_ROLE_WRITE_DATASETS.has(dataset) || action === "delete")) {
+        return reply({ error: "Akun Calon Kepala Desa dan Pemantau hanya dapat melakukan perubahan operasional yang diizinkan; penghapusan dan perubahan master tidak diperbolehkan." }, 403);
+      }
       if (isKpps && (dataset === "daftar_tps" || dataset === "data_calon")) return reply({ error: "KPPS hanya dapat membaca master TPS dan master calon." }, 403);
       const records = body.records;
       if (!Array.isArray(records) || records.length < 1 || records.length > MAX_BATCH) {
