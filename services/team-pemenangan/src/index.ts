@@ -49,7 +49,10 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    for(const item of records){if(!item.id||!Number.isInteger(item.number)||item.number<1||!item.label||ids.has(item.id)||numbers.has(item.number))return reply(req,env,{error:"invalid_or_duplicate_tps_record"},400);ids.add(item.id);numbers.add(item.number);}
    const acquired=await env.DB.prepare("UPDATE import_lock SET batch_id=?,lease_until=unixepoch()+900 WHERE dataset_key=? AND (lease_until<unixepoch() OR batch_id=?)").bind(body.batch_id,"dpt_aktif",body.batch_id).run() as {meta?:{changes?:number}};
    if(Number(acquired.meta?.changes||0)!==1)return reply(req,env,{error:"import_already_in_progress"},409);
-   const statements:Statement[]=[env.DB.prepare("DELETE FROM tps_import_staging WHERE batch_id=?").bind(body.batch_id)];
+   const statements:Statement[]=[
+    env.DB.prepare("DELETE FROM voter_import_staging"),
+    env.DB.prepare("DELETE FROM tps_import_staging")
+   ];
    for(const item of records)statements.push(env.DB.prepare("INSERT INTO tps_import_staging(batch_id,tps_id,tps_number,tps_label) VALUES(?,?,?,?)").bind(body.batch_id,item.id,item.number,item.label));
    await env.DB.batch(statements);
    return reply(req,env,{success:true,received:records.length});
