@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private var query = ""
     private var attendanceStatus = "Semua"
     private var attendancePage = 1
+    private var recapFilter = "Semua TPS"
     private val attendanceSearchHandler = Handler(Looper.getMainLooper())
     private var attendanceSearchTask: Runnable? = null
     private var statusRealtime = "Menghubungkan..."
@@ -525,7 +526,18 @@ class MainActivity : Activity() {
         status(v)
         v.addView(txt("Rekap Perhitungan Suara",21f,NAVY,true))
         v.addView(txt("Rincian hasil masing-masing TPS",12f,MUTED),gap(3,12))
-        tps.sortedBy { number(data(it), it.optString("record_key")) }.forEach { r ->
+
+        data class RecapItem(
+            val source: JSONObject,
+            val id: String,
+            val label: String,
+            val hasil: JSONObject,
+            val hadir: Int,
+            val total: Int,
+            val selisih: Int
+        )
+
+        val items = tps.sortedBy { number(data(it), it.optString("record_key")) }.map { r ->
             val d = data(r)
             val id = d.optString("id").ifBlank { r.optString("record_key") }
             val row = quick.firstOrNull {
@@ -539,13 +551,87 @@ class MainActivity : Activity() {
             val total = calon.indices.sumOf {
                 h.optInt(String.format(Locale.US, "%02d", it + 1), 0)
             } + h.optInt("TIDAK_SAH", 0)
-            // Positif berarti suara tercatat melebihi pemilih hadir.
-            val selisih = total - hadir
-            val c = card()
             val nomor = number(d, r.optString("record_key"))
             val label = if (nomor != 9999) String.format(Locale.US, "TPS %03d", nomor)
                 else d.optString("label").ifBlank { d.optString("nama", "TPS") }
-            c.addView(txt(label,16f,NAVY,true))
+            RecapItem(d, id, label, h, hadir, total, total - hadir)
+        }
+
+        val totalTercatat = items.sumOf { it.total }
+        val totalHadir = items.sumOf { it.hadir }
+        val selisihTotal = totalTercatat - totalHadir
+        fun selisihText(value: Int): String = when {
+            value > 0 -> "+$value"
+            value < 0 -> value.toString()
+            else -> "0"
+        }
+        val summaryCard = card()
+        fun summaryRow(label: String, value: String, color: Int = NAVY, bold: Boolean = false) {
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            line.addView(txt(label, 12f, color, bold), LinearLayout.LayoutParams(0, -2, 1f))
+            line.addView(txt(":", 12f, color, bold), LinearLayout.LayoutParams(dp(12), -2))
+            line.addView(txt(value, 12f, color, bold), LinearLayout.LayoutParams(-2, -2))
+            summaryCard.addView(line, gap(4))
+        }
+
+        summaryRow("Total Suara Tercatat", "$totalTercatat suara", BLUE, true)
+        summaryRow("Total Pemilih Hadir", "$totalHadir orang", GREEN, true)
+
+        val filterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        filterRow.addView(txt("Selisih", 12f, NAVY, true), LinearLayout.LayoutParams(0, -2, 1f))
+        filterRow.addView(txt(":", 12f, NAVY, true), LinearLayout.LayoutParams(dp(12), -2))
+        filterRow.addView(txt(selisihText(selisihTotal), 14f,
+            if (selisihTotal > 0) RED else NAVY, true), LinearLayout.LayoutParams(-2, -2))
+        val filter = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_item,
+                listOf("Semua TPS", "0 / −", "+")
+            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            setSelection(listOf("Semua TPS", "0 / −", "+").indexOf(recapFilter).coerceAtLeast(0))
+            layoutParams = LinearLayout.LayoutParams(dp(132), dp(42)).apply {
+                leftMargin = dp(8)
+            }
+        }
+        filterRow.addView(filter)
+        summaryCard.addView(filterRow, gap(5))
+        v.addView(summaryCard, gap(0, 10))
+
+        filter.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                val selected = listOf("Semua TPS", "0 / −", "+")[position]
+                if (selected != recapFilter) {
+                    recapFilter = selected
+                    v.removeAllViews()
+                    recap(v)
+                }
+            }
+        }
+
+        val visibleItems = when (recapFilter) {
+            "0 / −" -> items.filter { it.selisih <= 0 }
+            "+" -> items.filter { it.selisih > 0 }
+            else -> items
+        }
+        if (visibleItems.isEmpty()) {
+            v.addView(txt("Tidak ada TPS yang sesuai dengan filter selisih ini.", 12f, MUTED),
+                gap(8, 8))
+        }
+        visibleItems.forEach { item ->
+            val c = card()
+            c.addView(txt(item.label,16f,NAVY,true))
 
             fun recapRow(labelText:String, valueText:String, color:Int = NAVY, bold:Boolean = false) {
                 val line = LinearLayout(this).apply {
@@ -559,21 +645,18 @@ class MainActivity : Activity() {
             }
             calon.forEachIndexed { i, ca ->
                 val key = String.format(Locale.US,"%02d",i+1)
-                recapRow(key + " • " + data(ca).optString("nama","Calon"), h.optInt(key,0).toString() + " suara")
+                recapRow(key + " • " + data(ca).optString("nama","Calon"),
+                    item.hasil.optInt(key,0).toString() + " suara")
             }
-            recapRow("Tidak Sah",h.optInt("TIDAK_SAH",0).toString() + " suara",MUTED)
+            recapRow("Tidak Sah",item.hasil.optInt("TIDAK_SAH",0).toString() + " suara",MUTED)
             c.addView(View(this).apply { setBackgroundColor(0xFFE2E8F0.toInt()) },
                 LinearLayout.LayoutParams(-1,dp(1)).apply { topMargin=dp(9); bottomMargin=dp(5) })
-            recapRow("Pemilih Hadir",hadir.toString() + " orang",GREEN,true)
+            recapRow("Pemilih Hadir",item.hadir.toString() + " orang",GREEN,true)
             c.addView(View(this).apply { setBackgroundColor(0xFFE2E8F0.toInt()) },
                 LinearLayout.LayoutParams(-1,dp(1)).apply { topMargin=dp(9); bottomMargin=dp(5) })
-            recapRow("Total Suara Tercatat",total.toString() + " suara",BLUE,true)
-            val selisihText = when {
-                selisih > 0 -> "+$selisih"
-                selisih < 0 -> selisih.toString()
-                else -> "0"
-            }
-            recapRow("Selisih",selisihText,if (selisih > 0) RED else NAVY,true)
+            recapRow("Total Suara Tercatat",item.total.toString() + " suara",BLUE,true)
+            recapRow("Selisih",selisihText(item.selisih),
+                if (item.selisih > 0) RED else NAVY,true)
             v.addView(c,gap(0,9))
         }
     }
