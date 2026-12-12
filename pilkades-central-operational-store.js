@@ -218,22 +218,24 @@
   }
   async function initializeOnce(user, tokenNow, generation) {
     if (!api) throw new Error("Modul Supabase belum dimuat.");
-    var mode = String(user && user.mode || "").toLowerCase();
-    var role = String(user && user.peran || "").trim().toLowerCase();
+    var mode = String(user && user.mode || "").trim().toLowerCase();
+    var role = String(user && user.peran || "").trim().toLowerCase().replace(/\\s+/g, " ");
     var isKpps = mode === "kpps" || ["kpps", "ketua kpps", "petugas rekap / quick count"].indexOf(role) >= 0;
+    var isLimitedRole = ["calon kepala desa", "calon", "calon kades", "pemantau"].indexOf(role) >= 0 ||
+      mode === "calon" || mode === "pemantau";
     var results = await Promise.all([
       api.listAll("daftar_tps", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dptb", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 500, sessionToken: tokenNow }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 500, sessionToken: tokenNow }),
-      isKpps ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500, sessionToken: tokenNow }),
+      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 500, sessionToken: tokenNow }),
+      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 500, sessionToken: tokenNow }),
+      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("quick_count", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dpt_koreksi", { pageSize: 500, sessionToken: tokenNow }),
-      isKpps ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 500, sessionToken: tokenNow }),
+      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 500, sessionToken: tokenNow }),
       isKpps
         ? api.request({ action: "assignment" }, tokenNow)
-        : api.get("penugasan_petugas", "current", { sessionToken: tokenNow })
+        : isLimitedRole ? Promise.resolve(null) : api.get("penugasan_petugas", "current", { sessionToken: tokenNow })
     ]);
     if (generation !== initializationGeneration || readSessionToken() !== tokenNow) {
       throw new Error("Sesi petugas berubah saat data dimuat. Silakan buka ulang aplikasi.");
