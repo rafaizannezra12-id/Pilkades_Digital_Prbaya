@@ -9,6 +9,8 @@ do $$ declare v_definition text; v_updated text; begin
   execute v_updated;
  end if;
 end $$;
+create unique index if not exists pilkades_dptb_pending_nik_unique_idx on public.pilkades_operational_data ((data->>'nik')) where dataset_key='dptb_pengajuan' and is_deleted=false and data->>'statusPersetujuan'='Menunggu Persetujuan';
+
 create or replace function public.pilkades_dptb_review(p_request_key text, p_actor text, p_approved boolean, p_note text default '') returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_request public.pilkades_operational_data%rowtype; v_official_data jsonb; v_next_status text; v_decided jsonb;
 begin
@@ -17,6 +19,7 @@ begin
  if not found or v_request.is_deleted then raise exception 'Pengajuan DPTb tidak ditemukan'; end if;
  if coalesce(v_request.data->>'statusPersetujuan','') <> 'Menunggu Persetujuan' then raise exception 'Pengajuan DPTb sudah diproses'; end if;
  v_next_status := case when p_approved then 'Disetujui' else 'Ditolak' end;
+ perform pg_advisory_xact_lock(hashtext(v_request.data->>'nik'));
  if p_approved then
   if exists(select 1 from public.pilkades_operational_data where dataset_key in ('dpt_aktif','dptb') and is_deleted=false and data->>'nik'=v_request.data->>'nik') then raise exception 'NIK sudah tercatat pada DPT atau DPTb resmi'; end if;
   v_official_data := v_request.data || jsonb_build_object('statusPersetujuan','Disetujui','waktuDisetujui',now(),'disetujuiOleh',p_actor);
