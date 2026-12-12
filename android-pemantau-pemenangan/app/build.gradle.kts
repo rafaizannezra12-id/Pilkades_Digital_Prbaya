@@ -1,6 +1,6 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://pemenangan-identity.example.workers.dev").get()
-val appApiUrl = providers.gradleProperty("MONITOR_API_URL").orElse("https://pilkades-monitor-pemenangan-api.example.workers.dev").get()
+val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev").get()
+val appApiUrl = providers.gradleProperty("MONITOR_API_URL").orElse("https://pilkades-monitor-pemenangan-api.rafaizannezra12.workers.dev").get()
 android {
     namespace = "id.pilkades.pringgabaya.pemantaupemenangan"
     compileSdk = 35
