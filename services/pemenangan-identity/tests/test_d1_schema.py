@@ -34,7 +34,7 @@ class IdentityD1SchemaTests(unittest.TestCase):
         names = {r["name"] for r in self.db.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
         )}
-        self.assertEqual(names, {"identity_accounts", "identity_sessions", "identity_events"})
+        self.assertEqual(names, {"identity_accounts", "identity_sessions", "identity_events", "identity_login_attempts"})
 
     def test_username_is_case_insensitive_unique(self):
         self.add_account()
