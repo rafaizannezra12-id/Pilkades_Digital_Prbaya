@@ -36,6 +36,7 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         self.assertIn("tps_reference", team)
         self.assertIn("voters", team)
         self.assertIn("team_choices", team)
+        self.assertIn("team_summary", team)
         self.assertIn("monitor_snapshots", monitor)
         self.assertIn("monitor_activity", monitor)
         self.assertFalse({"voters", "team_choices", "monitor_activity"} & identity)
@@ -52,6 +53,20 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
                           VALUES(?,?,?,?,?,?,1)""", ("DPT-2", "06", "TPS 001", "PTG-1", "Petugas", 1))
+
+    def test_team_choice_version_write_is_atomic(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
+                   ("DPT-1", '{"nama":"Pemilih"}', "tps-a"))
+        sql = """INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                 VALUES(?,?,?,?,?,?,1)
+                 ON CONFLICT(record_key) DO UPDATE SET candidate=excluded.candidate,version=excluded.version
+                 WHERE team_choices.version=?"""
+        first = db.execute(sql, ("DPT-1", "01", "tps-a", "PTG-1", "Petugas", 1, 0))
+        second = db.execute(sql, ("DPT-1", "02", "tps-a", "PTG-2", "Petugas 2", 1, 0))
+        self.assertEqual(first.rowcount, 1)
+        self.assertEqual(second.rowcount, 0)
+        self.assertEqual(db.execute("SELECT candidate,version FROM team_choices").fetchone(), ("01", 1))
 
     def test_team_queries_can_be_scoped_to_assigned_tps(self):
         db = self.dbs["team"]
