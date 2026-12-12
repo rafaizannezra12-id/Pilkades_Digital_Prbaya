@@ -522,16 +522,59 @@ class MainActivity : Activity() {
         }
     }
     private fun recap(v:LinearLayout) {
-        status(v); v.addView(txt("Rekap Perhitungan Suara",21f,NAVY,true)); v.addView(txt("Rincian hasil masing-masing TPS",12f,MUTED),gap(3,12))
-        tps.sortedBy{number(data(it))}.forEach{r->
-            val d=data(r); val id=d.optString("id",r.optString("record_key"))
-            val row=quick.firstOrNull{data(it).optString("tpsId")==id||it.optString("record_key")==id}
-            val h=data(row?:JSONObject()).optJSONObject("hasil")?:JSONObject()
-            val c=card(); c.addView(txt(d.optString("label",d.optString("nama")),16f,NAVY,true))
-            calon.forEachIndexed{i,ca->val key=String.format(Locale.US,"%02d",i+1);c.addView(txt(key+" • "+data(ca).optString("nama","Calon")+" : "+h.optInt(key,0)+" suara",12f),gap(4))}
-            c.addView(txt("Tidak sah: "+h.optInt("TIDAK_SAH",0),11f,MUTED),gap(5))
-            val sum=calon.indices.sumOf{h.optInt(String.format(Locale.US,"%02d",it+1),0)}+h.optInt("TIDAK_SAH",0)
-            c.addView(txt("Total tercatat: $sum",12f,BLUE,true),gap(4));v.addView(c,gap(0,9))
+        status(v)
+        v.addView(txt("Rekap Perhitungan Suara",21f,NAVY,true))
+        v.addView(txt("Rincian hasil masing-masing TPS",12f,MUTED),gap(3,12))
+        tps.sortedBy { number(data(it), it.optString("record_key")) }.forEach { r ->
+            val d = data(r)
+            val id = d.optString("id").ifBlank { r.optString("record_key") }
+            val row = quick.firstOrNull {
+                data(it).optString("tpsId") == id || it.optString("record_key") == id
+            }
+            val h = data(row ?: JSONObject()).optJSONObject("hasil") ?: JSONObject()
+            val hadir = (dpt + dptb).count {
+                data(it).optString("tpsId") == id &&
+                    data(it).optString("absensi").equals("Hadir", true)
+            }
+            val total = calon.indices.sumOf {
+                h.optInt(String.format(Locale.US, "%02d", it + 1), 0)
+            } + h.optInt("TIDAK_SAH", 0)
+            // Positif berarti suara tercatat melebihi pemilih hadir.
+            val selisih = total - hadir
+            val c = card()
+            val nomor = number(d, r.optString("record_key"))
+            val label = if (nomor != 9999) String.format(Locale.US, "TPS %03d", nomor)
+                else d.optString("label").ifBlank { d.optString("nama", "TPS") }
+            c.addView(txt(label,16f,NAVY,true))
+
+            fun recapRow(labelText:String, valueText:String, color:Int = NAVY, bold:Boolean = false) {
+                val line = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                line.addView(txt(labelText,12f,color,bold), LinearLayout.LayoutParams(dp(126),-2))
+                line.addView(txt(":",12f,color,bold), LinearLayout.LayoutParams(dp(12),-2))
+                line.addView(txt(valueText,12f,color,bold), LinearLayout.LayoutParams(0,-2,1f))
+                c.addView(line,gap(4))
+            }
+            calon.forEachIndexed { i, ca ->
+                val key = String.format(Locale.US,"%02d",i+1)
+                recapRow(key + " • " + data(ca).optString("nama","Calon"), h.optInt(key,0).toString() + " suara")
+            }
+            recapRow("Tidak Sah",h.optInt("TIDAK_SAH",0).toString() + " suara",MUTED)
+            c.addView(View(this).apply { setBackgroundColor(0xFFE2E8F0.toInt()) },
+                LinearLayout.LayoutParams(-1,dp(1)).apply { topMargin=dp(9); bottomMargin=dp(5) })
+            recapRow("Pemilih Hadir",hadir.toString() + " orang",GREEN,true)
+            c.addView(View(this).apply { setBackgroundColor(0xFFE2E8F0.toInt()) },
+                LinearLayout.LayoutParams(-1,dp(1)).apply { topMargin=dp(9); bottomMargin=dp(5) })
+            recapRow("Total Suara Tercatat",total.toString() + " suara",BLUE,true)
+            val selisihText = when {
+                selisih > 0 -> "+$selisih"
+                selisih < 0 -> selisih.toString()
+                else -> "0"
+            }
+            recapRow("Selisih",selisihText,if (selisih > 0) RED else NAVY,true)
+            v.addView(c,gap(0,9))
         }
     }
     private fun totalVotes(v:LinearLayout) {
