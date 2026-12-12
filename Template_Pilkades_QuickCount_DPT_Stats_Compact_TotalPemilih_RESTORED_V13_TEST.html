@@ -9965,9 +9965,10 @@ async function handlePageSave(pageKey, shouldClose){
       const oldItem = flt.editId ? list.find(function (a) { return a.id === flt.editId; }) : null;
       const passVal = (((document.getElementById("fPass") && document.getElementById("fPass").value) || "")).trim();
       const peranVal = (document.getElementById("fPeran") && document.getElementById("fPeran").value) || "Admin";
-      const isTeamPemenangan = /tim pemenangan/i.test(peranVal);
+      const isMonitorAccount = /koordinator team pemenangan/i.test(peranVal);
+      const isTeamPemenangan = /tim pemenangan/i.test(peranVal) && !isMonitorAccount;
       const isKppsAccount = !isTeamPemenangan && /kpps|quick count/i.test(peranVal);
-      const isTpsAssignment = isKppsAccount || isTeamPemenangan;
+      const isTpsAssignment = !isMonitorAccount && (isKppsAccount || isTeamPemenangan);
       const wilVal = isMonitorAccount ? "Seluruh TPS" : (isTpsAssignment ? (((document.getElementById("fWilTps") && document.getElementById("fWilTps").value) || "")).trim() : (((document.getElementById("fWil") && document.getElementById("fWil").value) || "TPS 001")).trim());
       if (isTpsAssignment && !wilVal) { alert("Pilih TPS penugasan akun."); b.disabled = false; return; }
       if (!oldItem && !passVal) { alert("Password wajib diisi untuk akun baru."); b.disabled = false; return; }
@@ -9981,7 +9982,8 @@ async function handlePageSave(pageKey, shouldClose){
   }, false);
   document.addEventListener("change", function (ev) {
     if (!ev.target || ev.target.id !== "fPeran") return;
-    const isMonitor = /koordinator team pemenangan/i.test(ev.target.value);\n    const isKpps = !isMonitor && /kpps|quick count|tim pemenangan/i.test(ev.target.value);
+    const isMonitor = /koordinator team pemenangan/i.test(ev.target.value);
+    const isKpps = !isMonitor && /kpps|quick count|tim pemenangan/i.test(ev.target.value);
     const wilInput = document.getElementById("fWil");
     const wilSelect = document.getElementById("fWilTps");
     if (wilInput) wilInput.style.display = isKpps ? "none" : "block";
