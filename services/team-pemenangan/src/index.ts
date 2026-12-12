@@ -39,10 +39,10 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  const path=new URL(req.url).pathname;
  try{
   if(path==="/internal/import/tps"){
-   await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {records?:Array<{tps_id?:string;tps_number?:number;tps_label?:string}>};
    if(!Array.isArray(body.records)||body.records.length>100)return reply(req,env,{error:"invalid_tps_batch"},400);
+   await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
    for(const item of body.records){const id=String(item.tps_id||"").trim(),number=Number(item.tps_number),label=String(item.tps_label||"").trim();if(!id||!Number.isInteger(number)||number<1||!label)return reply(req,env,{error:"invalid_tps_record"},400);await env.DB.prepare("INSERT INTO tps_reference(tps_id,tps_number,tps_label) VALUES(?,?,?) ON CONFLICT(tps_id) DO UPDATE SET tps_number=excluded.tps_number,tps_label=excluded.tps_label").bind(id,number,label).run();}
    return reply(req,env,{success:true,received:body.records.length});
   }
