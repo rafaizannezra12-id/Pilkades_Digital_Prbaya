@@ -1,0 +1,73 @@
+name: Diagnose Team Pemenangan Import Lock
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: team-pemenangan-import-lock-diagnostics
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Validate Cloudflare credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "${CLOUDFLARE_ACCOUNT_ID:-}" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Verify Cloudflare account
+        run: wrangler whoami
+
+      - name: Read Team D1 import lock and snapshot counts
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_NAME="pilkades-team-pemenangan"
+          DB_LIST="$(wrangler d1 list --json)"
+          DB_ID="$(printf '%s' "$DB_LIST" | jq -r --arg name "$DB_NAME" '.[] | select(.name == $name) | .uuid' | head -n1)"
+          if [[ -z "$DB_ID" || "$DB_ID" == "null" ]]; then
+            echo "::error::Existing Team D1 database not found; no replacement will be created."
+            exit 1
+          fi
+          SQL="
+          SELECT
+            l.dataset_key,
+            l.batch_id AS lock_batch_id,
+            l.lease_until,
+            unixepoch() AS checked_at,
+            CASE WHEN l.lease_until >= unixepoch() THEN l.lease_until - unixepoch() ELSE 0 END AS lease_seconds_remaining,
+            COALESCE(b.expected_count, 0) AS batch_expected_voters,
+            COALESCE(b.received_count, 0) AS batch_received_voters,
+            COALESCE((SELECT COUNT(*) FROM voter_import_staging s WHERE s.batch_id = l.batch_id), 0) AS staged_voters,
+            COALESCE((SELECT COUNT(*) FROM tps_import_staging t WHERE t.batch_id = l.batch_id), 0) AS staged_tps,
+            (SELECT COUNT(*) FROM voters) AS live_voters,
+            (SELECT COUNT(*) FROM tps_reference) AS live_tps
+          FROM import_lock l
+          LEFT JOIN import_batches b ON b.batch_id = l.batch_id
+          WHERE l.dataset_key = 'dpt_aktif';
+          "
+          wrangler d1 execute "$DB_NAME" --remote --command "$SQL" --json | tee /tmp/team-import-lock-diagnostic.json
+          {
+            echo "## Team Pemenangan import-lock diagnosis"
+            echo "- Read-only query against the existing Team D1 database."
+            echo "- No lock, staging rows, voter rows, or TPS rows were modified."
+            echo "### Query result"
+            cat /tmp/team-import-lock-diagnostic.json
+          } >> "$GITHUB_STEP_SUMMARY"
