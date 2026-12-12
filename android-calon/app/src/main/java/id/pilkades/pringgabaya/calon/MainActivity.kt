@@ -225,10 +225,10 @@ class MainActivity : Activity() {
             override fun run() {
                 if (!activityVisible || root == null) return
                 if (!busy && System.currentTimeMillis() - lastLoad >= 28000L) load()
-                refreshHandler.postDelayed(this, 30000L)
+                refreshHandler.postDelayed(this, 60000L)
             }
         }
-        refreshHandler.postDelayed(refreshTask!!, 30000L)
+        refreshHandler.postDelayed(refreshTask!!, 60000L)
     }
 
     private fun refreshNow() {
