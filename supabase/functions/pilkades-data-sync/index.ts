@@ -17,7 +17,7 @@ const LIMITED_ROLE_DATASETS = new Set(["daftar_tps", "dpt_aktif", "dptb", "data_
 const LIMITED_ROLE_WRITE_DATASETS = new Set(["dptb", "quick_count", "dpt_koreksi"]);
 const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]);
 const CALON_ROLES = new Set(["calon", "calon kepala desa", "calon kades"]);
-const TEAM_ROLES = new Set(["tim pemenangan"]);
+const TEAM_ROLES = new Set(["tim pemenangan"]);\nconst MONITOR_ROLES = new Set(["koordinator team pemenangan"]);
 const TEAM_DATASETS = new Set(["dpt_aktif", "team_pemenangan_data"]);
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -79,13 +79,13 @@ Deno.serve(async (req: Request) => {
     const isKpps = KPPS_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "kpps";
     const mode = String(caller.mode || "").trim().toLowerCase();
     const isCalon = CALON_ROLES.has(role) || LIMITED_ROLES.has(role) || mode === "calon" || mode === "pemantau";
-    const isTeamPemenangan = TEAM_ROLES.has(role) || mode === "team-pemenangan";
-    if (!isAdminPanitia && !isKpps && !isCalon && !isTeamPemenangan) {
+    const isTeamPemenangan = TEAM_ROLES.has(role) || mode === "team-pemenangan";\n    const isMonitor = role === "admin pusat" || role === "calon kepala desa" || MONITOR_ROLES.has(role) || mode === "pemantau-pemenangan";
+    if (!isAdminPanitia && !isKpps && !isCalon && !isTeamPemenangan && !isMonitor) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
 
     const action = String(body.action || "");
-    if (isTeamPemenangan && !TEAM_DATASETS.has(String(body.dataset || "")) && !new Set(["event"]).has(action)) {
+    if (isMonitor && !new Set(["monitor_summary","monitor_activity"]).has(action)) {\n      return reply({ error: "Akun pemantau hanya dapat membaca ringkasan dan riwayat pemantauan." }, 403);\n    }\n    if (isMonitor && new Set(["upsert","delete","dptb_submit","dptb_review","dptb_pending_list"]).has(action)) {\n      return reply({ error: "Aplikasi Pemantau Pemenangan bersifat read-only." }, 403);\n    }\n    if (isTeamPemenangan && !TEAM_DATASETS.has(String(body.dataset || "")) && !new Set(["event"]).has(action)) {
       return reply({ error: "Akun Tim Pemenangan hanya dapat mengakses data pemilih dan hasil pendataan tim." }, 403);
     }
     if (isTeamPemenangan && action === "delete") {
@@ -247,6 +247,59 @@ Deno.serve(async (req: Request) => {
         limit,
         offset,
       });
+    }
+    if (action === "monitor_summary") {
+      if (!isMonitor) return reply({ error: "Akses pemantauan tidak diizinkan." }, 403);
+      const readAll = async (dataset: string) => {
+        const rows: any[] = []; let from = 0; const pageSize = 1000;
+        while (true) {
+          const { data, error } = await db.from("pilkades_operational_data")
+            .select("record_key,data,updated_at,updated_by").eq("dataset_key", dataset)
+            .eq("is_deleted", false).order("record_key", { ascending: true }).range(from, from + pageSize - 1);
+          if (error) throw error;
+          rows.push(...(data || [])); if (!data || data.length < pageSize) break; from += pageSize;
+        }
+        return rows;
+      };
+      try {
+        const [voters, choices, tpsRows, actors, audits] = await Promise.all([
+          readAll("dpt_aktif"), readAll("team_pemenangan_data"), readAll("daftar_tps"),
+          db.from("petugas").select("id,nama,username,peran,mode,wilayah,status").eq("status","Aktif"),
+          db.from("pilkades_operational_data_audit").select("record_key,action,changed_by,changed_at,new_data,old_data")
+            .eq("dataset_key","team_pemenangan_data").order("changed_at",{ascending:false}).limit(10000)
+        ]);
+        if (actors.error) throw actors.error; if (audits.error) throw audits.error;
+        const tpsName = new Map<string,string>();
+        for (const row of tpsRows) { const d=isObject(row.data)?row.data:{}; tpsName.set(String(d.id||row.record_key),String(d.nomor||d.noTps||d.kode||row.record_key)); }
+        const voterByTps = new Map<string,number>();
+        for (const row of voters) { const d=isObject(row.data)?row.data:{}; const id=String(d.tpsId||""); if(id)voterByTps.set(id,(voterByTps.get(id)||0)+1); }
+        const choiceByTps = new Map<string,number>(); const candidateCounts = new Map<string,number>();
+        let unselected=0;
+        for (const row of choices) { const d=isObject(row.data)?row.data:{}; const id=String(d.tpsId||""); const c=String(d.calon||""); if(id)choiceByTps.set(id,(choiceByTps.get(id)||0)+1); if(c)candidateCounts.set(c,(candidateCounts.get(c)||0)+1); }
+        const tpsIds=new Set([...tpsRows.map((row:any)=>{const d=isObject(row.data)?row.data:{};return String(d.id||row.record_key||"");}).filter(Boolean),...voterByTps.keys(),...choiceByTps.keys()]);
+        const tps=Array.from(tpsIds).map(id=>{const total=voterByTps.get(id)||0;const done=choiceByTps.get(id)||0;return {id,label:tpsName.get(id)||id,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Math.min(100,done/total*100):0};}).sort((a,b)=>a.label.localeCompare(b.label,"id",{numeric:true}));
+        const total=voters.length, selected=choices.length; const petugasRows=actors.data||[];
+        const actorWork=new Map<string,{count:number,last:string}>();
+        for(const a of audits.data||[]){const id=String(a.changed_by||"");if(!id)continue;const v=actorWork.get(id)||{count:0,last:String(a.changed_at||"")};v.count++;if(!v.last||String(a.changed_at)>v.last)v.last=String(a.changed_at||"");actorWork.set(id,v);}
+        const petugas=petugasRows.filter((p:any)=>String(p.mode||"").toLowerCase()==="team-pemenangan"||String(p.peran||"").toLowerCase()==="tim pemenangan")
+          .map((p:any)=>{const w=actorWork.get(String(p.id))||{keys:new Set<string>(),last:""};return {id:p.id,nama:p.nama,username:p.username,wilayah:p.wilayah,sudah_didata:w.keys.size,jumlah_perubahan:w.keys.size,terakhir_aktivitas:w.last};});
+        const calon=Array.from({length:5},(_,i)=>{const key=String(i+1).padStart(2,"0");const jumlah=candidateCounts.get(key)||0;return {calon:key,jumlah,persentase:selected?jumlah/selected*100:0};});
+        return reply({total_pemilih:total,sudah_didata:selected,belum_didata:Math.max(0,total-selected),progres:total?selected/total*100:0,tps_selesai:tps.filter(x=>x.total_pemilih>0&&x.sudah_didata>=x.total_pemilih).length,jumlah_tps:tps.length,tps,petugas,calon,belum_memilih:Math.max(0,total-selected),updated_at:new Date().toISOString()});
+      } catch(error) { console.error("Monitor summary:",error); return reply({error:"Gagal menyusun ringkasan pemantauan."},500); }
+    }
+    if (action === "monitor_activity") {
+      if (!isMonitor) return reply({ error: "Akses riwayat pemantauan tidak diizinkan." }, 403);
+      const limit=Number(body.limit??100), offset=Number(body.offset??0);
+      if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isSafeInteger(offset)||offset<0) return reply({error:"Parameter riwayat tidak valid."},400);
+      const {data:logs,error,count}=await db.from("pilkades_operational_data_audit")
+        .select("id,dataset_key,record_key,action,old_data,new_data,changed_by,changed_at",{count:"exact"})
+        .eq("dataset_key","team_pemenangan_data").order("changed_at",{ascending:false}).range(offset,offset+limit-1);
+      if(error)return reply({error:"Gagal membaca riwayat pendataan."},500);
+      const ids=Array.from(new Set((logs||[]).map((x:any)=>String(x.changed_by||"")).filter(Boolean)));
+      const {data:actors,error:actorError}=ids.length?await db.from("petugas").select("id,nama,username,peran,mode,wilayah").in("id",ids):{data:[],error:null};
+      if(actorError)return reply({error:"Gagal membaca identitas petugas."},500);
+      const byId=new Map((actors||[]).map((a:any)=>[String(a.id),a]));
+      return reply({records:(logs||[]).map((x:any)=>({id:x.id,record_key:x.record_key,action:x.action,changed_at:x.changed_at,changed_by:x.changed_by,actor:byId.get(String(x.changed_by||""))||null,jumlah_data:1})) ,total:count||0,limit,offset});
     }
     const dataset = String(body.dataset || "");
     if (!DATASETS.has(dataset)) return reply({ error: "Dataset tidak dikenal." }, 400);

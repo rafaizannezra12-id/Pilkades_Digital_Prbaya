@@ -1,0 +1,144 @@
+package id.pilkades.pringgabaya.pemantaupemenangan
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    companion object {
+        const val LOGIN = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username"
+        const val DATA = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-data-sync"
+        const val KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+        const val NAVY = 0xFF102C59.toInt(); const val BLUE = 0xFF3978E8.toInt()
+        const val BG = 0xFFF2F5FA.toInt(); const val INK = 0xFF24364B.toInt()
+        const val MUTED = 0xFF718096.toInt(); const val GREEN = 0xFF16845D.toInt()
+        const val RED = 0xFFD9535D.toInt()
+    }
+    private val io = Executors.newSingleThreadExecutor()
+    private var token = ""; private var user = JSONObject(); private var tab = "home"
+    private var summary = JSONObject(); private var activityRows = JSONArray()
+    private lateinit var body: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = NAVY; window.navigationBarColor = NAVY
+        token = getSharedPreferences("pemantau_pemenangan", MODE_PRIVATE).getString("token", "") ?: ""
+        if (token.isBlank()) login() else verify()
+    }
+    private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
+    private fun label(s:String,size:Float=14f,color:Int=INK,bold:Boolean=false)=TextView(this).apply { text=s; textSize=size; setTextColor(color); if(bold)setTypeface(typeface,Typeface.BOLD); setPadding(0,dp(3),0,dp(3)) }
+    private fun bg(color:Int,r:Int=14)=android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius=dp(r).toFloat() }
+    private fun button(s:String,color:Int=BLUE,action:()->Unit)=Button(this).apply { text=s; isAllCaps=false; textSize=12f; setTextColor(Color.WHITE); background=bg(color,10); setOnClickListener{action()} }
+    private fun post(url:String,payload:JSONObject,bearer:String):JSONObject {
+        val c=URL(url).openConnection() as HttpURLConnection
+        c.requestMethod="POST"; c.connectTimeout=20000; c.readTimeout=30000; c.doOutput=true
+        c.setRequestProperty("Content-Type","application/json"); c.setRequestProperty("apikey",KEY)
+        if(bearer.isNotBlank()) c.setRequestProperty("Authorization","Bearer $bearer")
+        c.outputStream.use{it.write(payload.toString().toByteArray(Charsets.UTF_8))}
+        val stream=if(c.responseCode in 200..299)c.inputStream else c.errorStream
+        val raw=stream.bufferedReader().use{it.readText()}; c.disconnect()
+        val result=JSONObject(raw); if(result.has("error")) throw Exception(result.optString("error")); return result
+    }
+    private fun login(message:String="") {
+        val page=LinearLayout(this).apply { orientation=1; gravity=Gravity.CENTER; setPadding(dp(26),dp(24),dp(26),dp(24)); setBackgroundColor(BG) }
+        page.addView(label("PILKADES DIGITAL",12f,BLUE,true)); page.addView(label("PEMANTAU PEMENANGAN",23f,NAVY,true))
+        page.addView(label("Login Admin Pusat, Calon Kepala Desa, atau Koordinator",12f,MUTED))
+        val u=EditText(this).apply{hint="Username";setSingleLine();background=bg(Color.WHITE);setPadding(dp(14),dp(10),dp(14),dp(10))}
+        val p=EditText(this).apply{hint="Password";inputType=129;setSingleLine();background=bg(Color.WHITE);setPadding(dp(14),dp(10),dp(14),dp(10))}
+        val info=label(message,12f,RED); page.addView(u,LinearLayout.LayoutParams(-1,dp(52)))
+        page.addView(p,LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(9)}); page.addView(info)
+        page.addView(button("Masuk",NAVY){
+            if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return@button}
+            info.text="Memverifikasi akun..."
+            io.execute{try{
+                val res=post(LOGIN,JSONObject().put("action","login").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
+                val candidate=res.getJSONObject("petugas"); requireMonitorRole(candidate)
+                token=res.getString("token");user=candidate
+                getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().putString("token",token).apply()
+                runOnUiThread{loadData()}
+            }catch(e:Exception){runOnUiThread{info.text=e.message?: "Login gagal."}}}
+        },LinearLayout.LayoutParams(-1,dp(50)).apply{topMargin=dp(12)})
+        setContentView(page)
+    }
+    private fun requireMonitorRole(p:JSONObject) {
+        val role=p.optString("peran").trim().lowercase(Locale.ROOT)
+        val mode=p.optString("mode").trim().lowercase(Locale.ROOT)
+        if(!(role=="admin pusat" || role=="calon kepala desa" || role=="koordinator team pemenangan" || mode=="pemantau-pemenangan"))
+            throw Exception("Aplikasi ini khusus akun Pemantau Pemenangan.")
+    }
+    private fun verify(){io.execute{try{user=post(LOGIN,JSONObject().put("action","me"),token).getJSONObject("petugas");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
+    private fun clearSession(){token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
+    private fun loadData(){
+        message("Memuat data pemantauan...")
+        io.execute{try{
+            summary=post(DATA,JSONObject().put("action","monitor_summary"),token)
+            activityRows=post(DATA,JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token).optJSONArray("records")?:JSONArray()
+            runOnUiThread{showApp()}
+        }catch(e:Exception){runOnUiThread{message("Gagal memuat data: ${e.message}",true)}}}
+    }
+    private fun message(s:String,error:Boolean=false){val l=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(24),dp(24),dp(24),dp(24));setBackgroundColor(BG)};l.addView(label("APLIKASI PEMANTAU PEMENANGAN",19f,NAVY,true));l.addView(ProgressBar(this));l.addView(label(s,13f,if(error)RED else MUTED));if(error)l.addView(button("Coba lagi"){loadData()});setContentView(l)}
+    private fun showApp(){
+        val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(BG)}
+        val header=LinearLayout(this).apply{orientation=1;setPadding(dp(17),dp(13),dp(17),dp(13));setBackgroundColor(NAVY)}
+        header.addView(label("PILKADES DIGITAL",10f,0xFFB9D2FF.toInt(),true));header.addView(label("PEMANTAU PEMENANGAN",18f,Color.WHITE,true))
+        header.addView(label("${user.optString("nama")} • ${user.optString("peran")}",11f,0xFFE0E9F8.toInt()))
+        header.addView(label("CAKUPAN: SELURUH TPS  |  READ-ONLY",10f,0xFFB9D2FF.toInt(),true))
+        header.addView(button("Keluar",RED){clearSession();user=JSONObject();summary=JSONObject();activityRows=JSONArray();login("Anda telah keluar.")})
+        root.addView(header)
+        val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(13),dp(13),dp(13),dp(13))};scroll.addView(body)
+        root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        val nav=LinearLayout(this).apply{setBackgroundColor(Color.WHITE);gravity=Gravity.CENTER}
+        listOf("home" to "Beranda","tps" to "TPS","petugas" to "Petugas","riwayat" to "Riwayat","hasil" to "Hasil").forEach{(k,t)->
+            nav.addView(TextView(this).apply{text=t;gravity=Gravity.CENTER;textSize=10f;setTextColor(if(tab==k)BLUE else MUTED);setPadding(dp(2),dp(14),dp(2),dp(14));setOnClickListener{tab=k;render()}},LinearLayout.LayoutParams(0,dp(52),1f))
+        }
+        root.addView(nav);setContentView(root);render()
+    }
+    private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(13),dp(11),dp(13),dp(11));background=bg(Color.WHITE);elevation=dp(1).toFloat()}
+    private fun addCard(title:String,value:String,sub:String=""){val c=card();c.addView(label(title,10f,MUTED,true));c.addView(label(value,25f,NAVY,true));if(sub.isNotBlank())c.addView(label(sub,10f,MUTED));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
+    private fun render(){body.removeAllViews();when(tab){"home"->home();"tps"->tps();"petugas"->petugas();"riwayat"->riwayat();else->hasil()}}
+    private fun home(){
+        body.addView(label("Beranda Pemantauan",21f,NAVY,true));body.addView(label("Ringkasan pekerjaan Team Pemenangan • seluruh TPS",11f,MUTED))
+        addCard("TOTAL PEMILIH",summary.optInt("total_pemilih").toString())
+        addCard("SUDAH DIDATA",summary.optInt("sudah_didata").toString())
+        addCard("BELUM DIDATA",summary.optInt("belum_didata").toString())
+        addCard("PROGRES KESELURUHAN","%.1f%%".format(Locale.ROOT,summary.optDouble("progres")))
+        addCard("TPS TERDATA","${summary.optInt("tps_selesai")} / ${summary.optInt("jumlah_tps")}","TPS dengan progres 100%")
+        body.addView(button("Perbarui data"){loadData()})
+    }
+    private fun tps(){
+        body.addView(label("Pemantauan TPS",21f,NAVY,true))
+        val a=summary.optJSONArray("tps")?:JSONArray()
+        for(i in 0 until a.length()){val x=a.optJSONObject(i)?:continue;val c=card();c.addView(label(x.optString("label"),15f,NAVY,true));c.addView(label("${x.optInt("sudah_didata")} dari ${x.optInt("total_pemilih")} pemilih • ${x.optInt("belum_didata")} belum didata",11f,MUTED));c.addView(label("%.1f%% selesai".format(Locale.ROOT,x.optDouble("progres")),13f,GREEN,true));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
+    }
+    private fun petugas(){
+        body.addView(label("Aktivitas Petugas",21f,NAVY,true))
+        val a=summary.optJSONArray("petugas")?:JSONArray()
+        for(i in 0 until a.length()){val x=a.optJSONObject(i)?:continue;val c=card();c.addView(label(x.optString("nama"),14f,NAVY,true));c.addView(label("@${x.optString("username")} • ${x.optString("wilayah")}",10f,MUTED));c.addView(label("${x.optInt("sudah_didata")} data dikerjakan • ${x.optInt("jumlah_perubahan")} aktivitas",12f,INK));c.addView(label("Terakhir: ${formatDate(x.optString("terakhir_aktivitas"))}",10f,MUTED));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
+    }
+    private fun riwayat(){
+        body.addView(label("Riwayat Aktivitas",21f,NAVY,true))
+        for(i in 0 until activityRows.length()){val x=activityRows.optJSONObject(i)?:continue;val actor=x.optJSONObject("actor")?:JSONObject();val c=card();c.addView(label(actor.optString("nama","Petugas"),14f,NAVY,true));c.addView(label("${actor.optString("wilayah","")} • ${x.optString("action")}",11f,BLUE,true));c.addView(label("${x.optString("jumlah_data","1")} data • ${formatDate(x.optString("changed_at"))}",11f,MUTED));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
+        if(activityRows.length()==0)body.addView(label("Belum ada riwayat aktivitas pendataan.",12f,MUTED))
+        body.addView(button("Muat ulang riwayat"){loadData()})
+    }
+    private fun hasil(){
+        body.addView(label("Hasil Pendataan",21f,NAVY,true));body.addView(label("Rekap pilihan simulasi Team Pemenangan",11f,MUTED))
+        val a=summary.optJSONArray("calon")?:JSONArray()
+        for(i in 0 until a.length()){val x=a.optJSONObject(i)?:continue;val c=card();c.addView(label("CALON ${x.optString("calon")}",14f,NAVY,true));c.addView(label("${x.optInt("jumlah")} data • %.1f%%".format(Locale.ROOT,x.optDouble("persentase")),12f,GREEN,true));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
+        addCard("BELUM MEMILIH",summary.optInt("belum_memilih").toString())
+        body.addView(label("Seluruh angka pilihan merupakan data simulasi.",10f,MUTED))
+    }
+    private fun formatDate(raw:String):String{if(raw.isBlank())return "Belum ada";return try{val d=raw.replace("Z","+0000");SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ",Locale.ROOT).parse(d)?.let{SimpleDateFormat("dd/MM/yyyy HH:mm",Locale("id","ID")).format(it)}?:raw}catch(_:Exception){raw}}
+}
