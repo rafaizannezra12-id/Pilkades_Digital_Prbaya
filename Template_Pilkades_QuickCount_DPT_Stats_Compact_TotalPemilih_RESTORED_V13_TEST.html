@@ -2523,10 +2523,13 @@ async function dptSimpanKoreksi(records){
   return window.PilkadesCentralOperationalStore.saveCorrections(records);
 }
 function dptEscape(v){return escapeTpsText(v===undefined||v===null?'':String(v));}
-function dptKoreksiDisetujui(dptId){
-  return dptAmbilKoreksi().some(k=>
-    String(k.dptId)===String(dptId) && k.status==='Disetujui'
-  );
+function dptKoreksiDisetujui(record){
+  const waktuAbsensi=Number(record&&record.waktuPencoblosan||0);
+  return dptAmbilKoreksi().some(k=>{
+    const waktuKeputusan=Date.parse(k.waktuKeputusan||'')||0;
+    return String(k.dptId)===String(record&&record.id) &&
+      k.status==='Disetujui' && waktuKeputusan>waktuAbsensi;
+  });
 }
 function dptFormatTanggal(tgl){
   const s=String(tgl||'').trim();
@@ -2565,7 +2568,7 @@ function dptTabelHTML(records,showActions,showKppsColumns,nomorAwal=0){
       <td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${dptEscape(dptLabelTps(r.tpsId))}</td><td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${(Number(r._nomorTps)>0?r._nomorTps:(Number(r.urutanDpt)>0?r.urutanDpt:nomorAwal+i+1))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td>
       <td>${dptEscape(r.tempatLahir)}</td><td>${dptEscape(dptFormatTanggal(tgl))}</td><td>${dptUsia(tgl)}</td><td>${dptEscape(alamat)}</td>
       <td>${dptEscape(r.jenisKelamin)}</td><td>${dptStatusFlag(r,'K')}</td><td>${dptStatusFlag(r,'JD')}</td><td>${dptStatusFlag(r,'BK')}</td>
-      <td>${dptEscape(r.rt)}</td><td>${dptEscape(r.rw)}</td><td>${dptEscape(r.disabilitas||'')}</td><td>${dptEscape(showKppsColumns ? ((String(r.id).startsWith("DPTB-") || String(r.jenisData||"").toLowerCase()==="dptb") ? "DPTb" : "DPT") : (r.ket||r.keterangan||""))}${!showKppsColumns&&aksi?'<div style="margin-top:6px">'+aksi+'</div>':''}</td>${showKppsColumns&&showActions?'<td>'+(aksi||'&mdash;')+'</td><td><select class="dpt-absensi-select" data-id="'+dptEscape(r.id)+'" onchange="dptUbahAbsensi(this)" '+(r.absensi==="Hadir"&&!r.absensiKoreksiTerbuka&&!dptKoreksiDisetujui(r.id)?'disabled title="Absensi Hadir terkunci. Gunakan Ajukan Koreksi untuk perbaikan."':'')+'><option value="Tidak Hadir" '+(r.absensi!=="Hadir"?'selected':'')+'>Tidak Hadir</option><option value="Hadir" '+(r.absensi==="Hadir"?'selected':'')+'>Hadir</option></select></td>':''}
+      <td>${dptEscape(r.rt)}</td><td>${dptEscape(r.rw)}</td><td>${dptEscape(r.disabilitas||'')}</td><td>${dptEscape(showKppsColumns ? ((String(r.id).startsWith("DPTB-") || String(r.jenisData||"").toLowerCase()==="dptb") ? "DPTb" : "DPT") : (r.ket||r.keterangan||""))}${!showKppsColumns&&aksi?'<div style="margin-top:6px">'+aksi+'</div>':''}</td>${showKppsColumns&&showActions?'<td>'+(aksi||'&mdash;')+'</td><td><select class="dpt-absensi-select" data-id="'+dptEscape(r.id)+'" onchange="dptUbahAbsensi(this)" '+(r.absensi==="Hadir"&&!r.absensiKoreksiTerbuka&&!dptKoreksiDisetujui(r)?'disabled title="Absensi Hadir terkunci. Gunakan Ajukan Koreksi untuk perbaikan."':'')+'><option value="Tidak Hadir" '+(r.absensi!=="Hadir"?'selected':'')+'>Tidak Hadir</option><option value="Hadir" '+(r.absensi==="Hadir"?'selected':'')+'>Hadir</option></select></td>':''}
     </tr>`;    return showKppsColumns&&r.absensi==="Hadir"
       ?rowHtml.replace(/<td(?:\s+style="[^"]*")?>/g,'<td style="background-color:#d9ecff !important">')
       :rowHtml;
