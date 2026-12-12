@@ -88,6 +88,39 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         self.assertEqual(db.execute("SELECT ready FROM dataset_state WHERE dataset_key='dpt_aktif'").fetchone(),
                          (0,))
 
+    def test_dpt_snapshot_import_lock_rejects_overlapping_batches_and_releases(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO import_lock(dataset_key,batch_id,lease_until) VALUES('dpt_aktif','',0)")
+        first = db.execute(
+            """UPDATE import_lock SET batch_id=?,lease_until=unixepoch()+900
+               WHERE dataset_key=? AND (lease_until<unixepoch() OR batch_id=?)""",
+            ("batch-a", "dpt_aktif", "batch-a"),
+        )
+        second = db.execute(
+            """UPDATE import_lock SET batch_id=?,lease_until=unixepoch()+900
+               WHERE dataset_key=? AND (lease_until<unixepoch() OR batch_id=?)""",
+            ("batch-b", "dpt_aktif", "batch-b"),
+        )
+        self.assertEqual(first.rowcount, 1)
+        self.assertEqual(second.rowcount, 0)
+        renewed = db.execute(
+            "UPDATE import_lock SET lease_until=unixepoch()+900 WHERE dataset_key=? AND batch_id=? AND lease_until>=unixepoch()",
+            ("dpt_aktif", "batch-a"),
+        )
+        self.assertEqual(renewed.rowcount, 1)
+        db.execute(
+            "UPDATE import_lock SET batch_id='',lease_until=0 WHERE dataset_key=? AND batch_id=?",
+            ("dpt_aktif", "batch-a"),
+        )
+        after_release = db.execute(
+            """UPDATE import_lock SET batch_id=?,lease_until=unixepoch()+900
+               WHERE dataset_key=? AND (lease_until<unixepoch() OR batch_id=?)""",
+            ("batch-b", "dpt_aktif", "batch-b"),
+        )
+        self.assertEqual(after_release.rowcount, 1)
+        self.assertEqual(db.execute("SELECT batch_id FROM import_lock WHERE dataset_key='dpt_aktif'").fetchone(),
+                         ("batch-b",))
+
     def test_completed_snapshot_replacement_removes_stale_voters_and_choices(self):
         db = self.dbs["team"]
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
