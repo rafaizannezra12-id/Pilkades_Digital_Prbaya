@@ -114,8 +114,18 @@ export default {
         const raw = await req.text();
         const supplied = req.headers.get("x-identity-signature") || "";
         if (!(await verifyEventSignature(raw, supplied, env.IDENTITY_EVENT_SECRET))) return response(req, env, { error: "unauthorized" }, 401);
-        const event = mapIdentityEvent(JSON.parse(raw));
-        if (!event.event_id || event.event_id.length > 128) return response(req, env, { error: "event_id_required" }, 400);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          return response(req, env, { error: "invalid_json" }, 400);
+        }
+        let event;
+        try {
+          event = mapIdentityEvent(parsed);
+        } catch {
+          return response(req, env, { error: "invalid_event" }, 400);
+        }
         const seen = await env.DB.prepare("SELECT event_id FROM identity_events WHERE event_id=?").bind(event.event_id).first();
         if (seen) return response(req, env, { success: true, duplicate: true });
         if (event.type === "account.upsert" && event.account?.id) await syncAccount(env, event.account);
