@@ -1,3 +1,4 @@
+# Rebuild trigger: publish the merged Monitoring TPS improvements in the downloadable APK.
 name: Build Android Calon APK
 
 on:
