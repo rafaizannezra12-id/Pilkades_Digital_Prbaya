@@ -90,7 +90,7 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
 
     def test_dpt_snapshot_import_lock_rejects_overlapping_batches_and_releases(self):
         db = self.dbs["team"]
-        db.execute("INSERT INTO import_lock(dataset_key,batch_id,lease_until) VALUES('dpt_aktif','',0)")
+        db.execute("UPDATE import_lock SET batch_id='',lease_until=0 WHERE dataset_key='dpt_aktif'")
         first = db.execute(
             """UPDATE import_lock SET batch_id=?,lease_until=unixepoch()+900
                WHERE dataset_key=? AND (lease_until<unixepoch() OR batch_id=?)""",
