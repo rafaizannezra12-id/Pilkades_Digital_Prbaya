@@ -1,0 +1,38 @@
+name: Pemenangan Team Snapshot Guard Tests
+
+on:
+  pull_request:
+    paths:
+      - "services/team-pemenangan/**"
+      - "supabase/functions/pemenangan-team-data-dispatch/**"
+      - "supabase/functions/_shared/pemenangan-voter.ts"
+      - ".github/workflows/pemenangan-team-snapshot-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "services/team-pemenangan/**"
+      - "supabase/functions/pemenangan-team-data-dispatch/**"
+      - "supabase/functions/_shared/pemenangan-voter.ts"
+      - ".github/workflows/pemenangan-team-snapshot-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check Team Worker and Supabase publisher
+        run: |
+          deno check services/team-pemenangan/src/index.ts
+          deno check supabase/functions/pemenangan-team-data-dispatch/index.ts
+      - name: Run Team Worker and publisher tests
+        run: |
+          deno test services/team-pemenangan/tests
+          deno test supabase/functions/_shared/tests
