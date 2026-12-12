@@ -256,15 +256,24 @@ class MainActivity : Activity() {
     private fun number(d:JSONObject):Int = d.optString("nomor",d.optString("label",d.optString("nama"))).filter{it.isDigit()}.toIntOrNull() ?: 9999
     private fun monitoring(v:LinearLayout) {
         status(v); v.addView(txt("Monitoring TPS",22f,NAVY,true)); v.addView(txt("Jumlah pemilih dan status per TPS",12f,MUTED),gap(3,12))
-        tps.sortedBy{number(data(it))}.forEach { row ->
-            val d=data(row); val id=d.optString("id",row.optString("record_key"))
-            val n=dpt.count{data(it).optString("tpsId")==id}; val nb=dptb.count{data(it).optString("tpsId")==id}
-            val hadir=(dpt+dptb).count{data(it).optString("tpsId")==id && data(it).optString("absensi").equals("Hadir",true)}
-            val q=quick.firstOrNull{data(it).optString("tpsId")==id || it.optString("record_key")==id}
-            val c=card(); c.addView(txt(d.optString("label",d.optString("nama","TPS")),16f,NAVY,true))
-            c.addView(txt("DPT $n • DPTb $nb • Hadir $hadir",12f,MUTED),gap(4))
-            c.addView(txt(if(q==null) "Hasil suara belum tersedia" else "Data perhitungan tersedia",11f,if(q==null) MUTED else GREEN),gap(4))
-            v.addView(c,gap(0,8))
+        // Master TPS memiliki beberapa format label; nomor resmi menjadi acuan tampilan dan urutan.
+        tps.sortedBy { number(data(it)) }.forEach { row ->
+            val d = data(row)
+            val id = d.optString("id").ifBlank { row.optString("record_key") }
+            val n = dpt.count { data(it).optString("tpsId") == id }
+            val nb = dptb.count { data(it).optString("tpsId") == id }
+            val hadir = (dpt + dptb).count {
+                data(it).optString("tpsId") == id && data(it).optString("absensi").equals("Hadir", true)
+            }
+            val q = quick.firstOrNull { data(it).optString("tpsId") == id || it.optString("record_key") == id }
+            val nomor = number(d)
+            val label = if (nomor != 9999) String.format(Locale.US, "TPS %03d", nomor)
+                else d.optString("label").ifBlank { d.optString("nama", "TPS") }
+            val c = card()
+            c.addView(txt(label, 16f, NAVY, true))
+            c.addView(txt("DPT $n • DPTb $nb • Hadir $hadir", 12f, MUTED), gap(4))
+            c.addView(txt(if (q == null) "Hasil suara belum tersedia" else "Data perhitungan tersedia", 11f, if (q == null) MUTED else GREEN), gap(4))
+            v.addView(c, gap(0, 8))
         }
     }
     private fun attendance(v:LinearLayout) {
