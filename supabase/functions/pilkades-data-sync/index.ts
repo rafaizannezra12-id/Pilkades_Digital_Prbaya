@@ -297,7 +297,7 @@ Deno.serve(async (req: Request) => {
         if ((found || []).length) return reply({ error: "NIK sudah tercatat pada DPT, DPTb, atau pengajuan lain." }, 409);
       }
       const requestKey = "DPTB-" + crypto.randomUUID().toUpperCase();
-      const requestData = { ...input, id: requestKey, jenisData: "DPTb", tpsId: assignedTpsId, nik, nama, status: "Menunggu Persetujuan", diajukanOleh: caller.id, namaPengaju: caller.nama, waktuDibuat: new Date().toISOString() };
+      const requestData = { ...input, id: requestKey, jenisData: "DPTb", tpsId: assignedTpsId, nik, nama, statusPersetujuan: "Menunggu Persetujuan", diajukanOleh: caller.id, namaPengaju: caller.nama, waktuDibuat: new Date().toISOString() };
       const saved = await db.rpc("pilkades_sync_write", { p_dataset: "dptb_pengajuan", p_actor: caller.id, p_records: [{ record_key: requestKey, expected_version: 0, data: requestData }], p_action: "upsert" });
       if (saved.error) { console.error("DPTb submit:", saved.error.message); return reply({ error: "Pengajuan DPTb gagal disimpan." }, 500); }
       return reply({ submitted: true, request_key: requestKey, status: "Menunggu Persetujuan" });
