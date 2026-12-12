@@ -1,0 +1,153 @@
+name: Provision isolated Pemenangan Cloudflare services
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_provisioning:
+        description: "Choose yes only when ready to create/update the three Cloudflare D1 databases and deploy the three Workers."
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pemenangan-cloudflare-provisioning
+  cancel-in-progress: false
+
+jobs:
+  provision-and-deploy:
+    if: ${{ inputs.confirm_provisioning == 'yes' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PILKADES_SUPABASE_SERVICE_ROLE_KEY }}
+      IDENTITY_EVENT_SECRET: ${{ secrets.PILKADES_IDENTITY_EVENT_SECRET }}
+      TEAM_IMPORT_SECRET: ${{ secrets.PILKADES_TEAM_IMPORT_SECRET }}
+      MONITOR_EVENT_SECRET: ${{ secrets.PILKADES_MONITOR_EVENT_SECRET }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_SERVICE_ROLE_KEY IDENTITY_EVENT_SECRET TEAM_IMPORT_SECRET MONITOR_EVENT_SECRET; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub environment secret: $name (or its mapped PILKADES_* secret)."
+              exit 1
+            fi
+          done
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Create D1 databases if missing
+        id: d1
+        shell: bash
+        run: |
+          set -euo pipefail
+          ensure_db() {
+            local db_name="$1"
+            local result
+            result="$(wrangler d1 list --json)"
+            local db_id
+            db_id="$(printf '%s' "$result" | jq -r --arg name "$db_name" '.[] | select(.name == $name) | .uuid' | head -n1)"
+            if [[ -z "$db_id" || "$db_id" == "null" ]]; then
+              wrangler d1 create "$db_name"
+              result="$(wrangler d1 list --json)"
+              db_id="$(printf '%s' "$result" | jq -r --arg name "$db_name" '.[] | select(.name == $name) | .uuid' | head -n1)"
+            fi
+            if [[ -z "$db_id" || "$db_id" == "null" ]]; then
+              echo "::error::Could not resolve D1 database ID for $db_name"
+              exit 1
+            fi
+            echo "$db_id"
+          }
+          echo "identity_id=$(ensure_db pilkades-pemenangan-identity)" >> "$GITHUB_OUTPUT"
+          echo "team_id=$(ensure_db pilkades-team-pemenangan)" >> "$GITHUB_OUTPUT"
+          echo "monitor_id=$(ensure_db pilkades-monitor-pemenangan)" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Identity Worker
+        shell: bash
+        env:
+          DB_ID: ${{ steps.d1.outputs.identity_id }}
+        run: |
+          set -euo pipefail
+          cd services/pemenangan-identity
+          cp wrangler.toml.example wrangler.toml
+          sed -i "s/REPLACE_WITH_IDENTITY_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
+          wrangler d1 migrations apply DB --remote
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+          printf '%s' "$IDENTITY_EVENT_SECRET" | wrangler secret put IDENTITY_EVENT_SECRET
+          output="$(wrangler deploy 2>&1 | tee /tmp/identity-deploy.log)"
+          identity_url="$(printf '%s\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n1)"
+          if [[ -z "$identity_url" ]]; then
+            echo "::error::Identity Worker URL was not found in Wrangler deployment output."
+            exit 1
+          fi
+          echo "IDENTITY_WORKER_URL=$identity_url" >> "$GITHUB_ENV"
+          echo "Identity Worker deployed: $identity_url"
+
+      - name: Configure and deploy Monitor Worker
+        shell: bash
+        env:
+          DB_ID: ${{ steps.d1.outputs.monitor_id }}
+        run: |
+          set -euo pipefail
+          cd services/monitor-pemenangan
+          cp wrangler.toml.example wrangler.toml
+          sed -i "s/REPLACE_WITH_MONITOR_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
+          sed -i "s#https://REPLACE_WITH_IDENTITY_WORKER.workers.dev#$IDENTITY_WORKER_URL#g" wrangler.toml
+          wrangler d1 migrations apply DB --remote
+          printf '%s' "$MONITOR_EVENT_SECRET" | wrangler secret put MONITOR_EVENT_SECRET
+          output="$(wrangler deploy 2>&1 | tee /tmp/monitor-deploy.log)"
+          monitor_url="$(printf '%s\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n1)"
+          if [[ -z "$monitor_url" ]]; then
+            echo "::error::Monitor Worker URL was not found in Wrangler deployment output."
+            exit 1
+          fi
+          echo "MONITOR_WORKER_URL=$monitor_url" >> "$GITHUB_ENV"
+          echo "Monitor Worker deployed: $monitor_url"
+
+      - name: Configure and deploy Team Worker
+        shell: bash
+        env:
+          DB_ID: ${{ steps.d1.outputs.team_id }}
+        run: |
+          set -euo pipefail
+          cd services/team-pemenangan
+          cp wrangler.toml.example wrangler.toml
+          sed -i "s/REPLACE_WITH_TEAM_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
+          sed -i "s#https://REPLACE_WITH_IDENTITY_WORKER.workers.dev#$IDENTITY_WORKER_URL#g" wrangler.toml
+          sed -i "s#https://REPLACE_WITH_MONITOR_WORKER.workers.dev#$MONITOR_WORKER_URL#g" wrangler.toml
+          wrangler d1 migrations apply DB --remote
+          printf '%s' "$TEAM_IMPORT_SECRET" | wrangler secret put TEAM_IMPORT_SECRET
+          printf '%s' "$MONITOR_EVENT_SECRET" | wrangler secret put MONITOR_EVENT_SECRET
+          wrangler deploy
+
+      - name: Deployment summary
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo "## Pemenangan Cloudflare deployment"
+            echo "- Identity: $IDENTITY_WORKER_URL"
+            echo "- Monitor: $MONITOR_WORKER_URL"
+            echo "- Team: deployment completed (see job log for URL)"
+            echo
+            echo "Supabase outbox SQL, Supabase Edge Functions/secrets, and initial DPT/TPS import are NOT applied by this workflow."
+            echo "Do not distribute APKs until those separate steps and endpoint-configured release builds are complete."
+          } >> "$GITHUB_STEP_SUMMARY"
