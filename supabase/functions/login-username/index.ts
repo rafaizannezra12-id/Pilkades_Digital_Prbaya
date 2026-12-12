@@ -113,11 +113,11 @@ Deno.serve(async (req: Request) => {
       const username = String(a.username || "").trim().toLowerCase();
       const password = typeof a.password === "string" ? a.password : "";
       const peran = String(a.peran || "").trim();
-      const allowedRoles = new Set(["admin pusat", "admin", "petugas kpps", "calon kepala desa", "pemantau", "tim pemenangan"]);
+      const allowedRoles = new Set(["admin pusat", "admin", "petugas kpps", "calon kepala desa", "pemantau", "tim pemenangan", "koordinator team pemenangan"]);
       if (!allowedRoles.has(peran.toLowerCase().replace(/\s+/g, " "))) {
         return reply({ error: "Peran akun tidak termasuk pilihan yang diizinkan." }, 400);
       }
-      const mode = String(a.mode || (/petugas kpps/i.test(peran) ? "kpps" : (/tim pemenangan/i.test(peran) ? "team-pemenangan" : (/calon|pemantau/i.test(peran) ? "calon" : "office"))));
+      const mode = String(a.mode || (/koordinator team pemenangan/i.test(peran) ? "pemantau-pemenangan" : (/petugas kpps/i.test(peran) ? "kpps" : (/tim pemenangan/i.test(peran) ? "team-pemenangan" : (/calon|pemantau/i.test(peran) ? "calon" : "office")))));
       const wilayah = String(a.wilayah || "").trim();
       const kontak = String(a.kontak || "").trim();
       const status = a.status === "Nonaktif" ? "Nonaktif" : "Aktif";
