@@ -1,5 +1,5 @@
 interface Statement { bind(...values: unknown[]): Statement; first<T=Record<string,unknown>>(): Promise<T|null>; all<T=Record<string,unknown>>(): Promise<{results:T[]}>; run(): Promise<unknown>; }
-interface D1 { prepare(sql:string): Statement; }
+interface D1 { prepare(sql:string): Statement; batch<T=unknown>(statements:Statement[]):Promise<T[]>; }
 interface Env {
   DB:D1; IDENTITY_WORKER_URL:string; MONITOR_WORKER_URL:string;
   TEAM_IMPORT_SECRET:string; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string;
@@ -53,8 +53,10 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const body=JSON.parse(raw) as {batch_id?:string;records?:Array<{record_key?:string;data?:Record<string,unknown>}>;complete?:boolean};
    if(!body.batch_id||!Array.isArray(body.records)||body.records.length>500)return reply(req,env,{error:"invalid_import_batch"},400);
    await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
-   let count=0;
-   for(const item of body.records){const key=String(item.record_key||"").trim();if(!key||key.length>300||!item.data)continue;const data=safeVoter(item.data);const tpsExists=await env.DB.prepare("SELECT tps_id FROM tps_reference WHERE tps_id=? AND tps_number=?").bind(data.tpsId,data.tpsNumber).first();if(!tpsExists)throw new Error("unknown_tps_reference");await env.DB.prepare(`INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(record_key) DO UPDATE SET data_json=excluded.data_json,tps_id=excluded.tps_id,updated_at=unixepoch()`).bind(key,JSON.stringify(data),data.tpsId).run();count++;}
+   const tpsRows=await env.DB.prepare("SELECT tps_id,tps_number FROM tps_reference").all<{tps_id:string;tps_number:number}>();const knownTps=new Map(tpsRows.results.map(x=>[x.tps_id,Number(x.tps_number)]));
+   const statements:Statement[]=[];let count=0;
+   for(const item of body.records){const key=String(item.record_key||"").trim();if(!key||key.length>300||!item.data)continue;const data=safeVoter(item.data);if(knownTps.get(data.tpsId)!==data.tpsNumber)throw new Error("unknown_tps_reference");statements.push(env.DB.prepare(`INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(record_key) DO UPDATE SET data_json=excluded.data_json,tps_id=excluded.tps_id,updated_at=unixepoch()`).bind(key,JSON.stringify(data),data.tpsId));count++;}
+   for(let i=0;i<statements.length;i+=50)await env.DB.batch(statements.slice(i,i+50));
    await env.DB.prepare("INSERT INTO import_batches(batch_id,received_count,completed,received_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(batch_id) DO UPDATE SET received_count=received_count+excluded.received_count,completed=max(completed,excluded.completed)").bind(body.batch_id,count,body.complete?1:0).run();
    if(body.complete){await env.DB.prepare("UPDATE dataset_state SET ready=1,updated_at=unixepoch() WHERE dataset_key=?").bind("dpt_aktif").run();await publishSnapshot(env);}
    return reply(req,env,{success:true,received:count,complete:!!body.complete});
@@ -81,7 +83,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(path==="/v1/team/upsert"){
    const assigned=await assignedTps(env,session);if(!assigned)return reply(req,env,{error:"TPS penugasan akun Team Pemenangan belum valid."},403);
    const body=await req.json() as {records?:Array<{record_key:string;expected_version:number;data:{calon:string;simulasi:boolean;tpsId:string}}>};
-   if(!Array.isArray(body.records)||body.records.length<1||body.records.length>100)return reply(req,env,{error:"invalid_batch"},400);
+   if(!Array.isArray(body.records)||body.records.length!==1)return reply(req,env,{error:"one_record_per_request_required"},400);
    const saved=[] as Array<Record<string,unknown>>,conflicts=[] as Array<Record<string,unknown>>;
    for(const item of body.records){
     const key=String(item.record_key||"").trim(),candidate=String(item.data?.calon||""),expected=Number(item.expected_version);
