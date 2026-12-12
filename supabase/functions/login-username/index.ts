@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { createPetugasToken, verifyPetugasToken } from "../_shared/petugas-token.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,16 +12,6 @@ function reply(data: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
-}
-
-async function sha256(value: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function makeToken() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(32)))
-    .map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async (req: Request) => {
@@ -72,48 +63,22 @@ Deno.serve(async (req: Request) => {
       console.log("LOGIN_DIAG password_verify", { petugasId: petugas.id, resultType: typeof cocok, result: cocok === true ? "true" : cocok === false ? "false" : String(cocok) });
       if (cocok !== true) return reply({ error: "Username atau password tidak sesuai." }, 401);
 
-      const token = makeToken();
-      const { data: sessionCreated, error: saveSessionError } = await db.rpc("buat_sesi_petugas_tunggal", {
-        p_petugas_id: petugas.id,
-        p_token_hash: await sha256(token),
-        p_berlaku_sampai: new Date(Date.now() + 7 * 86400000).toISOString(),
-      });
-      if (saveSessionError) {
-        console.error("Simpan sesi:", saveSessionError.message);
-        return reply({ error: "Sesi login gagal dibuat. Silakan coba kembali." }, 500);
-      }
-      if (sessionCreated !== true) {
-        return reply({ error: "Akun ini sedang digunakan pada perangkat lain. Keluar dari perangkat tersebut terlebih dahulu." }, 409);
-      }
+      const token = await createPetugasToken(petugas.id, serviceKey);
       return reply({ token, petugas });
     }
 
     const bearer = req.headers.get("Authorization") || "";
-    const token = bearer.replace(/^Bearer\s+/i, "").trim();
-    if (!token) return reply({ error: "Sesi petugas diperlukan." }, 401);
-
-    const { data: session, error: sessionError } = await db.from("petugas_sesi")
-      .select("petugas_id, berlaku_sampai")
-      .eq("token_hash", await sha256(token))
-      .gt("berlaku_sampai", new Date().toISOString())
-      .maybeSingle();
-    if (sessionError || !session) return reply({ error: "Sesi tidak valid atau telah berakhir." }, 401);
+    const token = bearer.replace(/^Bearer\\s+/i, "").trim();
+    const identity = await verifyPetugasToken(token, serviceKey);
+    if (!identity) return reply({ error: "Token login tidak valid atau telah kedaluwarsa. Silakan login kembali." }, 401);
 
     const { data: caller, error: callerError } = await db.from("petugas")
       .select("id, nama, username, peran, mode, wilayah, kontak, status")
-      .eq("id", session.petugas_id).maybeSingle();
+      .eq("id", identity.sub).maybeSingle();
     if (callerError || !caller || String(caller.status || "").toLowerCase() !== "aktif") {
       return reply({ error: "Sesi tidak valid atau akun tidak aktif." }, 401);
     }
-    if (action === "logout") {
-      const { error: revokeError } = await db.from("petugas_sesi")
-        .delete().eq("token_hash", await sha256(token));
-      if (revokeError) {
-        console.error("Logout session revoke:", revokeError.message);
-        return reply({ error: "Sesi gagal ditutup di server." }, 500);
-      }
-      return reply({ success: true });
-    }
+    if (action === "logout") return reply({ success: true });
     if (action === "me") return reply({ petugas: caller });
 
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -202,10 +167,8 @@ Deno.serve(async (req: Request) => {
           status, diperbarui_pada: new Date().toISOString(),
         }).eq("id", id).select("id, nama, username, peran, mode, wilayah, kontak, status").single();
         if (error) return reply({ error: "Gagal mengubah status akun." }, 500);
-        if (status === "Nonaktif") await db.from("petugas_sesi").delete().eq("petugas_id", id);
         return reply({ petugas: data });
       }
-      await db.from("petugas_sesi").delete().eq("petugas_id", id);
       await db.from("petugas_kredensial").delete().eq("petugas_id", id);
       const { error } = await db.from("petugas").delete().eq("id", id);
       if (error) return reply({ error: "Gagal menghapus akun petugas: " + error.message }, 500);
