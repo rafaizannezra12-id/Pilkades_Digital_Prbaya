@@ -47,23 +47,23 @@ DECLARE
   password_events integer;
   deletes integer;
 BEGIN
-  SELECT count(*) INTO upserts FROM private.pemenangan_identity_outbox WHERE event_type='account.upsert';
-  SELECT count(*) INTO password_events FROM private.pemenangan_identity_outbox WHERE event_type='account.password_changed';
-  SELECT count(*) INTO deletes FROM private.pemenangan_identity_outbox WHERE event_type='account.delete';
+  SELECT count(*) INTO upserts FROM pemenangan_private.pemenangan_identity_outbox WHERE event_type='account.upsert';
+  SELECT count(*) INTO password_events FROM pemenangan_private.pemenangan_identity_outbox WHERE event_type='account.password_changed';
+  SELECT count(*) INTO deletes FROM pemenangan_private.pemenangan_identity_outbox WHERE event_type='account.delete';
 
   IF upserts <> 2 THEN RAISE EXCEPTION 'Expected 2 account.upsert events, got %', upserts; END IF;
   IF password_events <> 2 THEN RAISE EXCEPTION 'Expected 2 password events, got %', password_events; END IF;
   IF deletes <> 1 THEN RAISE EXCEPTION 'Expected 1 account.delete event, got %', deletes; END IF;
 
   IF EXISTS (
-    SELECT 1 FROM private.pemenangan_identity_outbox
+    SELECT 1 FROM pemenangan_private.pemenangan_identity_outbox
     WHERE payload ?| ARRAY['password','password_hash','password_secret_id','password_plaintext']
   ) THEN
     RAISE EXCEPTION 'Credential material leaked into identity outbox payload';
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM private.pemenangan_identity_outbox
+    SELECT 1 FROM pemenangan_private.pemenangan_identity_outbox
     WHERE event_type='account.delete' AND payload->>'petugas_id'='PTG-TEST-01'
   ) THEN
     RAISE EXCEPTION 'Account deletion event was not retained';
@@ -94,12 +94,12 @@ BEGIN
   IF delivered IS DISTINCT FROM true THEN RAISE EXCEPTION 'Retry acknowledgement failed'; END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM private.pemenangan_identity_outbox
+    SELECT 1 FROM pemenangan_private.pemenangan_identity_outbox
     WHERE event_id=success_id AND delivered_at IS NOT NULL
   ) THEN RAISE EXCEPTION 'Successful event was not marked delivered'; END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM private.pemenangan_identity_outbox
+    SELECT 1 FROM pemenangan_private.pemenangan_identity_outbox
     WHERE event_id=retry_id AND delivered_at IS NULL
       AND locked_until IS NULL AND attempts=1 AND last_error='simulated network failure'
   ) THEN RAISE EXCEPTION 'Failed event was not scheduled for retry'; END IF;
