@@ -1,6 +1,6 @@
 name = "pilkades-pemenangan-identity"
 main = "src/index.ts"
-compatibility_date = "2026-12-13"
+compatibility_date = "2026-12-01"
 
 [[d1_databases]]
 binding = "DB"
