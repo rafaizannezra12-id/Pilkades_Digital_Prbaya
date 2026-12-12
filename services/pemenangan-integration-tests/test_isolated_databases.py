@@ -147,6 +147,54 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         self.assertEqual(db.execute("SELECT tps_id FROM team_choices WHERE record_key='voter-1'").fetchone(),
                          ("new-tps",))
 
+
+    def test_staged_snapshot_swap_preserves_existing_choices_and_old_data_until_complete(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("old-tps", 1, "TPS 001"))
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
+                   ("voter-1", '{"nama":"Versi lama"}', "old-tps"))
+        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,1)""", ("voter-1", "02", "old-tps", "PTG-1", "Petugas", 1))
+        db.execute("INSERT INTO tps_import_staging VALUES(?,?,?,?)",
+                   ("new-batch", "new-tps", 2, "TPS 002"))
+        db.execute("INSERT INTO voter_import_staging VALUES(?,?,?,?)",
+                   ("new-batch", "voter-1", '{"nama":"Versi baru"}', "new-tps"))
+
+        # Before the final batch commits, live rows remain unchanged.
+        self.assertEqual(db.execute("SELECT data_json,tps_id FROM voters WHERE record_key='voter-1'").fetchone(),
+                         ('{"nama":"Versi lama"}', "old-tps"))
+        self.assertEqual(db.execute("SELECT tps_id FROM tps_reference").fetchall(), [("old-tps",)])
+
+        db.execute("BEGIN")
+        try:
+            db.execute("DELETE FROM team_choices WHERE record_key NOT IN (SELECT record_key FROM voter_import_staging WHERE batch_id=?)",
+                       ("new-batch",))
+            db.execute("""INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at)
+                          SELECT record_key,data_json,tps_id,?,unixepoch()
+                          FROM voter_import_staging WHERE batch_id=?
+                          ON CONFLICT(record_key) DO UPDATE SET data_json=excluded.data_json,
+                          tps_id=excluded.tps_id,import_batch_id=excluded.import_batch_id,updated_at=unixepoch()""",
+                       ("new-batch", "new-batch"))
+            db.execute("DELETE FROM voters WHERE record_key NOT IN (SELECT record_key FROM voter_import_staging WHERE batch_id=?)",
+                       ("new-batch",))
+            db.execute("DELETE FROM tps_reference")
+            db.execute("INSERT INTO tps_reference SELECT tps_id,tps_number,tps_label FROM tps_import_staging WHERE batch_id=?",
+                       ("new-batch",))
+            db.execute("""UPDATE team_choices SET tps_id=(SELECT voters.tps_id FROM voters
+                          WHERE voters.record_key=team_choices.record_key)
+                          WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)""")
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+
+        self.assertEqual(db.execute("SELECT data_json,tps_id FROM voters WHERE record_key='voter-1'").fetchone(),
+                         ('{"nama":"Versi baru"}', "new-tps"))
+        self.assertEqual(db.execute("SELECT candidate,tps_id FROM team_choices WHERE record_key='voter-1'").fetchone(),
+                         ("02", "new-tps"))
+        self.assertEqual(db.execute("SELECT tps_id,tps_number FROM tps_reference").fetchall(),
+                         [("new-tps", 2)])
+
     def test_monitor_accepts_only_replicated_summary_and_activity_tables(self):
         db = self.dbs["monitor"]
         db.execute("INSERT INTO monitor_snapshots(snapshot_id,summary_json,updated_at) VALUES(1,?,1)",
