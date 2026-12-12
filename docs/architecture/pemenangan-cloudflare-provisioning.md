@@ -6,10 +6,14 @@ Dokumen ini adalah tahap aktivasi setelah kode dan CI ditinjau. Tidak ada resour
 
 Buat **Custom API Token** pada akun Cloudflare dan batasi resource ke akun yang dipakai untuk proyek ini. Workflow membuat tiga Worker baru dan tiga database D1, jadi izin untuk mengelola Worker yang sudah ada saja tidak cukup.
 
-Pilih izin berikut:
-- **Account → Workers → Admin** (membuat dan menerbitkan tiga Worker baru, serta mengatur secret).
-- **Account → D1 → Edit** (membuat database dan menjalankan migrasi).
-- **Account → Account Settings → Read** bila diperlukan oleh pemeriksaan identitas akun Wrangler.
+Pilih izin berikut pada cakupan Account untuk akun proyek:
+- **Workers Scripts → Write** (mengunggah dan menerbitkan script Worker).
+- **D1 → Read** (membaca daftar database yang sudah ada).
+- **D1 → Edit** (membuat database dan menjalankan migrasi).
+- **Account Settings → Read** (pemeriksaan akun oleh Wrangler).
+- **User Details → Read** dan **User Memberships → Read** bila diperlukan oleh `wrangler whoami` untuk token pengguna.
+
+Pembuatan Worker baru memerlukan izin Workers pada cakupan produk/account, bukan hanya izin pada Worker tertentu. Jangan beri izin Zone/Routes karena workflow hanya memakai alamat `workers.dev` dan tidak membuat custom domain atau route.
 
 Tidak diperlukan izin Zone/Pages karena layanan memakai alamat `workers.dev`. Simpan token sebagai GitHub Environment Secret `CLOUDFLARE_API_TOKEN`; jangan masukkan token ke source code atau percakapan. Simpan Account ID sebagai `CLOUDFLARE_ACCOUNT_ID`.
 
@@ -31,9 +35,9 @@ Buat tiga rahasia HMAC yang berbeda satu sama lain (minimal 32 byte acak). Janga
 Gunakan Cloudflare Workers Free terlebih dahulu. Dari terminal dengan Wrangler login:
 
 ```bash
-npx wrangler d1 create pilkades-pemenangan-identity
-npx wrangler d1 create pilkades-team-pemenangan
-npx wrangler d1 create pilkades-monitor-pemenangan
+npx wrangler d1 create pilkades-pemenangan-identity --location apac
+npx wrangler d1 create pilkades-team-pemenangan --location apac
+npx wrangler d1 create pilkades-monitor-pemenangan --location apac
 ```
 
 Masukkan masing-masing `database_id` ke salinan `wrangler.toml` berdasarkan file `wrangler.toml.example`. Jangan commit file `wrangler.toml` yang berisi ID/konfigurasi pribadi ke branch publik jika tidak diinginkan.
