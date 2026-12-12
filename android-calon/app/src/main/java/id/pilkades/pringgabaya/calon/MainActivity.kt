@@ -44,6 +44,9 @@ class MainActivity : Activity() {
     private val dptb = mutableListOf<JSONObject>()
     private val tps = mutableListOf<JSONObject>()
     private val calon = mutableListOf<JSONObject>()
+    private val calonPhotoCache = mutableMapOf<String, android.graphics.Bitmap>()
+    private val calonPhotoRequests = mutableSetOf<String>()
+    private val calonPhotoViews = mutableMapOf<String, MutableList<ImageView>>()
     private val quick = mutableListOf<JSONObject>()
     private var token = ""
     private var user = JSONObject()
@@ -660,20 +663,90 @@ class MainActivity : Activity() {
             v.addView(c,gap(0,9))
         }
     }
+    private fun fetchCalonPhoto(path:String):android.graphics.Bitmap? {
+        var conn:HttpURLConnection?=null
+        try {
+            conn=URL(MEDIA).openConnection() as HttpURLConnection
+            conn.requestMethod="POST";conn.connectTimeout=12000;conn.readTimeout=30000;conn.doOutput=true
+            conn.setRequestProperty("apikey",KEY);conn.setRequestProperty("Authorization","Bearer $token")
+            conn.setRequestProperty("x-operation","sign");conn.setRequestProperty("x-object-path",path)
+            conn.outputStream.use { }
+            val code=conn.responseCode
+            val raw=(if(code in 200..299)conn.inputStream else conn.errorStream).bufferedReader().use{it.readText()}
+            if(code !in 200..299)return null
+            val signed=JSONObject(raw).optString("url")
+            if(signed.isBlank())return null
+            val imageConn=URL(signed).openConnection() as HttpURLConnection
+            try {
+                imageConn.connectTimeout=12000;imageConn.readTimeout=30000
+                return imageConn.inputStream.use{android.graphics.BitmapFactory.decodeStream(it)}
+            } finally { imageConn.disconnect() }
+        } catch(_:Exception) { return null }
+        finally { conn?.disconnect() }
+    }
+    private fun bindCalonPhoto(view:ImageView,path:String) {
+        calonPhotoCache[path]?.let { view.setImageBitmap(it);return }
+        calonPhotoViews.getOrPut(path){mutableListOf()}.add(view)
+        if(calonPhotoRequests.add(path))io.execute {
+            val bitmap=fetchCalonPhoto(path)
+            runOnUiThread {
+                if(bitmap!=null) {
+                    calonPhotoCache[path]=bitmap
+                    calonPhotoViews[path]?.forEach { it.setImageBitmap(bitmap) }
+                }
+                calonPhotoRequests.remove(path)
+            }
+        }
+    }
     private fun totalVotes(v:LinearLayout) {
-        status(v); v.addView(txt("Total Perolehan Suara",21f,NAVY,true)); v.addView(txt("Akumulasi suara seluruh TPS",12f,MUTED),gap(3,12))
+        calonPhotoViews.clear()
+        v.addView(txt("Total Perolehan Suara",21f,NAVY,true))
         val sums=IntArray(calon.size);var invalid=0
         quick.forEach{val h=data(it).optJSONObject("hasil")?:JSONObject();calon.indices.forEach{i->sums[i]+=h.optInt(String.format(Locale.US,"%02d",i+1),0)};invalid+=h.optInt("TIDAK_SAH",0)}
         val total=sums.sum()+invalid
-        calon.forEachIndexed{i,ca->
-            val n=sums[i];val c=card();c.addView(txt("CALON NOMOR "+String.format(Locale.US,"%02d",i+1),10f,MUTED,true))
-            c.addView(txt(data(ca).optString("nama","Calon"),16f,NAVY,true),gap(4))
-            c.addView(txt(n.toString()+" suara • "+percent(n,total),22f,BLUE,true),gap(6))
-            c.addView(ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=1000;progress=if(total==0)0 else n*1000/total},gap(6))
-            v.addView(c,gap(0,9))
+        val summary=LinearLayout(this).apply {
+            orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(8));background=bg(WHITE,12);elevation=dp(1).toFloat()
         }
-        val c=card();c.addView(txt("SUARA TIDAK SAH",10f,MUTED,true));c.addView(txt(invalid.toString()+" suara",19f,RED,true),gap(5));v.addView(c,gap(0,9))
-        val t=card();t.addView(txt("TOTAL SUARA TERCATAT",10f,MUTED,true));t.addView(txt(total.toString(),27f,NAVY,true),gap(5));v.addView(t)
+        summary.addView(txt("TOTAL SUARA TERCATAT",10f,MUTED,true),LinearLayout.LayoutParams(0,-2,1f))
+        summary.addView(txt(String.format(Locale.US,"%,d",total),25f,NAVY,true))
+        v.addView(summary,gap(5,7))
+        val ordered=calon.indices.sortedWith(compareByDescending<Int>{sums[it]}.thenBy{it})
+        ordered.forEach { i ->
+            val ca=data(calon[i]);val n=sums[i]
+            val item=LinearLayout(this).apply {
+                orientation=1;setPadding(dp(8),dp(6),dp(8),dp(6));background=bg(WHITE,11);elevation=dp(1).toFloat()
+            }
+            val row=LinearLayout(this).apply { orientation=0;gravity=Gravity.CENTER_VERTICAL }
+            val photo=ImageView(this).apply {
+                scaleType=ImageView.ScaleType.CENTER_CROP
+                background=bg(BG,7);contentDescription="Foto Calon "+String.format(Locale.US,"%02d",i+1)
+            }
+            row.addView(photo,LinearLayout.LayoutParams(dp(44),dp(52)))
+            val identity=LinearLayout(this).apply { orientation=1;gravity=Gravity.CENTER_VERTICAL }
+            identity.addView(txt("Calon "+String.format(Locale.US,"%02d",i+1),13f,NAVY,true))
+            identity.addView(txt(ca.optString("nama","Nama calon belum tersedia"),10f,MUTED),gap(1))
+            row.addView(identity,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(8)})
+            val result=LinearLayout(this).apply { orientation=1;gravity=Gravity.END or Gravity.CENTER_VERTICAL }
+            result.addView(txt(String.format(Locale.US,"%,d suara",n),15f,NAVY,true).apply{gravity=Gravity.END})
+            result.addView(txt(percent(n,total),12f,GREEN,true).apply{gravity=Gravity.END},gap(1))
+            row.addView(result,LinearLayout.LayoutParams(dp(88),-2))
+            item.addView(row)
+            item.addView(ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
+                max=1000;progress=if(total==0)0 else (n*1000/total).coerceIn(0,1000)
+                progressTintList=android.content.res.ColorStateList.valueOf(GREEN)
+                progressBackgroundTintList=android.content.res.ColorStateList.valueOf(0xFFE5EAF0.toInt())
+            },LinearLayout.LayoutParams(-1,dp(4)).apply{topMargin=dp(5)})
+            v.addView(item,gap(0,5))
+            val photoPath=ca.optJSONObject("media")?.optJSONObject("foto")?.optString("path").orEmpty()
+            if(photoPath.isNotBlank())bindCalonPhoto(photo,photoPath)
+            else photo.setImageResource(android.R.drawable.ic_menu_camera)
+        }
+        val invalidRow=LinearLayout(this).apply {
+            orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(10),dp(5),dp(10),dp(5));background=bg(WHITE,9)
+        }
+        invalidRow.addView(txt("Suara Tidak Sah",11f,MUTED,true),LinearLayout.LayoutParams(0,-2,1f))
+        invalidRow.addView(txt(String.format(Locale.US,"%,d suara",invalid),12f,RED,true))
+        v.addView(invalidRow,gap(1))
     }
     private fun toast(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
     private fun logout() {
