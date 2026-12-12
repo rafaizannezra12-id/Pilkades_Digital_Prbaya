@@ -63,7 +63,7 @@ class MainActivity : Activity() {
             info.text="Memverifikasi akun..."
             io.execute{try{
                 val res=post(IDENTITY+"/v1/login",JSONObject().put("app","monitor").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
-                val candidate=res.getJSONObject("petugas"); requireMonitorRole(candidate)
+                val candidate=res.getJSONObject("account"); requireMonitorRole(candidate)
                 token=res.getString("token");user=res.getJSONObject("account")
                 getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().putString("token",token).apply()
                 runOnUiThread{loadData()}
