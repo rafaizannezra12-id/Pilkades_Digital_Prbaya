@@ -27,7 +27,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   const body=await req.json() as {action?:string;limit?:number;offset?:number};
   if(body.action==="monitor_summary"){
    const row=await env.DB.prepare("SELECT summary_json,updated_at FROM monitor_snapshots WHERE snapshot_id=1").first<{summary_json:string;updated_at:number}>();
-   return reply(req,env,row?JSON.parse(row.summary_json):{total_pemilih:0,sudah_didata:0,belum_didata:0,progres:0,tps_selesai:0,jumlah_tps:0,tps:[],calon:[],belum_memilih:0,petugas:[]});
+   if(!row)return reply(req,env,{error:"monitor_snapshot_not_ready"},503);return reply(req,env,JSON.parse(row.summary_json));
   }
   if(body.action==="monitor_activity"){
    const limit=Math.max(1,Math.min(100,Number(body.limit)||50)),offset=Math.max(0,Number(body.offset)||0);
