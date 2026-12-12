@@ -1,4 +1,10 @@
 PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS tps_reference (
+  tps_id TEXT PRIMARY KEY,
+  tps_number INTEGER NOT NULL UNIQUE,
+  tps_label TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS voters (record_key TEXT PRIMARY KEY,data_json TEXT NOT NULL,tps_id TEXT NOT NULL,updated_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS voters_tps ON voters(tps_id);
 CREATE INDEX IF NOT EXISTS voters_name ON voters(json_extract(data_json,'$.nama'));
