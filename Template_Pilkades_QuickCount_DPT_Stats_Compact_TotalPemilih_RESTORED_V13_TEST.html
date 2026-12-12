@@ -1135,6 +1135,7 @@ function go(p){
     return;
   }
   page=p;
+  try { sessionStorage.setItem('pilkades_last_page', p); } catch (_) {}
   if(p==='Dashboard KPPS'&&mode==='kpps'&&window.PilkadesSupabaseData){window.PilkadesSupabaseData.logActivityEvent('dashboard_view').catch(function(error){console.warn('Log aktivitas dashboard KPPS gagal:',error);});kirimHeartbeatKpps();}
   window.dispatchEvent(new CustomEvent('pilkades:page-changed',{detail:{page:p}}));
   const activeGroup=groups.find(([g,items])=>items.some(([n])=>(n==='Data TPS dan Kehadiran'?'Data TPS':n)===p));
@@ -5338,6 +5339,10 @@ else if(p==='Quick Count'){
       </td>
     </tr>`;
   }).join('');
+  const totalHadirQC=daftarTpsData.some(t=>{const h=typeof rekapKehadiranHitungTPS==='function'?rekapKehadiranHitungTPS(t.id):null;return !h||h.totalHadir===null||h.totalHadir===undefined;})
+    ?null
+    :daftarTpsData.reduce((sum,t)=>{const h=typeof rekapKehadiranHitungTPS==='function'?rekapKehadiranHitungTPS(t.id):null;return sum+Math.max(0,Number(h&&h.totalHadir)||0);},0);
+  const selisihTotalQC=totalHadirQC===null?null:totalDemo-totalHadirQC;
   const totalColumns=demoCandidates.map(x=>
     `<th style="padding:10px 8px;text-align:right;color:${x[3]}">${x[2].toLocaleString('id-ID')}</th>`
   ).join('');
@@ -5352,7 +5357,7 @@ else if(p==='Quick Count'){
       <div style="min-width:0">
         <div class="qc-section-title">
           <b>HASIL QUICK COUNT</b>
-          <small>Peringkat dan perolehan suara lima calon</small>
+          <button type="button" id="qcRefreshButton" class="btn" onclick="qcPerbarui()" style="font-size:10px;padding:6px 10px">↻ Perbarui Quick Count</button>
         </div>
         <div style="margin-top:12px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden">
           <div style="background:#edf3fb;padding:12px 14px;font-size:13px;font-weight:800;color:#203b60">
@@ -5403,8 +5408,8 @@ else if(p==='Quick Count'){
                 <th style="padding:11px 10px;text-align:left">TOTAL</th>
                 ${totalColumns}
                 <th style="padding:11px 8px;text-align:right">${totalDemo.toLocaleString('id-ID')}</th>
-                <th style="padding:11px 8px;text-align:right;color:#244b7c">
-                  ${daftarTpsData.some(t=>{const h=typeof rekapKehadiranHitungTPS==='function'?rekapKehadiranHitungTPS(t.id):null;return !h||h.totalHadir===null||h.totalHadir===undefined;})?'—':(daftarTpsData.reduce((sum,t)=>{const h=typeof rekapKehadiranHitungTPS==='function'?rekapKehadiranHitungTPS(t.id):null;return sum+Math.max(0,Number(h&&h.totalHadir)||0);},0)<totalDemo?'+':'')+(totalDemo-daftarTpsData.reduce((sum,t)=>{const h=typeof rekapKehadiranHitungTPS==='function'?rekapKehadiranHitungTPS(t.id):null;return sum+Math.max(0,Number(h&&h.totalHadir)||0);},0)).toLocaleString('id-ID')}
+                <th style="padding:11px 8px;text-align:right;color:${selisihTotalQC===null?'#94a3b8':selisihTotalQC>0?'#dc2626':selisihTotalQC<0?'#16834a':'#244b7c'}">
+                  ${selisihTotalQC===null?'—':(selisihTotalQC>0?'+':'')+selisihTotalQC.toLocaleString('id-ID')}
                 </th>
                 
               </tr>
@@ -6639,6 +6644,25 @@ if(page !== 'Quick Count' && page !== 'Penghitungan Suara'){
       const stats = document.querySelector('#content .dpt-quick-stats');
       if(stats) headerStats.appendChild(stats);
     }
+  }
+}
+async function qcPerbarui(){
+  const button=document.getElementById('qcRefreshButton');
+  const store=window.PilkadesCentralOperationalStore;
+  const user=window.__pilkadesActiveUser||window.currentUser||window.activeUser||null;
+  if(!store || typeof store.reset!=='function' || typeof store.initialize!=='function'){toast('Penyimpanan pusat belum siap.');return;}
+  if(button){button.disabled=true;button.textContent='Memuat...';}
+  try{
+    store.reset();
+    await store.initialize(user);
+    if(page==='Quick Count') render();
+    toast('Data Quick Count berhasil diperbarui.');
+  }catch(error){
+    console.error('Pembaruan Quick Count gagal:',error);
+    toast('Gagal memperbarui Quick Count: '+String(error&&error.message||error));
+  }finally{
+    const currentButton=document.getElementById('qcRefreshButton');
+    if(currentButton){currentButton.disabled=false;currentButton.textContent='↻ Perbarui Quick Count';}
   }
 }
 function qcToggleTps(){
@@ -9892,7 +9916,13 @@ async function handlePageSave(pageKey, shouldClose){
       window.activeUser = acc;
       window.__pilkadesActiveUser = acc;
       if (typeof window.setMode === "function") window.setMode(activeMode);
-      const halamanAwal = activeMode === "kpps" ? "Dashboard KPPS" : "Dashboard Monitoring";
+      const halamanDefault = activeMode === "kpps" ? "Dashboard KPPS" : "Dashboard Monitoring";
+      let halamanAwal = halamanDefault;
+      try {
+        const halamanTersimpan = sessionStorage.getItem("pilkades_last_page");
+        const daftarHalaman = (activeMode === "kpps" ? kppsGroups : officeGroups).flatMap(function (group) { return group[1].map(function (item) { return item[0] === "Data TPS dan Kehadiran" ? "Data TPS" : item[0]; }); });
+        if (halamanTersimpan && daftarHalaman.indexOf(halamanTersimpan) >= 0) halamanAwal = halamanTersimpan;
+      } catch (_) {}
       if (typeof window.go === "function") window.go(halamanAwal);
     } catch (err) {
       console.error("Validasi sesi petugas:", err);
