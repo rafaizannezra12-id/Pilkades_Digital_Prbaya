@@ -6331,6 +6331,14 @@ function monitoringPenghitunganHtml(){
     ${panelFotoCalon}${panelTotalSuara}`;
 }
 function render(){
+  const active=window.__pilkadesActiveUser||window.currentUser||null;
+  if(active){
+    const allowed=groupsForActiveUser().some(([g,items])=>items.some(([n])=>(n==='Data TPS dan Kehadiran'?'Data TPS':n)===page));
+    if(!allowed){
+      page=mode==='kpps'?'Dashboard KPPS':'Dashboard Monitoring';
+      toast('Akses ditolak. Halaman tersebut tidak tersedia untuk peran akun ini.');
+    }
+  }
   if(!window.__rekapDpsReadyListenerAttached){
     window.__rekapDpsReadyListenerAttached = true;
     window.addEventListener('dpsDatabaseReady', function(){
