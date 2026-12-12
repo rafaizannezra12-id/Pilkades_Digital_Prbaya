@@ -75,6 +75,19 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         rows = db.execute("SELECT record_key FROM voters WHERE tps_id=?", ("tps-a",)).fetchall()
         self.assertEqual(rows, [("v-a",)])
 
+    def test_tps_reference_snapshot_replaces_stale_master_records(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("old-tps", 1, "TPS 001"))
+        db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("removed-tps", 2, "TPS 002"))
+        db.execute("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES('dpt_aktif',1,1)")
+        db.execute("UPDATE dataset_state SET ready=0 WHERE dataset_key='dpt_aktif'")
+        db.execute("DELETE FROM tps_reference")
+        db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("current-tps", 1, "TPS 001"))
+        self.assertEqual(db.execute("SELECT tps_id,tps_number FROM tps_reference").fetchall(),
+                         [("current-tps", 1)])
+        self.assertEqual(db.execute("SELECT ready FROM dataset_state WHERE dataset_key='dpt_aktif'").fetchone(),
+                         (0,))
+
     def test_completed_snapshot_replacement_removes_stale_voters_and_choices(self):
         db = self.dbs["team"]
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
