@@ -25,11 +25,15 @@ Deno.serve(async (req: Request) => {
     const {data:session,error:se}=await db.from("petugas_sesi").select("petugas_id")
       .eq("token_hash",await hash(token)).gt("berlaku_sampai",new Date().toISOString()).maybeSingle();
     if(se || !session) return reply({error:"Sesi tidak valid atau telah berakhir."},401);
-    const {data:user,error:ue}=await db.from("petugas").select("id,peran,status").eq("id",session.petugas_id).maybeSingle();
+    const {data:user,error:ue}=await db.from("petugas").select("id,peran,mode,status").eq("id",session.petugas_id).maybeSingle();
     if(ue || !user || String(user.status||"").toLowerCase()!=="aktif") return reply({error:"Akun tidak aktif."},401);
-    if(!roles.has(String(user.peran||"").trim().toLowerCase().replace(/\s+/g," "))) return reply({error:"Akses media hanya untuk Admin/Panitia."},403);
     const operation=req.headers.get("x-operation")||"";
     const path=(req.headers.get("x-object-path")||"").trim().replace(/^\/+|\/+$/g,"");
+    const role=String(user.peran||"").trim().toLowerCase().replace(/\s+/g," ");
+    const isAdmin=roles.has(role);
+    const isCalon=String(user.mode||"").trim().toLowerCase()==="calon" || ["calon","calon kepala desa","calon kades"].includes(role);
+    const isCalonPhotoRead=operation==="sign" && /^calon\/[^/]+\/foto-[^/]+\.(jpg|jpeg|png|webp)$/i.test(path);
+    if(!isAdmin && !(isCalon && isCalonPhotoRead)) return reply({error:"Akses media hanya untuk Admin/Panitia; akun Calon hanya dapat membaca foto calon."},403);
     if(!path || path.length>500 || path.split("/").some(x=>!x || x==="." || x==="..")) return reply({error:"Lokasi file tidak valid."},400);
     const bucket=db.storage.from("pilkades-media");
     if(operation==="upload"){
