@@ -17,7 +17,8 @@ const LIMITED_ROLE_DATASETS = new Set(["daftar_tps", "dpt_aktif", "dptb", "data_
 const LIMITED_ROLE_WRITE_DATASETS = new Set(["dptb", "quick_count", "dpt_koreksi"]);
 const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]);
 const CALON_ROLES = new Set(["calon", "calon kepala desa", "calon kades"]);
-const TEAM_ROLES = new Set(["tim pemenangan"]);\nconst MONITOR_ROLES = new Set(["koordinator team pemenangan"]);
+const TEAM_ROLES = new Set(["tim pemenangan"]);
+const MONITOR_ROLES = new Set(["koordinator team pemenangan"]);
 const TEAM_DATASETS = new Set(["dpt_aktif", "team_pemenangan_data"]);
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -79,13 +80,20 @@ Deno.serve(async (req: Request) => {
     const isKpps = KPPS_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "kpps";
     const mode = String(caller.mode || "").trim().toLowerCase();
     const isCalon = CALON_ROLES.has(role) || LIMITED_ROLES.has(role) || mode === "calon" || mode === "pemantau";
-    const isTeamPemenangan = TEAM_ROLES.has(role) || mode === "team-pemenangan";\n    const isMonitor = role === "admin pusat" || role === "calon kepala desa" || MONITOR_ROLES.has(role) || mode === "pemantau-pemenangan";
+    const isTeamPemenangan = TEAM_ROLES.has(role) || mode === "team-pemenangan";
+    const isMonitor = role === "admin pusat" || role === "calon kepala desa" || MONITOR_ROLES.has(role) || mode === "pemantau-pemenangan";
     if (!isAdminPanitia && !isKpps && !isCalon && !isTeamPemenangan && !isMonitor) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
 
     const action = String(body.action || "");
-    if (isMonitor && !new Set(["monitor_summary","monitor_activity"]).has(action)) {\n      return reply({ error: "Akun pemantau hanya dapat membaca ringkasan dan riwayat pemantauan." }, 403);\n    }\n    if (isMonitor && new Set(["upsert","delete","dptb_submit","dptb_review","dptb_pending_list"]).has(action)) {\n      return reply({ error: "Aplikasi Pemantau Pemenangan bersifat read-only." }, 403);\n    }\n    if (isTeamPemenangan && !TEAM_DATASETS.has(String(body.dataset || "")) && !new Set(["event"]).has(action)) {
+    if (isMonitor && !new Set(["monitor_summary","monitor_activity"]).has(action)) {
+      return reply({ error: "Akun pemantau hanya dapat membaca ringkasan dan riwayat pemantauan." }, 403);
+    }
+    if (isMonitor && new Set(["upsert","delete","dptb_submit","dptb_review","dptb_pending_list"]).has(action)) {
+      return reply({ error: "Aplikasi Pemantau Pemenangan bersifat read-only." }, 403);
+    }
+    if (isTeamPemenangan && !TEAM_DATASETS.has(String(body.dataset || "")) && !new Set(["event"]).has(action)) {
       return reply({ error: "Akun Tim Pemenangan hanya dapat mengakses data pemilih dan hasil pendataan tim." }, 403);
     }
     if (isTeamPemenangan && action === "delete") {
