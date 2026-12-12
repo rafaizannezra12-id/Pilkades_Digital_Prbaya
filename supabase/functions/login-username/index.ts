@@ -120,6 +120,19 @@ Deno.serve(async (req: Request) => {
     const isAdminPusat = role === "admin pusat";
     if (!isAdminPusat) return reply({ error: "Hanya Admin Pusat yang boleh mengelola akun petugas." }, 403);
 
+    if (action === "reveal_password") {
+      const id = String(body?.id || "").trim();
+      if (!id) return reply({ error: "ID akun wajib diisi." }, 400);
+      const { data: password, error } = await db.rpc("ambil_password_petugas_terenkripsi", {
+        p_petugas_id: id,
+      });
+      if (error) {
+        console.error("Ambil password terenkripsi:", error.message);
+        return reply({ error: "Password akun gagal dibaca dari penyimpanan terenkripsi." }, 500);
+      }
+      return reply({ password: typeof password === "string" ? password : null });
+    }
+
     if (action === "list") {
       const { data, error } = await db.from("petugas")
         .select("id, nama, username, peran, mode, wilayah, kontak, status")
