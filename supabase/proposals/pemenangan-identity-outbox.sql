@@ -118,7 +118,7 @@ create or replace function public.pemenangan_identity_claim_events(p_limit integ
 returns table(event_id uuid, event_type text, payload jsonb, attempts integer)
 language plpgsql
 security definer
-set search_path = pg_catalog, private
+set search_path = pg_catalog, pemenangan_private
 as $$
 begin
   return query
@@ -145,7 +145,7 @@ create or replace function public.pemenangan_identity_ack_event(p_event_id uuid,
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, private
+set search_path = pg_catalog, pemenangan_private
 as $$
 begin
   if p_error is null then
