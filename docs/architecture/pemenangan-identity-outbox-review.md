@@ -5,7 +5,7 @@ This directory contains a **proposal only**. It is not applied to Supabase and d
 ## What it does
 
 - Database triggers enqueue profile changes from `public.petugas`: insert and relevant updates produce `account.upsert`.
-- Deleting an account produces `account.delete` only if a delete trigger is added; see the implementation note below.
+- Deleting an account produces `account.delete` using the deleted row ID.
 - Inserts/updates of `petugas_kredensial.password_hash` enqueue `account.password_changed` with only `petugas_id`.
 - The outbox never stores passwords, password hashes, Vault IDs, or decrypted secrets.
 - A separate Edge Function claims batches, signs the exact JSON body with HMAC-SHA256, sends it to the isolated identity Worker, then acknowledges success or schedules retry with backoff.
