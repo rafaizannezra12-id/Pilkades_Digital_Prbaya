@@ -26,8 +26,8 @@ Apply `schema.sql` to a newly created, dedicated D1 database only after explicit
 - Session tokens are random opaque values; only SHA-256 hashes are stored.
 - Tokens expire in 15 minutes. Clients must call session check every 10–15 seconds while active and lock protected screens if validation cannot be completed for 30 seconds.
 - Account changes must be sent by a transactional outbox in the parent app. Until that producer is implemented and verified, account changes other than login-time profile refresh are not guaranteed to propagate immediately.
-- Role and scope are re-evaluated from the parent profile at login; session-check currently validates mirrored active status. The next implementation step must also compare current role/region revision or revoke all sessions on every account mutation.
-- The HMAC event endpoint uses the dedicated identity event secret. The parent event producer must sign the exact raw request body.
+- Role and scope are re-evaluated from the parent profile at login. Any changed mirrored profile field (including role or region) revokes existing sessions; password-change events also revoke sessions.
+- The HMAC event endpoint uses the dedicated identity event secret. The parent event producer must sign the exact raw request body. Each event must include a unique `event_id`; processed IDs are persisted to reject retries/replays.
 - The Worker currently supports only the identity boundary. Team and Monitor still need their own independent databases/APIs and one-way Team-to-Monitor aggregation.
 - Do not deploy or create cloud resources until the owner explicitly approves resource provisioning and production integration.
 
