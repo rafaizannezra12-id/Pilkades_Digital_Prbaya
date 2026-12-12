@@ -55,9 +55,40 @@ class MainActivity : Activity() {
         page.addView(label("PILKADES DIGITAL",12f,BLUE,true)); page.addView(label("PEMANTAU PEMENANGAN",23f,NAVY,true))
         page.addView(label("Login Admin Pusat, Calon Kepala Desa, atau Koordinator",12f,MUTED))
         val u=EditText(this).apply{hint="Username";setSingleLine();background=bg(Color.WHITE);setPadding(dp(14),dp(10),dp(14),dp(10))}
-        val p=EditText(this).apply{hint="Password";inputType=129;setSingleLine();background=bg(Color.WHITE);setPadding(dp(14),dp(10),dp(14),dp(10))}
+        val p=EditText(this).apply{
+            hint="Password"
+            inputType=129
+            setSingleLine()
+            background=null
+            setPadding(dp(8),dp(10),dp(8),dp(10))
+            contentDescription="Password"
+        }
+        val passwordRow=LinearLayout(this).apply{
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER_VERTICAL
+            background=bg(Color.WHITE)
+            setPadding(dp(10),0,dp(12),0)
+            addView(p,LinearLayout.LayoutParams(0,-1,1f))
+        }
+        val passwordToggle=TextView(this).apply{
+            text="Lihat"
+            textSize=12f
+            setTextColor(BLUE)
+            gravity=Gravity.CENTER
+            contentDescription="Tampilkan password"
+            setPadding(dp(10),dp(10),dp(4),dp(10))
+            setOnClickListener{
+                val show=p.transformationMethod !is android.text.method.HideReturnsTransformationMethod
+                p.transformationMethod=if(show) android.text.method.HideReturnsTransformationMethod.getInstance()
+                    else android.text.method.PasswordTransformationMethod.getInstance()
+                text=if(show) "Tutup" else "Lihat"
+                contentDescription=if(show) "Sembunyikan password" else "Tampilkan password"
+                p.setSelection(p.text.length)
+            }
+        }
+        passwordRow.addView(passwordToggle,LinearLayout.LayoutParams(-2,-1))
         val info=label(message,12f,RED); page.addView(u,LinearLayout.LayoutParams(-1,dp(52)))
-        page.addView(p,LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(9)}); page.addView(info)
+        page.addView(passwordRow,LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(9)}); page.addView(info)
         page.addView(button("Masuk",NAVY){
             if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return@button}
             info.text="Memverifikasi akun..."
