@@ -1,0 +1,52 @@
+name: Diagnose Monitor Worker Connectivity
+
+on:
+  push:
+    branches:
+      - diagnose/monitor-worker-connectivity
+    paths:
+      - .github/workflows/diagnose-monitor-worker-connectivity.yml
+
+permissions:
+  contents: read
+
+jobs:
+  connectivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Resolve and test production Worker endpoints
+        shell: bash
+        run: |
+          set -u
+          test_endpoint() {
+            local name="$1"
+            local url="$2"
+            local payload="$3"
+            echo "=== $name ==="
+            local host
+            host="$(python -c 'import sys,urllib.parse; print(urllib.parse.urlparse(sys.argv[1]).hostname)' "$url")"
+            echo "Host: $host"
+            echo "DNS A records:"
+            getent ahostsv4 "$host" | awk '{print $1}' | sort -u || true
+            echo "HTTPS POST probe:"
+            local code
+            code="$(curl --silent --show-error --connect-timeout 10 --max-time 20 \
+              --output /tmp/worker-probe-body.txt --write-out '%{http_code}' \
+              --header 'Content-Type: application/json' \
+              --request POST --data "$payload" "$url" 2>/tmp/worker-probe-error.txt)" || {
+                echo "TRANSPORT_FAILURE"
+                cat /tmp/worker-probe-error.txt
+                return 1
+              }
+            echo "HTTP status: $code"
+            echo "Response (safe diagnostic):"
+            head -c 300 /tmp/worker-probe-body.txt || true
+            echo
+            case "$code" in
+              400|401|403|404|405) echo "Transport/TLS reachable; endpoint returned HTTP $code."; return 0 ;;
+              *) echo "Unexpected HTTP status."; return 1 ;;
+            esac
+          }
+          test_endpoint "IDENTITY" "https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev/v1/login" '{}'
+          test_endpoint "MONITOR API" "https://pilkades-monitor-pemenangan-api.rafaizannezra12.workers.dev/v1/monitor" '{}'
