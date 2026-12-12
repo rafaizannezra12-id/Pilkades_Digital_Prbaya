@@ -160,6 +160,7 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db.execute("INSERT INTO voter_import_staging VALUES(?,?,?,?)",
                    ("new-batch", "voter-1", '{"nama":"Versi baru"}', "new-tps"))
 
+        db.commit()
         # Before the final batch commits, live rows remain unchanged.
         self.assertEqual(db.execute("SELECT data_json,tps_id FROM voters WHERE record_key='voter-1'").fetchone(),
                          ('{"nama":"Versi lama"}', "old-tps"))
