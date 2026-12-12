@@ -24,7 +24,7 @@ Record key sumber berupa kunci acak/hash; NIK disamarkan di Edge Function induk 
 
 ## Impor DPT
 
-Supabase Edge Function `pemenangan-team-data-dispatch` mengirim snapshot DPT aktif ke endpoint internal HMAC. Impor menggunakan halaman 250 record dan D1 batch berukuran 50 statement. Dataset tetap berstatus belum siap sampai batch terakhir diterima, sehingga aplikasi tidak membaca snapshot setengah jadi.
+Supabase Edge Function `pemenangan-team-data-dispatch` mengirim snapshot DPT aktif ke endpoint internal HMAC. Impor menggunakan halaman 250 record dan D1 batch berukuran 50 statement. TPS dan pemilih baru ditampung di tabel staging; snapshot lama tetap dapat dibaca selama impor berlangsung. Hanya setelah batch terakhir diterima, D1 mengganti DPT dan master TPS dalam satu batch transaksional. Jika impor gagal sebelum tahap akhir, snapshot lama tetap utuh.
 
 Untuk menjalankan publisher, set secret Supabase:
 - `TEAM_WORKER_URL`
@@ -37,6 +37,7 @@ Panggil Edge Function dengan autentikasi service-role dan header `x-team-import-
 
 - `POST /v1/team/list` — daftar DPT minimal atau pilihan simulasi.
 - `POST /v1/team/upsert` — simpan pilihan simulasi dengan optimistic version check.
-- `POST /internal/import/voters` — impor snapshot bertanda tangan HMAC.
+- `POST /internal/import/tps` — staging master TPS bertanda tangan HMAC.
+- `POST /internal/import/voters` — staging dan finalisasi snapshot DPT bertanda tangan HMAC.
 
 Semua endpoint aplikasi memvalidasi scope `team` pada Worker Identity. Server membaca `wilayah` akun (format `TPS 001`) dan membatasi daftar serta penyimpanan hanya pada TPS tersebut; TPS dari payload aplikasi tidak dipakai untuk menentukan otorisasi.
