@@ -13,17 +13,18 @@ function cors(req:Request,env:Env){const origin=req.headers.get("Origin")||"";co
 function reply(req:Request,env:Env,data:unknown,status=200){const h=cors(req,env);h.set("content-type","application/json; charset=utf-8");h.set("cache-control","no-store");return new Response(JSON.stringify(data),{status,headers:h});}
 async function readSession(req:Request,env:Env):Promise<Session|null>{const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();if(!token)return null;const r=await fetch(env.IDENTITY_WORKER_URL.replace(/\/$/,"")+"/v1/session/check",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({app:"team"})});if(!r.ok)return null;const j=await r.json() as {valid?:boolean;account?:Session};return j.valid&&j.account?j.account:null;}
 export function maskNik(raw:string){const d=raw.replace(/\D/g,"");if(d.length<8)return "";return d.slice(0,4)+"*".repeat(Math.max(1,d.length-8))+d.slice(-4);}
-export function safeVoter(input:Record<string,unknown>){const tps=String(input.tpsId??input.tps_id??"").trim();if(!tps)throw new Error("tps_assignment_required");return {nama:String(input.nama??"").slice(0,160),nik:maskNik(String(input.nik??"")),dusun:String(input.dusun??"").slice(0,120),alamat:String(input.alamat??"").slice(0,240),tpsId:tps,tpsLabel:String(input.tpsLabel??input.tps_label??"").slice(0,80)};}
+export function safeVoter(input:Record<string,unknown>){const tps=String(input.tpsId??input.tps_id??"").trim();const number=Number(input.tpsNumber??input.tps_number);if(!tps||!Number.isInteger(number)||number<1)throw new Error("tps_assignment_required");return {nama:String(input.nama??"").slice(0,160),nik:maskNik(String(input.nik??"")),dusun:String(input.dusun??"").slice(0,120),alamat:String(input.alamat??"").slice(0,240),tpsId:tps,tpsNumber:number,tpsLabel:String(input.tpsLabel??input.tps_label??("TPS "+String(number).padStart(3,"0"))).slice(0,80)};}
+async function assignedTps(env:Env,session:Session){const match=String(session.wilayah||"").trim().match(/^TPS\\s*0*(\\d+)$/i);const number=match?Number(match[1]):0;if(!Number.isSafeInteger(number)||number<1)return null;return env.DB.prepare("SELECT tps_id,tps_number,tps_label FROM tps_reference WHERE tps_number=?").bind(number).first<{tps_id:string;tps_number:number;tps_label:string}>();}
 async function makeSummary(env:Env){
- const totals=await env.DB.prepare("SELECT count(*) total FROM voters").first<{total:number}>();
- const picked=await env.DB.prepare("SELECT count(*) total FROM team_choices").first<{total:number}>();
+ const totals=await env.DB.prepare("SELECT count(*) total FROM voters WHERE tps_id=?").bind(assigned.tps_id).first<{total:number}>();
+ const picked=await env.DB.prepare("SELECT count(*) total FROM team_choices WHERE tps_id=?").bind(assigned.tps_id).first<{total:number}>();
  const cand=await env.DB.prepare("SELECT candidate calon,count(*) jumlah FROM team_choices GROUP BY candidate ORDER BY candidate").all<{calon:string;jumlah:number}>();
- const tps=await env.DB.prepare(`SELECT v.tps_id, count(*) total_pemilih, sum(CASE WHEN c.record_key IS NOT NULL THEN 1 ELSE 0 END) sudah_didata
- FROM voters v LEFT JOIN team_choices c ON c.record_key=v.record_key GROUP BY v.tps_id ORDER BY v.tps_id`).all<{tps_id:string;total_pemilih:number;sudah_didata:number}>();
+ const tps=await env.DB.prepare(`SELECT r.tps_id,r.tps_label label,count(v.record_key) total_pemilih,sum(CASE WHEN c.record_key IS NOT NULL THEN 1 ELSE 0 END) sudah_didata
+ FROM tps_reference r LEFT JOIN voters v ON v.tps_id=r.tps_id LEFT JOIN team_choices c ON c.record_key=v.record_key GROUP BY r.tps_id,r.tps_label,r.tps_number ORDER BY r.tps_number`).all<{tps_id:string;label:string;total_pemilih:number;sudah_didata:number}>();
  const petugas=await env.DB.prepare(`SELECT actor_id,actor_name nama,actor_region wilayah,count(*) jumlah_perubahan,max(changed_at) terakhir_aktivitas
  FROM team_activity GROUP BY actor_id,actor_name,actor_region ORDER BY terakhir_aktivitas DESC LIMIT 100`).all<Record<string,unknown>>();
  const total=Number(totals?.total||0), selected=Number(picked?.total||0);
- const tpsRows=tps.results.map(x=>({id:x.tps_id,label:x.tps_id,total_pemilih:Number(x.total_pemilih),sudah_didata:Number(x.sudah_didata),belum_didata:Number(x.total_pemilih)-Number(x.sudah_didata),progres:Number(x.total_pemilih)?Number((Number(x.sudah_didata)/Number(x.total_pemilih)*100).toFixed(1)):0}));
+ const tpsRows=tps.results.map(x=>({id:x.tps_id,label:x.label,total_pemilih:Number(x.total_pemilih),sudah_didata:Number(x.sudah_didata),belum_didata:Number(x.total_pemilih)-Number(x.sudah_didata),progres:Number(x.total_pemilih)?Number((Number(x.sudah_didata)/Number(x.total_pemilih)*100).toFixed(1)):0}));
  return {total_pemilih:total,sudah_didata:selected,belum_didata:total-selected,progres:total?Number((selected/total*100).toFixed(1)):0,tps_selesai:tpsRows.filter(x=>x.progres===100).length,jumlah_tps:tpsRows.length,tps:tpsRows,calon:Array.from({length:5},(_,i)=>{const code=String(i+1).padStart(2,"0");const found=cand.results.find(x=>x.calon===code);const n=Number(found?.jumlah||0);return {calon:code,jumlah:n,persentase:total?Number((n/total*100).toFixed(1)):0};}),belum_memilih:total-selected,petugas:petugas.results};
 }
 async function queueMonitor(env:Env,payload:Record<string,unknown>){const eventId=crypto.randomUUID();await env.DB.prepare("INSERT INTO monitor_outbox(event_id,payload_json,available_at) VALUES(?,?,unixepoch())").bind(eventId,JSON.stringify({event_id:eventId,...payload})).run();}
@@ -37,13 +38,20 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(req.method!=="POST")return reply(req,env,{error:"method_not_allowed"},405);
  const path=new URL(req.url).pathname;
  try{
+  if(path==="/internal/import/tps"){
+   const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
+   const body=JSON.parse(raw) as {records?:Array<{tps_id?:string;tps_number?:number;tps_label?:string}>};
+   if(!Array.isArray(body.records)||body.records.length>100)return reply(req,env,{error:"invalid_tps_batch"},400);
+   for(const item of body.records){const id=String(item.tps_id||"").trim(),number=Number(item.tps_number),label=String(item.tps_label||"").trim();if(!id||!Number.isInteger(number)||number<1||!label)return reply(req,env,{error:"invalid_tps_record"},400);await env.DB.prepare("INSERT INTO tps_reference(tps_id,tps_number,tps_label) VALUES(?,?,?) ON CONFLICT(tps_id) DO UPDATE SET tps_number=excluded.tps_number,tps_label=excluded.tps_label").bind(id,number,label).run();}
+   return reply(req,env,{success:true,received:body.records.length});
+  }
   if(path==="/internal/import/voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {batch_id?:string;records?:Array<{record_key?:string;data?:Record<string,unknown>}>;complete?:boolean};
    if(!body.batch_id||!Array.isArray(body.records)||body.records.length>500)return reply(req,env,{error:"invalid_import_batch"},400);
    await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
    let count=0;
-   for(const item of body.records){const key=String(item.record_key||"").trim();if(!key||key.length>300||!item.data)continue;const data=safeVoter(item.data);await env.DB.prepare(`INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(record_key) DO UPDATE SET data_json=excluded.data_json,tps_id=excluded.tps_id,updated_at=unixepoch()`).bind(key,JSON.stringify(data),data.tpsId).run();count++;}
+   for(const item of body.records){const key=String(item.record_key||"").trim();if(!key||key.length>300||!item.data)continue;const data=safeVoter(item.data);const tpsExists=await env.DB.prepare("SELECT tps_id FROM tps_reference WHERE tps_id=? AND tps_number=?").bind(data.tpsId,data.tpsNumber).first();if(!tpsExists)throw new Error("unknown_tps_reference");await env.DB.prepare(`INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(record_key) DO UPDATE SET data_json=excluded.data_json,tps_id=excluded.tps_id,updated_at=unixepoch()`).bind(key,JSON.stringify(data),data.tpsId).run();count++;}
    await env.DB.prepare("INSERT INTO import_batches(batch_id,received_count,completed,received_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(batch_id) DO UPDATE SET received_count=received_count+excluded.received_count,completed=max(completed,excluded.completed)").bind(body.batch_id,count,body.complete?1:0).run();
    if(body.complete){await env.DB.prepare("UPDATE dataset_state SET ready=1,updated_at=unixepoch() WHERE dataset_key=?").bind("dpt_aktif").run();await publishSnapshot(env);}
    return reply(req,env,{success:true,received:count,complete:!!body.complete});
@@ -52,21 +60,23 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(path==="/v1/team/list"){
    const body=await req.json() as {dataset?:string;limit?:number;offset?:number};
    const limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Number(body.offset)||0);
+   const assigned=await assignedTps(env,session);if(!assigned)return reply(req,env,{error:"TPS penugasan akun Team Pemenangan belum valid."},403);
    if(body.dataset==="dpt_aktif"){
     const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
     const count=await env.DB.prepare("SELECT count(*) total FROM voters").first<{total:number}>();
-    const rows=await env.DB.prepare("SELECT record_key,data_json,0 version FROM voters ORDER BY record_key LIMIT ? OFFSET ?").bind(limit,offset).all<{record_key:string;data_json:string;version:number}>();
+    const rows=await env.DB.prepare("SELECT record_key,data_json,0 version FROM voters WHERE tps_id=? ORDER BY record_key LIMIT ? OFFSET ?").bind(assigned.tps_id,limit,offset).all<{record_key:string;data_json:string;version:number}>();
     return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({record_key:x.record_key,data:JSON.parse(x.data_json),version:0}))});
    }
    if(body.dataset==="team_pemenangan_data"){
     const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
     const count=await env.DB.prepare("SELECT count(*) total FROM team_choices").first<{total:number}>();
-    const rows=await env.DB.prepare("SELECT record_key,candidate,tps_id,version FROM team_choices ORDER BY record_key LIMIT ? OFFSET ?").bind(limit,offset).all<{record_key:string;candidate:string;tps_id:string;version:number}>();
+    const rows=await env.DB.prepare("SELECT record_key,candidate,tps_id,version FROM team_choices WHERE tps_id=? ORDER BY record_key LIMIT ? OFFSET ?").bind(assigned.tps_id,limit,offset).all<{record_key:string;candidate:string;tps_id:string;version:number}>();
     return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({record_key:x.record_key,data:{calon:x.candidate,simulasi:true,tpsId:x.tps_id},version:x.version}))});
    }
    return reply(req,env,{error:"dataset_not_allowed"},400);
   }
   if(path==="/v1/team/upsert"){
+   const assigned=await assignedTps(env,session);if(!assigned)return reply(req,env,{error:"TPS penugasan akun Team Pemenangan belum valid."},403);
    const body=await req.json() as {records?:Array<{record_key:string;expected_version:number;data:{calon:string;simulasi:boolean;tpsId:string}}>};
    if(!Array.isArray(body.records)||body.records.length<1||body.records.length>100)return reply(req,env,{error:"invalid_batch"},400);
    const saved=[] as Array<Record<string,unknown>>,conflicts=[] as Array<Record<string,unknown>>;
@@ -74,7 +84,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
     const key=String(item.record_key||"").trim(),candidate=String(item.data?.calon||""),expected=Number(item.expected_version);
     if(!key||!/^0[1-5]$/.test(candidate)||item.data?.simulasi!==true)return reply(req,env,{error:"simulation_choice_required"},400);
     const voter=await env.DB.prepare("SELECT tps_id FROM voters WHERE record_key=?").bind(key).first<{tps_id:string}>();
-    if(!voter)return reply(req,env,{error:"voter_not_found"},404);
+    if(!voter)return reply(req,env,{error:"voter_not_found"},404);if(voter.tps_id!==assigned.tps_id)return reply(req,env,{error:"voter_outside_assigned_tps"},403);
     const current=await env.DB.prepare("SELECT version FROM team_choices WHERE record_key=?").bind(key).first<{version:number}>();
     const version=Number(current?.version||0);
     if(version!==expected){conflicts.push({record_key:key,expected_version:expected,current_version:version,reason:"version_conflict"});continue;}
