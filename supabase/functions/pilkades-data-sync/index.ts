@@ -292,7 +292,8 @@ Deno.serve(async (req: Request) => {
       const nama = String(input.nama || "").trim();
       if (!/^\d{16}$/.test(nik) || !nama) return reply({ error: "NIK harus 16 digit dan nama wajib diisi." }, 400);
       for (const key of ["dpt_aktif", "dptb", "dptb_pengajuan"]) {
-        const { data: found, error: findError } = await db.from("pilkades_operational_data").select("record_key").eq("dataset_key", key).eq("is_deleted", false).contains("data", { nik }).limit(1);
+        const matchData = key === "dptb_pengajuan" ? { nik, statusPersetujuan: "Menunggu Persetujuan" } : { nik };
+        const { data: found, error: findError } = await db.from("pilkades_operational_data").select("record_key").eq("dataset_key", key).eq("is_deleted", false).contains("data", matchData).limit(1);
         if (findError) return reply({ error: "Gagal memeriksa duplikasi NIK." }, 500);
         if ((found || []).length) return reply({ error: "NIK sudah tercatat pada DPT, DPTb, atau pengajuan lain." }, 409);
       }
