@@ -1,0 +1,106 @@
+name: Deploy Monitor Pemenangan Worker only
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Pilih yes untuk deploy hanya Worker Pemantau Pemenangan."
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-monitor-pemenangan-only
+  cancel-in-progress: false
+
+jobs:
+  deploy-monitor:
+    if: ${{ inputs.confirm_deploy == 'yes' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Cloudflare credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::GitHub Environment secret $name belum tersedia."
+              exit 1
+            fi
+          done
+          if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[A-Fa-f0-9]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID bukan format 32 karakter hexadecimal."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Verify Cloudflare account
+        run: wrangler whoami
+
+      - name: Resolve existing Monitor D1 database
+        id: monitor-db
+        shell: bash
+        run: |
+          set -euo pipefail
+          databases="$(wrangler d1 list --json)"
+          db_id="$(printf '%s' "$databases" | jq -r '.[] | select(.name == "pilkades-monitor-pemenangan") | .uuid' | head -n1)"
+          if [[ -z "$db_id" || "$db_id" == "null" ]]; then
+            echo "::error::D1 pilkades-monitor-pemenangan tidak ditemukan. Workflow ini tidak membuat database baru."
+            exit 1
+          fi
+          echo "database_id=$db_id" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Monitor Worker only
+        shell: bash
+        env:
+          MONITOR_D1_ID: ${{ steps.monitor-db.outputs.database_id }}
+        run: |
+          set -euo pipefail
+          cd services/monitor-pemenangan
+          cp wrangler.toml.example wrangler.toml
+          sed -i "s/REPLACE_WITH_MONITOR_D1_DATABASE_ID/$MONITOR_D1_ID/g" wrangler.toml
+          sed -i "s#https://REPLACE_WITH_IDENTITY_WORKER.workers.dev#https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev#g" wrangler.toml
+          if grep -Eq 'REPLACE_WITH|https://REPLACE' wrangler.toml; then
+            echo "::error::Masih ada placeholder pada konfigurasi Monitor Worker."
+            exit 1
+          fi
+          echo "Konfigurasi hanya menunjuk ke D1 Monitor dan Identity Worker yang sudah ada."
+          cat wrangler.toml
+
+      - name: Deploy Monitor Worker only
+        working-directory: services/monitor-pemenangan
+        run: wrangler deploy --keep-vars
+
+      - name: Deployment summary
+        if: success()
+        run: |
+          {
+            echo "## Monitor Worker deployment"
+            echo "- Status: berhasil"
+            echo "- Target: pilkades-monitor-pemenangan-api"
+            echo "- D1: database pilkades-monitor-pemenangan yang sudah ada"
+            echo "- Identity upstream: Worker Identity yang sudah ada"
+            echo "- Tidak membuat/mengubah database atau menjalankan migrasi."
+            echo "- Tidak men-deploy Team Worker atau Identity Worker."
+            echo "- Tidak mengubah APK maupun data produksi."
+          } >> "$GITHUB_STEP_SUMMARY"
