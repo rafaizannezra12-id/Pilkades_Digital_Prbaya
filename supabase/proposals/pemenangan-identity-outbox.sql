@@ -4,9 +4,9 @@
 
 begin;
 
-create schema if not exists private;
+create schema if not exists pemenangan_private;
 
-create table if not exists private.pemenangan_identity_outbox (
+create table if not exists pemenangan_private.pemenangan_identity_outbox (
   event_id uuid primary key default gen_random_uuid(),
   event_type text not null check (event_type in
     ('account.upsert','account.password_changed','account.revoke','account.delete')),
@@ -21,21 +21,21 @@ create table if not exists private.pemenangan_identity_outbox (
 );
 
 create index if not exists pemenangan_identity_outbox_pending
-  on private.pemenangan_identity_outbox (available_at, created_at)
+  on pemenangan_private.pemenangan_identity_outbox (available_at, created_at)
   where delivered_at is null;
 
-alter table private.pemenangan_identity_outbox enable row level security;
-revoke all on schema private from public, anon, authenticated;
-revoke all on private.pemenangan_identity_outbox from public, anon, authenticated;
+alter table pemenangan_private.pemenangan_identity_outbox enable row level security;
+revoke all on schema pemenangan_private from public, anon, authenticated;
+revoke all on pemenangan_private.pemenangan_identity_outbox from public, anon, authenticated;
 
-create or replace function private.enqueue_pemenangan_account_upsert()
+create or replace function pemenangan_private.enqueue_pemenangan_account_upsert()
 returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog
 as $$
 begin
-  insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
+  insert into pemenangan_private.pemenangan_identity_outbox(event_type, petugas_id, payload)
   values (
     'account.upsert',
     new.id,
@@ -57,9 +57,9 @@ drop trigger if exists trg_pemenangan_identity_petugas_upsert on public.petugas;
 create trigger trg_pemenangan_identity_petugas_upsert
 after insert or update of nama, username, peran, mode, wilayah, status
 on public.petugas
-for each row execute function private.enqueue_pemenangan_account_upsert();
+for each row execute function pemenangan_private.enqueue_pemenangan_account_upsert();
 
-create or replace function private.enqueue_pemenangan_password_change()
+create or replace function pemenangan_private.enqueue_pemenangan_password_change()
 returns trigger
 language plpgsql
 security definer
@@ -67,14 +67,14 @@ set search_path = pg_catalog
 as $$
 begin
   if tg_op = 'INSERT' then
-    insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
+    insert into pemenangan_private.pemenangan_identity_outbox(event_type, petugas_id, payload)
     values (
       'account.password_changed',
       new.petugas_id,
       jsonb_build_object('petugas_id', new.petugas_id)
     );
   elsif new.password_hash is distinct from old.password_hash then
-    insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
+    insert into pemenangan_private.pemenangan_identity_outbox(event_type, petugas_id, payload)
     values (
       'account.password_changed',
       new.petugas_id,
@@ -89,17 +89,17 @@ drop trigger if exists trg_pemenangan_identity_password_change on public.petugas
 create trigger trg_pemenangan_identity_password_change
 after insert or update of password_hash
 on public.petugas_kredensial
-for each row execute function private.enqueue_pemenangan_password_change();
+for each row execute function pemenangan_private.enqueue_pemenangan_password_change();
 
 
-create or replace function private.enqueue_pemenangan_account_delete()
+create or replace function pemenangan_private.enqueue_pemenangan_account_delete()
 returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog
 as $$
 begin
-  insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
+  insert into pemenangan_private.pemenangan_identity_outbox(event_type, petugas_id, payload)
   values (
     'account.delete',
     old.id,
@@ -112,7 +112,7 @@ $$;
 drop trigger if exists trg_pemenangan_identity_petugas_delete on public.petugas;
 create trigger trg_pemenangan_identity_petugas_delete
 after delete on public.petugas
-for each row execute function private.enqueue_pemenangan_account_delete();
+for each row execute function pemenangan_private.enqueue_pemenangan_account_delete();
 
 create or replace function public.pemenangan_identity_claim_events(p_limit integer default 25)
 returns table(event_id uuid, event_type text, payload jsonb, attempts integer)
@@ -124,7 +124,7 @@ begin
   return query
   with picked as (
     select o.event_id
-    from private.pemenangan_identity_outbox o
+    from pemenangan_private.pemenangan_identity_outbox o
     where o.delivered_at is null
       and o.available_at <= now()
       and (o.locked_until is null or o.locked_until < now())
@@ -132,7 +132,7 @@ begin
     for update skip locked
     limit greatest(1, least(coalesce(p_limit,25),100))
   )
-  update private.pemenangan_identity_outbox o
+  update pemenangan_private.pemenangan_identity_outbox o
      set locked_until = now() + interval '2 minutes',
          attempts = o.attempts + 1
     from picked
@@ -149,11 +149,11 @@ set search_path = pg_catalog, private
 as $$
 begin
   if p_error is null then
-    update private.pemenangan_identity_outbox
+    update pemenangan_private.pemenangan_identity_outbox
        set delivered_at = now(), locked_until = null, last_error = null
      where event_id = p_event_id and delivered_at is null;
   else
-    update private.pemenangan_identity_outbox
+    update pemenangan_private.pemenangan_identity_outbox
        set locked_until = null,
            available_at = now() + make_interval(secs => least(3600, greatest(30, attempts * 30))),
            last_error = left(p_error, 500)
