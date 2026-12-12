@@ -565,6 +565,7 @@ class MainActivity : Activity() {
             value < 0 -> value.toString()
             else -> "0"
         }
+        val summaryCard = card()
         fun summaryRow(label: String, value: String, color: Int = NAVY, bold: Boolean = false) {
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -576,7 +577,6 @@ class MainActivity : Activity() {
             summaryCard.addView(line, gap(4))
         }
 
-        val summaryCard = card()
         summaryRow("Total Suara Tercatat", "$totalTercatat suara", BLUE, true)
         summaryRow("Total Pemilih Hadir", "$totalHadir orang", GREEN, true)
 
