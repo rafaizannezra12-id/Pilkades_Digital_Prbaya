@@ -41,10 +41,11 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {batch_id?:string;records?:Array<{record_key?:string;data?:Record<string,unknown>}>;complete?:boolean};
    if(!body.batch_id||!Array.isArray(body.records)||body.records.length>500)return reply(req,env,{error:"invalid_import_batch"},400);
+   await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
    let count=0;
    for(const item of body.records){const key=String(item.record_key||"").trim();if(!key||key.length>300||!item.data)continue;const data=safeVoter(item.data);await env.DB.prepare(`INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(record_key) DO UPDATE SET data_json=excluded.data_json,tps_id=excluded.tps_id,updated_at=unixepoch()`).bind(key,JSON.stringify(data),data.tpsId).run();count++;}
    await env.DB.prepare("INSERT INTO import_batches(batch_id,received_count,completed,received_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(batch_id) DO UPDATE SET received_count=received_count+excluded.received_count,completed=max(completed,excluded.completed)").bind(body.batch_id,count,body.complete?1:0).run();
-   if(body.complete)await publishSnapshot(env);
+   if(body.complete){await env.DB.prepare("UPDATE dataset_state SET ready=1,updated_at=unixepoch() WHERE dataset_key=?").bind("dpt_aktif").run();await publishSnapshot(env);}
    return reply(req,env,{success:true,received:count,complete:!!body.complete});
   }
   const session=await readSession(req,env);if(!session)return reply(req,env,{error:"unauthorized"},401);
@@ -52,11 +53,13 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const body=await req.json() as {dataset?:string;limit?:number;offset?:number};
    const limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Number(body.offset)||0);
    if(body.dataset==="dpt_aktif"){
+    const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
     const count=await env.DB.prepare("SELECT count(*) total FROM voters").first<{total:number}>();
     const rows=await env.DB.prepare("SELECT record_key,data_json,0 version FROM voters ORDER BY record_key LIMIT ? OFFSET ?").bind(limit,offset).all<{record_key:string;data_json:string;version:number}>();
     return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({record_key:x.record_key,data:JSON.parse(x.data_json),version:0}))});
    }
    if(body.dataset==="team_pemenangan_data"){
+    const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
     const count=await env.DB.prepare("SELECT count(*) total FROM team_choices").first<{total:number}>();
     const rows=await env.DB.prepare("SELECT record_key,candidate,tps_id,version FROM team_choices ORDER BY record_key LIMIT ? OFFSET ?").bind(limit,offset).all<{record_key:string;candidate:string;tps_id:string;version:number}>();
     return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({record_key:x.record_key,data:{calon:x.candidate,simulasi:true,tpsId:x.tps_id},version:x.version}))});
