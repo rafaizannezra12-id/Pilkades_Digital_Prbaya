@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const bearer = req.headers.get("Authorization") || "";
-    const token = bearer.replace(/^Bearer\\s+/i, "").trim();
+    const token = bearer.replace(/^Bearer\s+/i, "").trim();
     const identity = await verifyPetugasToken(token, serviceKey);
     if (!identity) return reply({ error: "Token login tidak valid atau telah kedaluwarsa. Silakan login kembali." }, 401);
 
