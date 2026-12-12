@@ -10,10 +10,9 @@ const DATASETS = new Set([
   "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count", "app_config", "dpt_koreksi",
 ]);
 // Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
-const ALLOWED_ROLES = new Set([
-  "admin", "panitia", "admin panitia", "administrator panitia",
-  "panitia admin", "admin/panitia", "panitia/admin",
-]);
+const ALLOWED_ROLES = new Set(["admin pusat", "admin"]);
+const LIMITED_ROLES = new Set(["calon kepala desa", "pemantau"]);
+const LIMITED_ROLE_DATASETS = new Set(["dpt_aktif", "dptb", "quick_count", "dpt_koreksi", "dpt_jurnal", "dpt_riwayat"]);
 const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]);
 const CALON_ROLES = new Set(["calon", "calon kepala desa", "calon kades"]);
 const CALON_READ_ONLY_DATASETS = new Set(["daftar_tps", "dpt_aktif", "dptb", "data_calon", "quick_count", "app_config"]);
@@ -84,17 +83,21 @@ Deno.serve(async (req: Request) => {
 
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
     const isAdminPanitia = ALLOWED_ROLES.has(role);
+    const isAdminPusat = role === "admin pusat";
     const isKpps = KPPS_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "kpps";
-    const isCalon = CALON_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "calon";
+    const isCalon = CALON_ROLES.has(role) || LIMITED_ROLES.has(role) || String(caller.mode || "").trim().toLowerCase() === "calon";
     if (!isAdminPanitia && !isKpps && !isCalon) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
 
     const action = String(body.action || "");
-    // Akun calon hanya boleh membaca dataset yang dibutuhkan aplikasi pemantauan.
-    // Semua aksi selain list/get ditolak di server, bukan hanya disembunyikan di UI.
-    if (isCalon && !new Set(["list", "get"]).has(action)) {
-      return reply({ error: "Akun calon hanya memiliki akses baca." }, 403);
+    // Calon dan Pemantau dapat memakai menu operasional di luar Master Data.
+    if (isCalon && !LIMITED_ROLE_DATASETS.has(String(body.dataset || "")) &&
+        !new Set(["event"]).has(action)) {
+      return reply({ error: "Dataset ini termasuk Master Data atau Administrasi Sistem dan tidak tersedia untuk akun ini." }, 403);
+    }
+    if (role === "admin" && String(body.dataset || "") === "app_config") {
+      return reply({ error: "Administrasi Sistem hanya dapat diakses Admin Pusat." }, 403);
     }
     if (action === "assignment") {
       if (!isKpps) return reply({ error: "Penugasan TPS khusus akun KPPS." }, 403);
@@ -157,7 +160,7 @@ Deno.serve(async (req: Request) => {
       return reply({ recorded: true });
     }
     if (action === "activity") {
-      if (!isAdminPanitia) return reply({ error: "Log aktivitas hanya dapat diakses Panitia." }, 403);
+      if (!isAdminPusat) return reply({ error: "Log aktivitas hanya dapat diakses Admin Pusat." }, 403);
       const limit = Number(body.limit ?? 30);
       const offset = Number(body.offset ?? 0);
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 ||
@@ -290,7 +293,7 @@ Deno.serve(async (req: Request) => {
         .eq("dataset_key", dataset);
       // Secara default hanya kirim record aktif. Tombstone tetap tersedia khusus
       // untuk operasi sinkronisasi Panitia yang secara eksplisit memintanya.
-      const includeDeleted = body.include_deleted === true && isAdminPanitia;
+      const includeDeleted = body.include_deleted === true && isAdminPusat;
       if (!includeDeleted || isKpps) query = query.eq("is_deleted", false);
       if (isKpps && assignedTpsId) {
         if (dataset === "daftar_tps") query = query.eq("record_key", assignedTpsId);

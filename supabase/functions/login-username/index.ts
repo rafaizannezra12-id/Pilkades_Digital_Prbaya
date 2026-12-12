@@ -73,14 +73,17 @@ Deno.serve(async (req: Request) => {
       if (cocok !== true) return reply({ error: "Username atau password tidak sesuai." }, 401);
 
       const token = makeToken();
-      const { error: saveSessionError } = await db.from("petugas_sesi").insert({
-        petugas_id: petugas.id,
-        token_hash: await sha256(token),
-        berlaku_sampai: new Date(Date.now() + 7 * 86400000).toISOString(),
+      const { data: sessionCreated, error: saveSessionError } = await db.rpc("buat_sesi_petugas_tunggal", {
+        p_petugas_id: petugas.id,
+        p_token_hash: await sha256(token),
+        p_berlaku_sampai: new Date(Date.now() + 7 * 86400000).toISOString(),
       });
       if (saveSessionError) {
         console.error("Simpan sesi:", saveSessionError.message);
-        return reply({ error: "Password benar, tetapi sesi login gagal dibuat." }, 500);
+        return reply({ error: "Sesi login gagal dibuat. Silakan coba kembali." }, 500);
+      }
+      if (sessionCreated !== true) {
+        return reply({ error: "Akun ini sedang digunakan pada perangkat lain. Keluar dari perangkat tersebut terlebih dahulu." }, 409);
       }
       return reply({ token, petugas });
     }
@@ -113,9 +116,9 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "me") return reply({ petugas: caller });
 
-    const role = String(caller.peran || "").toLowerCase();
-    const isAdmin = role.includes("admin") || role.includes("panitia");
-    if (!isAdmin) return reply({ error: "Hanya Panitia aktif yang boleh mengelola akun petugas." }, 403);
+    const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const isAdminPusat = role === "admin pusat";
+    if (!isAdminPusat) return reply({ error: "Hanya Admin Pusat yang boleh mengelola akun petugas." }, 403);
 
     if (action === "list") {
       const { data, error } = await db.from("petugas")
@@ -132,7 +135,11 @@ Deno.serve(async (req: Request) => {
       const username = String(a.username || "").trim().toLowerCase();
       const password = typeof a.password === "string" ? a.password : "";
       const peran = String(a.peran || "").trim();
-      const mode = String(a.mode || (/kpps|tps|quick count/i.test(peran) ? "kpps" : (/calon/i.test(peran) ? "calon" : "office")));
+      const allowedRoles = new Set(["admin pusat", "admin", "petugas kpps", "calon kepala desa", "pemantau"]);
+      if (!allowedRoles.has(peran.toLowerCase().replace(/\s+/g, " "))) {
+        return reply({ error: "Peran akun tidak termasuk pilihan yang diizinkan." }, 400);
+      }
+      const mode = String(a.mode || (/petugas kpps/i.test(peran) ? "kpps" : (/calon|pemantau/i.test(peran) ? "calon" : "office")));
       const wilayah = String(a.wilayah || "").trim();
       const kontak = String(a.kontak || "").trim();
       const status = a.status === "Nonaktif" ? "Nonaktif" : "Aktif";
@@ -175,7 +182,7 @@ Deno.serve(async (req: Request) => {
     if (action === "status" || action === "delete") {
       const id = String(body?.id || "").trim();
       if (!id) return reply({ error: "ID akun wajib diisi." }, 400);
-      if (id === caller.id) return reply({ error: "Akun Panitia yang sedang digunakan tidak boleh dihapus atau dinonaktifkan." }, 400);
+      if (id === caller.id) return reply({ error: "Akun Admin Pusat yang sedang digunakan tidak boleh dihapus atau dinonaktifkan." }, 400);
       if (action === "status") {
         const status = body.status === "Aktif" ? "Aktif" : "Nonaktif";
         const { data, error } = await db.from("petugas").update({

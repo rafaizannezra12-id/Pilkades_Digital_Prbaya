@@ -5,7 +5,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-operation, x-object-path, x-file-name",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const roles = new Set(["admin","panitia","admin panitia","administrator panitia","panitia admin","admin/panitia","panitia/admin"]);
+const roles = new Set(["admin pusat","admin"]);
 const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
