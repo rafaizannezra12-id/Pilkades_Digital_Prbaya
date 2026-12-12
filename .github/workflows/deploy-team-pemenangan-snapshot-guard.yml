@@ -1,0 +1,103 @@
+name: Deploy Team Pemenangan Snapshot Guard
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Choose yes to apply the Team D1 migration and deploy the updated Team Worker."
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: team-pemenangan-snapshot-guard-deploy
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: ${{ inputs.confirm_deploy == 'no' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    steps:
+      - name: Read-only preflight
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TEAM_IMPORT_SECRET: ${{ secrets.PILKADES_TEAM_IMPORT_SECRET }}
+          MONITOR_EVENT_SECRET: ${{ secrets.PILKADES_MONITOR_EVENT_SECRET }}
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID TEAM_IMPORT_SECRET MONITOR_EVENT_SECRET; do
+            test -n "${!name:-}" || { echo "::error::Missing secret mapped to $name"; exit 1; }
+          done
+          test "${#TEAM_IMPORT_SECRET}" -ge 32
+          test "${#MONITOR_EVENT_SECRET}" -ge 32
+          echo "Secrets present; no migration or deployment performed."
+
+  deploy:
+    if: ${{ inputs.confirm_deploy == 'yes' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TEAM_IMPORT_SECRET: ${{ secrets.PILKADES_TEAM_IMPORT_SECRET }}
+      MONITOR_EVENT_SECRET: ${{ secrets.PILKADES_MONITOR_EVENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+      - name: Verify Cloudflare account
+        run: wrangler whoami
+      - name: Resolve existing Team D1 database
+        id: db
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_ID="$(wrangler d1 list --json | jq -r '.[] | select(.name == "pilkades-team-pemenangan") | .uuid' | head -n1)"
+          if [[ -z "$DB_ID" || "$DB_ID" == "null" ]]; then
+            echo "::error::Existing Team D1 database was not found; refusing to create a replacement."
+            exit 1
+          fi
+          echo "id=$DB_ID" >> "$GITHUB_OUTPUT"
+      - name: Apply additive snapshot-guard migration
+        working-directory: services/team-pemenangan
+        env:
+          DB_ID: ${{ steps.db.outputs.id }}
+        run: |
+          set -euo pipefail
+          cp wrangler.toml.example wrangler.toml
+          sed -i "s/REPLACE_WITH_TEAM_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
+          wrangler d1 migrations apply DB --remote
+      - name: Deploy updated Team Worker
+        working-directory: services/team-pemenangan
+        env:
+          DB_ID: ${{ steps.db.outputs.id }}
+        run: |
+          set -euo pipefail
+          cp wrangler.toml.example wrangler.toml
+          sed -i "s/REPLACE_WITH_TEAM_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
+          sed -i "s#https://REPLACE_WITH_IDENTITY_WORKER.workers.dev#https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev#g" wrangler.toml
+          sed -i "s#https://REPLACE_WITH_MONITOR_WORKER.workers.dev#https://pilkades-monitor-pemenangan-api.rafaizannezra12.workers.dev#g" wrangler.toml
+          wrangler deploy
+          printf '%s' "$TEAM_IMPORT_SECRET" | wrangler secret put TEAM_IMPORT_SECRET
+          printf '%s' "$MONITOR_EVENT_SECRET" | wrangler secret put MONITOR_EVENT_SECRET
+      - name: Deployment summary
+        if: success()
+        run: |
+          {
+            echo "## Team Pemenangan snapshot guard deployment"
+            echo "- Existing Team D1 migration applied."
+            echo "- Team Worker updated."
+            echo "- No DPT/TPS data import was run."
+            echo "- Identity and Monitor Workers were not changed."
+          } >> "$GITHUB_STEP_SUMMARY"
