@@ -38,7 +38,7 @@ function response(req: Request, env: Env, data: unknown, status = 200) {
 }
 async function supabaseAccount(env: Env, username: string): Promise<Account | null> {
   const base = env.SUPABASE_URL.replace(/\/$/, "");
-  const query = new URLSearchParams({ select: "id,nama,username,peran,mode,wilayah,status", username: "ilike." + username.replaceAll("_", "\\\\_"), limit: "2" });
+  const query = new URLSearchParams({ select: "id,nama,username,peran,mode,wilayah,status", username: "ilike." + username.replaceAll("_", "\\_"), limit: "2" });
   const r = await fetch(base + "/rest/v1/petugas?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY } });
   if (!r.ok) throw new Error("identity_source_lookup_failed");
   const rows = await r.json() as Account[];
