@@ -1,4 +1,4 @@
-import { minimalVoter } from "../_shared/pemenangan-voter.ts";
+import { minimalTps, minimalVoter } from "../_shared/pemenangan-voter.ts";
 
 const encoder = new TextEncoder();
 
@@ -50,14 +50,9 @@ Deno.serve(async (req: Request) => {
     const tpsRows = await tpsResponse.json() as Array<{ record_key: string; data: Record<string, unknown> }>;
     const tpsById = new Map<string, { number: number; label: string }>();
     const tpsRecords = tpsRows.map((row) => {
-      const data = row.data ?? {};
-      const tpsId = String(data.id ?? row.record_key);
-      const rawNumber = String(data.nomor ?? data.noTps ?? data.kode ?? "").replace(/^TPS\s*/i, "").trim();
-      const number = Number(rawNumber);
-      if (!Number.isSafeInteger(number) || number < 1) throw new Error("invalid_parent_tps_reference");
-      const label = String(data.label ?? ("TPS " + String(number).padStart(3, "0")));
-      tpsById.set(tpsId, { number, label });
-      return { tps_id: tpsId, tps_number: number, tps_label: label };
+      const tps = minimalTps(row.data ?? {}, row.record_key);
+      tpsById.set(tps.tps_id, { number: tps.tps_number, label: tps.tps_label });
+      return tps;
     });
     if (!tpsRecords.length) throw new Error("parent_tps_reference_empty");
 
