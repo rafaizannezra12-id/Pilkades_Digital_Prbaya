@@ -66,7 +66,7 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db.execute("INSERT INTO identity_sessions VALUES('hash','PTG-1','team',9999999999,NULL)")
         self.assertEqual(db.execute("SELECT app FROM identity_sessions WHERE token_hash='hash'").fetchone()[0], "team")
         with self.assertRaises(sqlite3.IntegrityError):
-            db.execute("INSERT INTO identity_sessions VALUES('hash2','PTG-1','monitor',9999999999,NULL)")
+            db.execute("INSERT INTO identity_sessions VALUES('hash2','PTG-1','other-app',9999999999,NULL)")
 
     def test_username_is_unique_case_insensitively(self):
         db = self.dbs["identity"]
