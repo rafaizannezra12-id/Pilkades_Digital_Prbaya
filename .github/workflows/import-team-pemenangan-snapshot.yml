@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   import:
-    name: Validasi dan impor snapshot DPT/TPS
+    name: Validasi dan impor snapshot DPT/TPS bertahap
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     environment: supabase-production
@@ -33,45 +33,106 @@ jobs:
           set -euo pipefail
           [[ "$CONFIRM_IMPORT" == "IMPORT-11187-DPT-23-TPS" ]] || { echo "::error::Konfirmasi tidak cocok; impor dibatalkan."; exit 1; }
           [[ "$SUPABASE_PROJECT_ID" == "ynvxmbxkxqsrwtnrdyhp" ]] || { echo "::error::Project Supabase tidak sesuai."; exit 1; }
-          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Tambahkan secret SUPABASE_SERVICE_ROLE_KEY pada environment supabase-production. Nilai tidak boleh ditampilkan di log."; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Secret SUPABASE_SERVICE_ROLE_KEY belum tersedia."; exit 1; }
           echo "Konfirmasi dan konfigurasi project valid."
 
-      - name: Dispatch guarded production snapshot import
-        id: dispatch
+      - name: Initialize guarded snapshot
+        id: initialize
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           response="$(mktemp)"
-          status="$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
-            --request POST \
-            --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-            --header "Content-Type: application/json" \
-            --data '{}' \
+          status="$(curl --silent --show-error --max-time 60 --output "$response" --write-out '%{http_code}' \
+            --request POST --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            --header "Content-Type: application/json" --data '{"action":"initialize"}' \
             "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pemenangan-team-data-dispatch")"
           if [[ "$status" != "200" ]]; then
-            echo "::error::Dispatcher gagal dengan HTTP $status. Respons aman:"
-            jq -c '{error: (.error // "dispatch_failed")}' "$response" || true
+            echo "::error::Inisialisasi gagal HTTP $status."
+            jq -c '{error:(.error // "initialize_failed")}' "$response" || true
             exit 1
           fi
           success="$(jq -r '.success // false' "$response")"
-          sent="$(jq -r '.records_sent // 0' "$response")"
+          batch_id="$(jq -r '.batch_id // empty' "$response")"
           expected="$(jq -r '.expected_records // 0' "$response")"
           tps="$(jq -r '.tps_records // 0' "$response")"
-          batches="$(jq -r '.batches // 0' "$response")"
-          if [[ "$success" != "true" || "$sent" != "11187" || "$expected" != "11187" || "$tps" != "23" ]]; then
-            echo "::error::Hasil impor tidak cocok dengan target. Periksa respons ringkasan di bawah."
-            jq -c '{success,records_sent,expected_records,tps_records,batches,error}' "$response"
+          page_size="$(jq -r '.page_size // 0' "$response")"
+          [[ "$success" == "true" && -n "$batch_id" && "$expected" == "11187" && "$tps" == "23" && "$page_size" == "250" ]] || {
+            echo "::error::Ringkasan inisialisasi tidak sesuai target."
+            jq -c '{success,batch_id,expected_records,tps_records,page_size,error}' "$response"
             exit 1
-          fi
-          {
-            echo "## Hasil impor Team Pemenangan"
-            echo "- Status: berhasil"
-            echo "- DPT terkirim: $sent / $expected"
-            echo "- Master TPS terkirim: $tps"
-            echo "- Batch DPT: $batches"
-            echo "- Batch ID: $(jq -r '.batch_id // "tidak tersedia"' "$response")"
-          } >> "$GITHUB_STEP_SUMMARY"
-          jq -c '{success,records_sent,expected_records,tps_records,batches,batch_id}' "$response"
+          }
+          echo "batch_id=$batch_id" >> "$GITHUB_OUTPUT"
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
+          echo "page_size=$page_size" >> "$GITHUB_OUTPUT"
+          echo "Master TPS siap: $tps; target DPT: $expected; batch: $batch_id"
           rm -f "$response"
+
+      - name: Transfer DPT in independent bounded requests
+        id: transfer
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BATCH_ID: ${{ steps.initialize.outputs.batch_id }}
+          EXPECTED: ${{ steps.initialize.outputs.expected }}
+          PAGE_SIZE: ${{ steps.initialize.outputs.page_size }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          offset=0
+          total=0
+          pages=0
+          while (( offset < EXPECTED )); do
+            payload="$(jq -cn --arg batch "$BATCH_ID" --argjson offset "$offset" --argjson count "$EXPECTED" \
+              '{action:"page",batch_id:$batch,offset:$offset,expected_count:$count}')"
+            response="$(mktemp)"
+            status="$(curl --silent --show-error --max-time 60 --output "$response" --write-out '%{http_code}' \
+              --request POST --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+              --header "Content-Type: application/json" --data "$payload" \
+              "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pemenangan-team-data-dispatch")"
+            if [[ "$status" != "200" ]]; then
+              echo "::error::Batch pada offset $offset gagal HTTP $status. Snapshot lama tidak boleh dianggap terganti."
+              jq -c '{error:(.error // "page_failed")}' "$response" || true
+              exit 1
+            fi
+            success="$(jq -r '.success // false' "$response")"
+            sent="$(jq -r '.records_sent // 0' "$response")"
+            next="$(jq -r '.next_offset // -1' "$response")"
+            complete="$(jq -r '.complete // false' "$response")"
+            [[ "$success" == "true" && "$sent" -gt 0 && "$next" -eq $((offset + sent)) ]] || {
+              echo "::error::Respons batch tidak valid pada offset $offset."
+              jq -c '{success,records_sent,next_offset,complete,error}' "$response"
+              exit 1
+            }
+            total=$((total + sent))
+            pages=$((pages + 1))
+            offset="$next"
+            echo "Batch $pages selesai: $total / $EXPECTED"
+            rm -f "$response"
+            if [[ "$complete" == "true" ]]; then
+              [[ "$offset" -eq "$EXPECTED" ]] || { echo "::error::Finalisasi muncul sebelum seluruh data terkirim."; exit 1; }
+              break
+            fi
+          done
+          [[ "$total" -eq "$EXPECTED" && "$offset" -eq "$EXPECTED" ]] || {
+            echo "::error::Transfer belum mencapai jumlah target."
+            exit 1
+          }
+          echo "total=$total" >> "$GITHUB_OUTPUT"
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+
+      - name: Verify final transfer summary
+        if: success()
+        env:
+          TOTAL: ${{ steps.transfer.outputs.total }}
+          PAGES: ${{ steps.transfer.outputs.pages }}
+          BATCH_ID: ${{ steps.initialize.outputs.batch_id }}
+        run: |
+          {
+            echo "## Hasil dispatch snapshot Team Pemenangan"
+            echo "- DPT terkirim: $TOTAL / 11187"
+            echo "- Master TPS: 23"
+            echo "- Batch terpisah: $PAGES"
+            echo "- Batch ID: $BATCH_ID"
+            echo "- Finalisasi dilakukan oleh Team Worker hanya pada batch terakhir setelah validasi."
+          } >> "$GITHUB_STEP_SUMMARY"
