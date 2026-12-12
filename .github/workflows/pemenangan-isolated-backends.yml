@@ -17,6 +17,7 @@ on:
       - "android-team-pemenangan/**"
       - "android-pemantau-pemenangan/**"
       - "supabase/functions/pemenangan-team-data-dispatch/**"
+      - "supabase/functions/_shared/**"
       - ".github/workflows/pemenangan-isolated-backends.yml"
   workflow_dispatch:
 
