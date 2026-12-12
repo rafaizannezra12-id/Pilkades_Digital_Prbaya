@@ -2,6 +2,17 @@
 
 Dokumen ini adalah tahap aktivasi setelah kode dan CI ditinjau. Tidak ada resource cloud atau secret yang dibuat oleh commit pengembangan ini.
 
+## 0. Siapkan API token Cloudflare untuk GitHub Actions
+
+Buat **Custom API Token** pada akun Cloudflare dan batasi resource ke akun yang dipakai untuk proyek ini. Workflow membuat tiga Worker baru dan tiga database D1, jadi izin untuk mengelola Worker yang sudah ada saja tidak cukup.
+
+Pilih izin berikut:
+- **Account → Workers → Admin** (membuat dan menerbitkan tiga Worker baru, serta mengatur secret).
+- **Account → D1 → Edit** (membuat database dan menjalankan migrasi).
+- **Account → Account Settings → Read** bila diperlukan oleh pemeriksaan identitas akun Wrangler.
+
+Tidak diperlukan izin Zone/Pages karena layanan memakai alamat `workers.dev`. Simpan token sebagai GitHub Environment Secret `CLOUDFLARE_API_TOKEN`; jangan masukkan token ke source code atau percakapan. Simpan Account ID sebagai `CLOUDFLARE_ACCOUNT_ID`.
+
 ## 1. Buat tiga D1 database terpisah
 
 Gunakan Cloudflare Workers Free terlebih dahulu. Dari terminal dengan Wrangler login:
