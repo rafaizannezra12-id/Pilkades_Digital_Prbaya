@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS voters (
   record_key TEXT PRIMARY KEY,
   data_json TEXT NOT NULL,
   tps_id TEXT NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  import_batch_id TEXT
 );
 CREATE INDEX IF NOT EXISTS voters_tps ON voters(tps_id);
 CREATE INDEX IF NOT EXISTS voters_import_batch ON voters(import_batch_id);
@@ -22,7 +23,6 @@ CREATE TABLE IF NOT EXISTS team_choices (
   tps_id TEXT NOT NULL,
   actor_id TEXT NOT NULL,
   actor_name TEXT NOT NULL,
-  actor_username TEXT NOT NULL,
   version INTEGER NOT NULL DEFAULT 1,
   updated_at INTEGER NOT NULL
 );
@@ -69,3 +69,11 @@ CREATE TABLE IF NOT EXISTS monitor_outbox (
   delivered_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS monitor_outbox_pending ON monitor_outbox(available_at) WHERE delivered_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS import_lock (
+  dataset_key TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL DEFAULT '',
+  lease_until INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO import_lock(dataset_key,batch_id,lease_until)
+VALUES('dpt_aktif','',0);
