@@ -95,7 +95,7 @@ class MainActivity : Activity() {
     private fun btn(s: String, click: () -> Unit) = Button(this).apply { text = s; isAllCaps = false; textSize = 13f; setTextColor(WHITE); background = bg(NAVY, 11); setOnClickListener { click() } }
     private fun candidate(u: JSONObject): Boolean {
         val r = u.optString("peran").trim().lowercase(Locale.ROOT)
-        return u.optString("mode").equals("calon", true) || r in setOf("calon", "calon kepala desa", "calon kades")
+        return u.optString("mode").equals("calon", true) || r in setOf("calon", "calon kepala desa", "calon kades", "pemantau")
     }
 
     private fun loginScreen(message: String = "") {
@@ -115,7 +115,7 @@ class MainActivity : Activity() {
                 try {
                     val res = post(LOGIN, JSONObject().put("action", "login").put("username", u.text.toString().trim()).put("password", p.text.toString()), "")
                     val account = res.optJSONObject("petugas") ?: JSONObject()
-                    if (!candidate(account)) throw Exception("Akun bukan akun Calon. Hubungi Administrator Panitia.")
+                    if (!candidate(account)) throw Exception("Akun bukan akun Calon atau Pemantau. Hubungi Administrator Panitia.")
                     token = res.getString("token"); user = account
                     getPreferences(0).edit().putString("token", token).apply()
                     runOnUiThread { load(true) }
@@ -130,7 +130,7 @@ class MainActivity : Activity() {
             try {
                 val me = post(LOGIN, JSONObject().put("action", "me"), token)
                 user = me.optJSONObject("petugas") ?: JSONObject()
-                if (!candidate(user)) throw Exception("Akun tidak memiliki akses Calon.")
+                if (!candidate(user)) throw Exception("Akun tidak memiliki akses Calon atau Pemantau.")
                 runOnUiThread { load(true) }
             } catch (_: Exception) {
                 token = ""; getPreferences(0).edit().remove("token").apply()
