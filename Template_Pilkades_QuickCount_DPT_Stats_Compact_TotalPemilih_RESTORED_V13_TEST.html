@@ -1042,7 +1042,6 @@ const officeGroups=[
    ['Berita Acara & Laporan','▧']
  ]],
  ['ADMINISTRASI SISTEM',[
-   ['Notifikasi','♧'],
    ['Pengguna & Hak Akses','♙'],
     ['Kelola Akun Petugas','⚙'],
    ['Log Aktivitas','◴'],
@@ -1062,7 +1061,7 @@ function groupsForActiveUser(){
   if(!active) return officeGroups;
   const role=String(active.peran||'').trim().toLowerCase().replace(/\s+/g,' ');
   if(role==='admin pusat') return officeGroups;
-  if(role==='admin') return officeGroups.filter(([group])=>group!=='ADMINISTRASI SISTEM');
+  if(role==='admin'||role==='admin kantor') return officeGroups.filter(([group])=>group!=='ADMINISTRASI SISTEM');
   if(role==='calon kepala desa'||role==='pemantau') return officeGroups.filter(([group])=>group!=='MASTER DATA'&&group!=='ADMINISTRASI SISTEM');
   return officeGroups;
 }
@@ -5152,10 +5151,10 @@ async function dptbAdminMuatNotifikasi(){
  try{
   const result=await window.PilkadesSupabaseData.request({action:'dptb_pending_list'});
   const rows=Array.isArray(result.records)?result.records:[];
-  const pending=rows.filter(r=>String((r.data||{}).status)==='Menunggu Persetujuan');
+  const pending=rows.filter(r=>String((r.data||{}).statusPersetujuan)==='Menunggu Persetujuan');
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   if(!pending.length){box.innerHTML='<div class="notice">Tidak ada pengajuan DPTb yang menunggu persetujuan.</div>';return;}
-  box.innerHTML=pending.map(row=>{const d=row.data||{};return `<div class="panel" style="margin:12px 0"><div class="ph"><div><div class="pt">${esc(d.nama||'Pemilih DPTb')}</div><div class="ps">${esc(d.tpsLabel||d.tpsId||'TPS')} · ${esc(d.namaPengaju||'KPPS')} · ${esc(d.waktuDibuat||'')}</div></div><span class="state wait">Menunggu Persetujuan</span></div><div class="pb"><div class="menuGrid"><div><b>NIK</b><br>${esc(d.nik)}</div><div><b>Tempat/Tanggal Lahir</b><br>${esc(d.tempatLahir)} / ${esc(d.tanggalLahir)}</div><div><b>Jenis Kelamin</b><br>${esc(d.jenisKelamin)}</div><div><b>Status Perkawinan</b><br>${esc(d.statusPerkawinan||'-')}</div><div><b>Alamat</b><br>${esc(d.alamat)} RT ${esc(d.rt)} RW ${esc(d.rw)}</div><div><b>Disabilitas</b><br>${esc(d.disabilitas)}</div><div><b>Keterangan</b><br>${esc(d.ket)}</div><div><b>Alasan / Dasar DPTb</b><br>${esc(d.alasan)}</div></div><label style="display:block;margin-top:12px">Catatan Admin (opsional)<input id="dptbNote_${esc(row.record_key)}" style="width:100%" maxlength="500"></label><div class="actions" style="margin-top:12px"><button class="btn primary" onclick="dptbAdminPutuskan('${esc(row.record_key)}',true)">Setujui</button><button class="btn" style="color:#b91c1c" onclick="dptbAdminPutuskan('${esc(row.record_key)}',false)">Tolak</button></div></div></div>`;}).join('');
+  box.innerHTML=pending.map(row=>{const d=row.data||{};return `<div class="panel" style="margin:12px 0"><div class="ph"><div><div class="pt">${esc(d.nama||'Pemilih DPTb')}</div><div class="ps">${esc(d.tpsLabel||d.tpsId||'TPS')} · ${esc(d.namaPengaju||'KPPS')} · ${esc(d.waktuDibuat||'')}</div></div><span class="state wait">Menunggu Persetujuan</span></div><div class="pb"><div class="menuGrid"><div><b>NIK</b><br>${esc(d.nik)}</div><div><b>Tempat/Tanggal Lahir</b><br>${esc(d.tempatLahir)} / ${esc(d.tanggalLahir)}</div><div><b>Jenis Kelamin</b><br>${esc(d.jenisKelamin)}</div><div><b>Status Perkawinan</b><br>${esc(d.status||'-')}</div><div><b>Alamat</b><br>${esc(d.alamat)} RT ${esc(d.rt)} RW ${esc(d.rw)}</div><div><b>Disabilitas</b><br>${esc(d.disabilitas)}</div><div><b>Keterangan</b><br>${esc(d.ket)}</div><div><b>Alasan / Dasar DPTb</b><br>${esc(d.alasan)}</div></div><label style="display:block;margin-top:12px">Catatan Admin (opsional)<input id="dptbNote_${esc(row.record_key)}" style="width:100%" maxlength="500"></label><div class="actions" style="margin-top:12px"><button class="btn primary" onclick="dptbAdminPutuskan('${esc(row.record_key)}',true)">Setujui</button><button class="btn" style="color:#b91c1c" onclick="dptbAdminPutuskan('${esc(row.record_key)}',false)">Tolak</button></div></div></div>`;}).join('');
  }catch(e){box.innerHTML='<div class="notice" style="color:#b91c1c">Gagal memuat pengajuan: '+String(e.message||e)+'</div>';}
 }
 async function dptbAdminPutuskan(key,approved){
