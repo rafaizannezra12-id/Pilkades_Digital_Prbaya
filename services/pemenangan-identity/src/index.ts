@@ -148,7 +148,8 @@ export default {
   },
   scheduled(_controller: { scheduledTime: number; cron: string }, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }) {
     if (env.IDENTITY_DISPATCH_ENABLED !== "true" || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
-    const endpoint = env.SUPABASE_URL.replace(/\\/$/, "") + "/functions/v1/pemenangan-identity-dispatch";
+    const baseUrl = env.SUPABASE_URL.endsWith("/") ? env.SUPABASE_URL.slice(0, -1) : env.SUPABASE_URL;
+    const endpoint = baseUrl + "/functions/v1/pemenangan-identity-dispatch";
     ctx.waitUntil(fetch(endpoint, {
       method: "POST",
       headers: {
