@@ -90,7 +90,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog
-as $
+as $$
 begin
   insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
   values (
@@ -100,7 +100,7 @@ begin
   );
   return old;
 end;
-$;
+$$;
 
 drop trigger if exists trg_pemenangan_identity_petugas_delete on public.petugas;
 create trigger trg_pemenangan_identity_petugas_delete
