@@ -1,7 +1,7 @@
 export function minimalTps(source: Record<string, unknown>, recordKey: string) {
   const tpsId = String(source.id ?? "").trim() || recordKey.trim();
   const rawNumber = String(source.nomor ?? source.noTps ?? source.kode ?? "")
-    .replace(/^TPS\\s*/i, "")
+    .replace(/^TPS\s*/i, "")
     .trim();
   const number = Number(rawNumber);
   if (!tpsId || !Number.isSafeInteger(number) || number < 1) {
