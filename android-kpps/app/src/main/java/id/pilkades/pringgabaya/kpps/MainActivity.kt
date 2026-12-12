@@ -369,7 +369,7 @@ class MainActivity : Activity() {
         val tpsCard = card()
         tpsCard.addView(text("LOKASI PENUGASAN", 10f, MUTED, true))
         tpsCard.addView(text(tps.optString("label", "TPS"), 27f, NAVY, true), margin(0, 4, 0, 2))
-        tpsCard.addView(text(tps.optString("dusun", tps.optString("nama", "Desa Pringgabaya")), 13f, MUTED))
+        // Label kecil di bawah TPS utama dihapus agar tidak menampilkan nama/nomor TPS kedua.
         panel.addView(tpsCard, margin(0, 0, 0, 14))
         panel.addView(text("Daftar Pemilih Tetap (DPT)", 17f, NAVY, true), margin(0, 0, 0, 8))
         panel.addView(statRow("Jumlah DPT", records.size, dptStats.first, dptStats.second, BLUE), margin(0, 0, 0, 14))
