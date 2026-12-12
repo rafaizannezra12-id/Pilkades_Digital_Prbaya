@@ -1055,6 +1055,16 @@ const kppsGroups=[
  ['TAHAP PENGHITUNGAN SUARA',[['Penghitungan Suara','▥'],['Berita Acara','▧'],['Laporan TPS','▤']]],
  ['ADMINISTRASI',[['Log Aktivitas','◴'],['Pengaturan','⚙']]]
 ];
+function groupsForActiveUser(){
+  const active=window.__pilkadesActiveUser||window.currentUser||null;
+  if(mode==='kpps') return kppsGroups;
+  if(!active) return officeGroups;
+  const role=String(active.peran||'').trim().toLowerCase().replace(/\\s+/g,' ');
+  if(role==='admin pusat') return officeGroups;
+  if(role==='admin') return officeGroups.filter(([group])=>group!=='ADMINISTRASI SISTEM');
+  if(role==='calon kepala desa'||role==='pemantau') return officeGroups.filter(([group])=>group!=='MASTER DATA'&&group!=='ADMINISTRASI SISTEM');
+  return officeGroups;
+}
 const __halamanTujuanPortal = sessionStorage.getItem('pilkades_target_page');
 let mode='office',page=(__halamanTujuanPortal === 'Dashboard KPPS' ? 'Dashboard KPPS' : 'Dashboard Monitoring');
 window.__pilkadesCurrentPage = function(){ return page; };
@@ -1063,7 +1073,7 @@ let petugasKPPSReviewTpsId=null;
 let selectedCameraTps='TPS 001';
 let expandedNavGroups=new Set();
 function nav(){
-  const groups=mode==='office'?officeGroups:kppsGroups;
+  const groups=groupsForActiveUser();
   document.getElementById('nav').innerHTML=groups.map(([g,items])=>{
     const key=mode+'::'+g;
     const isOpen=expandedNavGroups.has(key);
@@ -1129,7 +1139,7 @@ function setMode(m){
 }
 function go(p){
   const active=window.__pilkadesActiveUser||window.currentUser||null;
-  const groups=mode==='office'?officeGroups:kppsGroups;
+  const groups=groupsForActiveUser();
   if(active && !groups.some(([g,items])=>items.some(([n])=>(n==='Data TPS dan Kehadiran'?'Data TPS':n)===p))){
     toast('Akses ditolak. Halaman ini bukan bagian dari kewenangan akun '+(active.peran||'petugas')+'.');
     return;
@@ -9745,7 +9755,7 @@ async function handlePageSave(pageKey, shouldClose){
       const tpsCnt = list.filter(function (a) { return /^TPS\b/i.test(a.wilayah) || a.mode === "kpps"; }).length;
       const nonaktifCnt = list.length - aktifCnt;
       const ed = flt.editId ? (list.find(function (a) { return a.id === flt.editId; }) || null) : null;
-      const peranList = ["Administrator Panitia","Operator Verifikasi / DPT","Ketua KPPS","Anggota KPPS","Petugas Rekap / Quick Count","Calon Kepala Desa"];
+      const peranList = ["Admin Pusat","Admin","Petugas KPPS","Calon Kepala Desa","Pemantau"];
       const daftarTpsAkun = monitoringDaftarTps();
       const bodyRows = rows.length ? rows.map(function (a, i) {
         const stStyle = a.status === "Aktif" ? "background:#dcfce7;color:#166534;border:1px solid #86efac;" : "background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;";
@@ -9768,8 +9778,8 @@ async function handlePageSave(pageKey, shouldClose){
           "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;\x27>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Nama Lengkap *</label><input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Username Login *</label><input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
-            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login " + (ed ? "(kosongkan jika tidak diubah)" : "*") + "</label><input id=\x27fPass\x27 type=\x27password\x27 value=\x27\x27 placeholder=\x27" + (ed ? "Password baru (opsional)" : "Minimal 8 karakter") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
-            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Peran / Hak Akses</label><select id=\x27fPeran\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + ((ed && ed.peran === p) ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + "</select></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login " + (ed ? "(kosongkan jika tidak diubah)" : "*") + "</label><div style=\x27display:flex;gap:6px;\x27><input id=\x27fPass\x27 type=\x27password\x27 value=\x27\x27 placeholder=\x27" + (ed ? "Password baru (opsional)" : "6 karakter") + "\x27 style=\x27flex:1;min-width:0;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27><button type=\x27button\x27 data-ptg=\x27generate\x27 style=\x27padding:7px 9px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:7px;cursor:pointer;white-space:nowrap;\x27>Generate</button></div></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Peran / Hak Akses</label><select id=\x27fPeran\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + ((ed && ed.peran === p) ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + (ed && !peranList.includes(ed.peran) ? "<option value=\x27" + esc(ed.peran) + "\x27 selected>" + esc(ed.peran) + "</option>" : "") + "</select></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Penugasan Wilayah / TPS</label>" +
             "<input id=\x27fWil\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.wilayah : "TPS 001") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;display:" + (ed && (ed.mode === "kpps" || /kpps|quick count/i.test(ed.peran)) ? "none" : "block") + ";\x27>" +
             "<select id=\x27fWilTps\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;display:" + (ed && (ed.mode === "kpps" || /kpps|quick count/i.test(ed.peran)) ? "block" : "none") + ";\x27>" +
@@ -9828,6 +9838,18 @@ async function handlePageSave(pageKey, shouldClose){
     const act = b.getAttribute("data-ptg");
     const id = b.getAttribute("data-id");
     const list = loadAcc();
+    if (act === "generate") {
+      const input=document.getElementById("fPass");
+      if(input){
+        const chars="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+        const bytes=new Uint8Array(6); crypto.getRandomValues(bytes);
+        let value="";
+        for(let i=0;i<6;i++) value+=chars[bytes[i]%chars.length];
+        input.value=value; input.type="text";
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+      }
+      return;
+    }
     if (act === "add") { flt.editId = null; window.__ptgFormOpen = true; infoMsg = "Mengisi akun petugas baru."; drawKelolaAkun("fNama"); return; }
     if (act === "cancel") { flt.editId = null; window.__ptgFormOpen = false; drawKelolaAkun(); return; }
     if (act === "edit") {
@@ -9859,13 +9881,13 @@ async function handlePageSave(pageKey, shouldClose){
       if (!nama || !username) { alert("Nama lengkap dan username login wajib diisi."); b.disabled = false; return; }
       const oldItem = flt.editId ? list.find(function (a) { return a.id === flt.editId; }) : null;
       const passVal = (((document.getElementById("fPass") && document.getElementById("fPass").value) || "")).trim();
-      const peranVal = (document.getElementById("fPeran") && document.getElementById("fPeran").value) || "Anggota KPPS";
+      const peranVal = (document.getElementById("fPeran") && document.getElementById("fPeran").value) || "Admin";
       const isKppsAccount = /kpps|quick count/i.test(peranVal);
       const wilVal = isKppsAccount ? (((document.getElementById("fWilTps") && document.getElementById("fWilTps").value) || "")).trim() : (((document.getElementById("fWil") && document.getElementById("fWil").value) || "TPS 001")).trim();
       if (isKppsAccount && !wilVal) { alert("Pilih TPS penugasan akun KPPS."); b.disabled = false; return; }
       if (!oldItem && !passVal) { alert("Password wajib diisi untuk akun baru."); b.disabled = false; return; }
-      if (passVal && passVal.length < 8) { alert("Password minimal 8 karakter."); b.disabled = false; return; }
-      const isCalonAccount = /calon/i.test(peranVal);
+      if (passVal && passVal.length < 6) { alert("Password minimal 6 karakter."); b.disabled = false; return; }
+      const isCalonAccount = /calon|pemantau/i.test(peranVal);
       const item = { id: flt.editId || "", nama: nama, username: username, password: passVal, peran: peranVal, mode: isKppsAccount ? "kpps" : (isCalonAccount ? "calon" : "office"), wilayah: wilVal, kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(), status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif" };
       try { await akunCloud("save", { petugas: item }); await akunMuatDariServer(); flt.editId = null; window.__ptgFormOpen = false; infoMsg = "Akun @" + item.username + " berhasil disimpan ke database dengan mode " + item.mode.toUpperCase() + "."; }
       catch(err) { infoMsg = "Gagal menyimpan akun: " + err.message; }
