@@ -21,6 +21,10 @@ on:
       - ".github/workflows/pemenangan-isolated-backends.yml"
   workflow_dispatch:
 
+concurrency:
+  group: pemenangan-isolated-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
