@@ -20,6 +20,66 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight-only:
+    if: ${{ inputs.confirm_provisioning == 'no' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PILKADES_SUPABASE_SERVICE_ROLE_KEY }}
+      IDENTITY_EVENT_SECRET: ${{ secrets.PILKADES_IDENTITY_EVENT_SECRET }}
+      TEAM_IMPORT_SECRET: ${{ secrets.PILKADES_TEAM_IMPORT_SECRET }}
+      MONITOR_EVENT_SECRET: ${{ secrets.PILKADES_MONITOR_EVENT_SECRET }}
+    steps:
+      - name: Validate required secrets without displaying values
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_SERVICE_ROLE_KEY IDENTITY_EVENT_SECRET TEAM_IMPORT_SECRET MONITOR_EVENT_SECRET; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub environment secret mapped to: $name"
+              exit 1
+            fi
+          done
+          for name in IDENTITY_EVENT_SECRET TEAM_IMPORT_SECRET MONITOR_EVENT_SECRET; do
+            value="${!name}"
+            if (( ${#value} < 32 )); then
+              echo "::error::$name must contain at least 32 characters. Value is not displayed."
+              exit 1
+            fi
+          done
+          if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[A-Fa-f0-9]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character hexadecimal account ID."
+            exit 1
+          fi
+          echo "All six required secrets are present; HMAC secrets and account ID passed format checks."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Verify Cloudflare credentials (read-only)
+        run: wrangler whoami
+
+      - name: Preflight summary
+        if: success()
+        run: |
+          {
+            echo "## Pemenangan Cloudflare preflight"
+            echo "- Required GitHub Environment secrets: present"
+            echo "- HMAC secret minimum length: passed"
+            echo "- Cloudflare account ID format: passed"
+            echo "- Cloudflare authentication: passed"
+            echo
+            echo "READ-ONLY CHECK ONLY: no D1 databases created, no migrations applied, no Workers deployed, and no production data changed."
+            echo "This result does not validate the Supabase service-role key against the project or verify the HMAC secrets with deployed services."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   provision-and-deploy:
     if: ${{ inputs.confirm_provisioning == 'yes' }}
     runs-on: ubuntu-latest
