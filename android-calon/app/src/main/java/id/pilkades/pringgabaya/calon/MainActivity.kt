@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private var detailStatus = "Semua Pemilih"
     private var detailQuery = ""
     private var query = ""
+    private var attendanceStatus = "Semua"
     private var statusRealtime = "Menghubungkan..."
     private var busy = false
     private var lastLoad = 0L
@@ -205,7 +206,7 @@ class MainActivity : Activity() {
         body = LinearLayout(this).apply { orientation = 1; setPadding(dp(13), dp(13), dp(13), dp(10)) }
         val scroll = ScrollView(this); scroll.addView(body); root!!.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val nav = LinearLayout(this).apply { gravity = Gravity.CENTER; setBackgroundColor(WHITE); elevation = dp(8).toFloat() }
-        listOf(Triple("home","⌂","Beranda"), Triple("monitor","▦","Monitoring TPS"), Triple("hadir","✓","Pemilih Hadir"), Triple("rekap","▤","Rekap TPS"), Triple("total","▥","Total Suara")).forEach { item ->
+        listOf(Triple("home","⌂","Beranda"), Triple("monitor","▦","Monitoring TPS"), Triple("hadir","✓","Daftar Hadir"), Triple("rekap","▤","Rekap TPS"), Triple("total","▥","Total Suara")).forEach { item ->
             nav.addView(TextView(this).apply {
                 text = item.second + "\n" + item.third; textSize = 8f; gravity = Gravity.CENTER
                 setTextColor(if (tab == item.first) BLUE else MUTED); setPadding(dp(1), dp(6), dp(1), dp(5))
@@ -354,44 +355,141 @@ class MainActivity : Activity() {
         if (filtered.isEmpty()) list.addView(txt("Tidak ada pemilih yang sesuai dengan filter atau pencarian.", 13f, MUTED))
         if (filtered.size > 500) list.addView(txt("Menampilkan 500 pemilih pertama. Gunakan pencarian untuk mempersempit hasil.", 11f, MUTED))
     }
-    private fun attendance(v:LinearLayout) {
-        status(v); v.addView(txt("Daftar Pemilih Hadir",21f,NAVY,true))
-        val options=listOf("Semua TPS")+tps.sortedBy{number(data(it))}.map{data(it).optString("label",data(it).optString("nama"))}
-        val spinner=Spinner(this); spinner.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,options)
-        spinner.setSelection(options.indexOf(selectedTps).coerceAtLeast(0))
-        spinner.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
-            override fun onNothingSelected(p:AdapterView<*>?){}
-            override fun onItemSelected(p:AdapterView<*>?,view:View?,pos:Int,id:Long){selectedTps=options[pos]; attendanceRows(v)}
-        }
-        v.addView(spinner,gap(4,8))
-        val search=EditText(this).apply{hint="Cari nama atau NIK";setSingleLine();setText(query);background=bg(WHITE,10);setPadding(dp(12),dp(10),dp(12),dp(10));addTextChangedListener(object:android.text.TextWatcher{
-            override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){}
-            override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){query=s?.toString().orEmpty();attendanceRows(v)}
-            override fun afterTextChanged(s:android.text.Editable?){}
-        })}
-        v.addView(search,gap(0,8)); v.addView(LinearLayout(this).apply{orientation=1;tag="attendance_rows"},gap()); attendanceRows(v)
+    private fun attendanceTpsLabel(row: JSONObject): String {
+        val d = data(row)
+        val n = number(d, row.optString("record_key"))
+        return if (n != 9999) String.format(Locale.US, "TPS %03d", n)
+            else d.optString("label").ifBlank { d.optString("nama").ifBlank { "TPS" } }
     }
-    private fun attendanceRows(v:LinearLayout) {
-        val list=v.findViewWithTag<LinearLayout>("attendance_rows")?:return; list.removeAllViews()
-        val chosen=if(selectedTps=="Semua TPS") "" else tps.firstOrNull{data(it).optString("label",data(it).optString("nama"))==selectedTps}?.let{data(it).optString("id",it.optString("record_key"))} ?: ""
-        val q=query.trim().lowercase(Locale.ROOT); val digits=q.filter{it.isDigit()}
-        val rows=(dpt+dptb).filter{r->
-            val d=data(r); d.optString("absensi").equals("Hadir",true) &&
-            (chosen.isBlank()||d.optString("tpsId")==chosen) &&
-            (q.isBlank()||d.optString("nama").lowercase(Locale.ROOT).contains(q)||(digits.isNotBlank()&&d.optString("nik").filter{it.isDigit()}.contains(digits)))
-        }.sortedByDescending{data(it).optLong("waktuPencoblosan",0)}
-        list.addView(txt(rows.size.toString()+" pemilih hadir",12f,GREEN,true),gap(0,8))
-        rows.take(500).forEach{r->
-            val d=data(r); val id=d.optString("tpsId")
-            val tr=tps.firstOrNull{data(it).optString("id",it.optString("record_key"))==id}
-            val label=tr?.let{data(it).optString("label",data(it).optString("nama"))}?:id
-            val millis=d.optLong("waktuPencoblosan",0)
-            val waktu=if(millis>0) SimpleDateFormat("dd-MM-yyyy HH:mm:ss",Locale("id","ID")).format(Date(millis)) else "Tidak tercatat"
-            val c=card(); c.addView(txt(d.optString("nama","Tanpa nama"),14f,NAVY,true))
-            c.addView(txt(label+" • NIK: "+d.optString("nik","-"),11f,MUTED),gap(3))
-            c.addView(txt("Waktu memilih: "+waktu,11f,GREEN),gap(4)); list.addView(c,gap(0,8))
+
+    private fun attendance(v:LinearLayout) {
+        status(v)
+        v.addView(txt("Daftar Hadir",21f,NAVY,true))
+        v.addView(txt("Seluruh pemilih dari semua TPS • hanya-baca",12f,MUTED),gap(3,10))
+
+        val options = listOf("Semua TPS") + tps.sortedBy { number(data(it), it.optString("record_key")) }
+            .map { attendanceTpsLabel(it) }.distinct()
+        val spinner = Spinner(this)
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
+        spinner.setSelection(options.indexOf(selectedTps).coerceAtLeast(0))
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(p:AdapterView<*>?) {}
+            override fun onItemSelected(p:AdapterView<*>?, view:View?, pos:Int, id:Long) {
+                if (selectedTps != options[pos]) {
+                    selectedTps = options[pos]
+                    attendanceRows(v)
+                }
+            }
         }
-        if(rows.isEmpty()) list.addView(txt("Belum ada pemilih hadir yang cocok.",13f,MUTED))
+        v.addView(spinner,gap(0,9))
+
+        val tabs = LinearLayout(this).apply { orientation = 0; gravity = Gravity.CENTER }
+        listOf("Semua", "Hadir", "Tidak Hadir").forEachIndexed { index, label ->
+            val active = attendanceStatus == label
+            val item = TextView(this).apply {
+                text = label
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (active) WHITE else NAVY)
+                background = bg(if (active) NAVY else WHITE, 10)
+                setPadding(dp(5), dp(11), dp(5), dp(11))
+                setOnClickListener {
+                    attendanceStatus = label
+                    for (i in 0 until tabs.childCount) {
+                        val child = tabs.getChildAt(i) as TextView
+                        val chosen = child.text.toString() == attendanceStatus
+                        child.setTextColor(if (chosen) WHITE else NAVY)
+                        child.setTypeface(child.typeface, if (chosen) Typeface.BOLD else Typeface.NORMAL)
+                        child.background = bg(if (chosen) NAVY else WHITE, 10)
+                    }
+                    attendanceRows(v)
+                }
+            }
+            tabs.addView(item, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                if (index > 0) leftMargin = dp(5)
+            })
+        }
+        v.addView(tabs,gap(0,9))
+
+        val search = EditText(this).apply {
+            hint = "Cari nama atau NIK pemilih"
+            setSingleLine()
+            setText(query)
+            background = bg(WHITE,10)
+            setPadding(dp(12),dp(10),dp(12),dp(10))
+            addTextChangedListener(object:android.text.TextWatcher {
+                override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int) {}
+                override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int) {
+                    query = s?.toString().orEmpty()
+                    attendanceRows(v)
+                }
+                override fun afterTextChanged(s:android.text.Editable?) {}
+            })
+        }
+        v.addView(search,gap(0,9))
+        v.addView(LinearLayout(this).apply { orientation=1; tag="attendance_rows" },gap())
+        attendanceRows(v)
+    }
+
+    private fun attendanceRows(v:LinearLayout) {
+        val list = v.findViewWithTag<LinearLayout>("attendance_rows") ?: return
+        list.removeAllViews()
+        val chosen = if (selectedTps == "Semua TPS") "" else
+            tps.firstOrNull { attendanceTpsLabel(it) == selectedTps }
+                ?.let { data(it).optString("id").ifBlank { it.optString("record_key") } } ?: ""
+        val q = query.trim().lowercase(Locale.ROOT)
+        val digits = q.filter { it.isDigit() }
+        val rows = (dpt + dptb).filter { row ->
+            val d = data(row)
+            val isHadir = d.optString("absensi").equals("Hadir", true)
+            val statusMatch = when (attendanceStatus) {
+                "Hadir" -> isHadir
+                "Tidak Hadir" -> !isHadir
+                else -> true
+            }
+            val name = d.optString("nama").trim().lowercase(Locale.ROOT)
+            val nik = d.optString("nik").filter { it.isDigit() }
+            statusMatch &&
+                (chosen.isBlank() || d.optString("tpsId") == chosen) &&
+                (q.isBlank() || name.contains(q) || (digits.isNotBlank() && nik.contains(digits)))
+        }.let { filtered ->
+            if (attendanceStatus == "Hadir") filtered.sortedByDescending { data(it).optLong("waktuPencoblosan",0) }
+            else filtered.sortedBy { data(it).optString("nama").trim().lowercase(Locale("id","ID")) }
+        }
+
+        val hadirCount = rows.count { data(it).optString("absensi").equals("Hadir",true) }
+        val belumCount = rows.size - hadirCount
+        val countLabel = when (attendanceStatus) {
+            "Hadir" -> "${rows.size} pemilih sudah hadir"
+            "Tidak Hadir" -> "${rows.size} pemilih belum hadir"
+            else -> "${rows.size} pemilih • Hadir $hadirCount • Belum hadir $belumCount"
+        }
+        list.addView(txt(countLabel,12f,if (attendanceStatus=="Hadir") GREEN else if(attendanceStatus=="Tidak Hadir") RED else NAVY,true),gap(0,8))
+
+        rows.take(500).forEach { row ->
+            val d = data(row)
+            val tpsId = d.optString("tpsId")
+            val tpsRow = tps.firstOrNull {
+                data(it).optString("id").ifBlank { it.optString("record_key") } == tpsId
+            }
+            val label = tpsRow?.let { attendanceTpsLabel(it) } ?: tpsId.ifBlank { "TPS tidak diketahui" }
+            val rawNik = d.optString("nik","-")
+            val millis = d.optLong("waktuPencoblosan",0)
+            val isHadir = d.optString("absensi").equals("Hadir",true)
+            val waktu = if (isHadir && millis > 0)
+                SimpleDateFormat("dd-MM-yyyy HH:mm:ss",Locale("id","ID")).format(Date(millis))
+                else if (isHadir) "Waktu hadir tidak tercatat" else "Belum melakukan pencoblosan"
+
+            val c = card()
+            c.addView(txt(d.optString("nama","Tanpa nama"),14f,NAVY,true))
+            c.addView(txt("$label • NIK: $rawNik",11f,MUTED),gap(3))
+            c.addView(txt(if (isHadir) "✓ HADIR" else "○ TIDAK HADIR",11f,if(isHadir) GREEN else RED,true),gap(5))
+            c.addView(txt("Waktu memilih: $waktu",11f,MUTED),gap(3))
+            list.addView(c,gap(0,8))
+        }
+        if (rows.isEmpty()) list.addView(txt("Tidak ada data pemilih yang sesuai dengan pilihan TPS, TAB, atau pencarian.",13f,MUTED))
+        if (rows.size > 500) list.addView(txt("Menampilkan 500 data pertama. Gunakan dropdown TPS atau pencarian untuk mempersempit hasil.",11f,MUTED))
     }
     private fun recap(v:LinearLayout) {
         status(v); v.addView(txt("Rekap Perhitungan Suara",21f,NAVY,true)); v.addView(txt("Rincian hasil masing-masing TPS",12f,MUTED),gap(3,12))
