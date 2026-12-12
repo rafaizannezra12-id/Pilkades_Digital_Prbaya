@@ -150,7 +150,7 @@ jobs:
           fi
           wrangler d1 migrations apply DB --remote
           output="$(wrangler deploy 2>&1 | tee /tmp/team-deploy.log)"
-          team_url="$(printf '%s\\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\\.workers\\.dev' | tail -n1)"
+          team_url="$(printf '%s\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n1)"
           if [[ -z "$team_url" ]]; then
             echo "::error::Team Worker URL was not found in Wrangler deployment output."
             exit 1
