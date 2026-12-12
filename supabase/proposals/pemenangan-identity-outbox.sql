@@ -84,6 +84,29 @@ after insert or update of password_hash
 on public.petugas_kredensial
 for each row execute function private.enqueue_pemenangan_password_change();
 
+
+create or replace function private.enqueue_pemenangan_account_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $
+begin
+  insert into private.pemenangan_identity_outbox(event_type, petugas_id, payload)
+  values (
+    'account.delete',
+    old.id,
+    jsonb_build_object('petugas_id', old.id)
+  );
+  return old;
+end;
+$;
+
+drop trigger if exists trg_pemenangan_identity_petugas_delete on public.petugas;
+create trigger trg_pemenangan_identity_petugas_delete
+after delete on public.petugas
+for each row execute function private.enqueue_pemenangan_account_delete();
+
 create or replace function public.pemenangan_identity_claim_events(p_limit integer default 25)
 returns table(event_id uuid, event_type text, payload jsonb, attempts integer)
 language plpgsql
