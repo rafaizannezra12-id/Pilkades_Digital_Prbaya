@@ -15,15 +15,15 @@ begin
  if coalesce(btrim(p_request_key),'') = '' or coalesce(btrim(p_actor),'') = '' then raise exception 'ID pengajuan dan Admin wajib tersedia'; end if;
  select * into v_request from public.pilkades_operational_data where dataset_key='dptb_pengajuan' and record_key=p_request_key for update;
  if not found or v_request.is_deleted then raise exception 'Pengajuan DPTb tidak ditemukan'; end if;
- if coalesce(v_request.data->>'status','') <> 'Menunggu Persetujuan' then raise exception 'Pengajuan DPTb sudah diproses'; end if;
+ if coalesce(v_request.data->>'statusPersetujuan','') <> 'Menunggu Persetujuan' then raise exception 'Pengajuan DPTb sudah diproses'; end if;
  v_next_status := case when p_approved then 'Disetujui' else 'Ditolak' end;
  if p_approved then
   if exists(select 1 from public.pilkades_operational_data where dataset_key in ('dpt_aktif','dptb') and is_deleted=false and data->>'nik'=v_request.data->>'nik') then raise exception 'NIK sudah tercatat pada DPT atau DPTb resmi'; end if;
-  v_official_data := v_request.data || jsonb_build_object('status','Disetujui','waktuDisetujui',now(),'disetujuiOleh',p_actor);
+  v_official_data := v_request.data || jsonb_build_object('statusPersetujuan','Disetujui','waktuDisetujui',now(),'disetujuiOleh',p_actor);
   insert into public.pilkades_operational_data(dataset_key,record_key,data,updated_by,version,is_deleted) values('dptb',p_request_key,v_official_data,p_actor,1,false);
   insert into public.pilkades_operational_data_audit(dataset_key,record_key,action,new_data,new_version,changed_by) values('dptb',p_request_key,'insert',v_official_data,1,p_actor);
  end if;
- v_decided := v_request.data || jsonb_build_object('status',v_next_status,'waktuDiproses',now(),'diprosesOleh',p_actor,'catatanAdmin',coalesce(p_note,''));
+ v_decided := v_request.data || jsonb_build_object('statusPersetujuan',v_next_status,'waktuDiproses',now(),'diprosesOleh',p_actor,'catatanAdmin',coalesce(p_note,''));
  update public.pilkades_operational_data set data=v_decided,version=version+1,updated_by=p_actor,updated_at=now() where dataset_key='dptb_pengajuan' and record_key=p_request_key;
  insert into public.pilkades_operational_data_audit(dataset_key,record_key,action,old_data,new_data,old_version,new_version,changed_by) values('dptb_pengajuan',p_request_key,'update',v_request.data,v_decided,v_request.version,v_request.version+1,p_actor);
  return jsonb_build_object('processed',true,'approved',p_approved,'status',v_next_status,'record_key',p_request_key);
