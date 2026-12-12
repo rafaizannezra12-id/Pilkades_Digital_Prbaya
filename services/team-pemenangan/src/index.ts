@@ -44,14 +44,13 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {batch_id?:string;records?:Array<{tps_id?:string;tps_number?:number;tps_label?:string}>};
    if(!body.batch_id||body.batch_id.length>100||!Array.isArray(body.records)||body.records.length<1||body.records.length>100)return reply(req,env,{error:"invalid_tps_batch"},400);
-   const acquired=await env.DB.prepare("UPDATE import_lock SET batch_id=?,lease_until=unixepoch()+900 WHERE dataset_key=? AND (lease_until<unixepoch() OR batch_id=?)").bind(body.batch_id,"dpt_aktif",body.batch_id).run() as {meta?:{changes?:number}};
-   if(Number(acquired.meta?.changes||0)!==1)return reply(req,env,{error:"import_already_in_progress"},409);
    const records=body.records.map(item=>({id:String(item.tps_id||"").trim(),number:Number(item.tps_number),label:String(item.tps_label||"").trim()}));
    const ids=new Set<string>(),numbers=new Set<number>();
    for(const item of records){if(!item.id||!Number.isInteger(item.number)||item.number<1||!item.label||ids.has(item.id)||numbers.has(item.number))return reply(req,env,{error:"invalid_or_duplicate_tps_record"},400);ids.add(item.id);numbers.add(item.number);}
-   await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
-   const statements:Statement[]=[env.DB.prepare("DELETE FROM tps_reference")];
-   for(const item of records)statements.push(env.DB.prepare("INSERT INTO tps_reference(tps_id,tps_number,tps_label) VALUES(?,?,?)").bind(item.id,item.number,item.label));
+   const acquired=await env.DB.prepare("UPDATE import_lock SET batch_id=?,lease_until=unixepoch()+900 WHERE dataset_key=? AND (lease_until<unixepoch() OR batch_id=?)").bind(body.batch_id,"dpt_aktif",body.batch_id).run() as {meta?:{changes?:number}};
+   if(Number(acquired.meta?.changes||0)!==1)return reply(req,env,{error:"import_already_in_progress"},409);
+   const statements:Statement[]=[env.DB.prepare("DELETE FROM tps_import_staging WHERE batch_id=?").bind(body.batch_id)];
+   for(const item of records)statements.push(env.DB.prepare("INSERT INTO tps_import_staging(batch_id,tps_id,tps_number,tps_label) VALUES(?,?,?,?)").bind(body.batch_id,item.id,item.number,item.label));
    await env.DB.batch(statements);
    return reply(req,env,{success:true,received:records.length});
   }
@@ -61,13 +60,29 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(!body.batch_id||!Array.isArray(body.records)||body.records.length>500)return reply(req,env,{error:"invalid_import_batch"},400);
    const renewed=await env.DB.prepare("UPDATE import_lock SET lease_until=unixepoch()+900 WHERE dataset_key=? AND batch_id=? AND lease_until>=unixepoch()").bind("dpt_aktif",body.batch_id).run() as {meta?:{changes?:number}};
    if(Number(renewed.meta?.changes||0)!==1)return reply(req,env,{error:"import_lock_expired_or_owned_by_another_batch"},409);
-   await env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES(?,0,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=0,updated_at=unixepoch()").bind("dpt_aktif").run();
-   const tpsRows=await env.DB.prepare("SELECT tps_id,tps_number FROM tps_reference").all<{tps_id:string;tps_number:number}>();const knownTps=new Map(tpsRows.results.map(x=>[x.tps_id,Number(x.tps_number)]));
+   const tpsRows=await env.DB.prepare("SELECT tps_id,tps_number FROM tps_import_staging WHERE batch_id=?").bind(body.batch_id).all<{tps_id:string;tps_number:number}>();
+   if(!tpsRows.results.length)return reply(req,env,{error:"staged_tps_reference_missing"},409);
+   const knownTps=new Map(tpsRows.results.map(x=>[x.tps_id,Number(x.tps_number)]));
    const statements:Statement[]=[];let count=0;
-   for(const item of body.records){const key=String(item.record_key||"").trim();if(!key||key.length>300||!item.data)continue;const data=safeVoter(item.data);if(knownTps.get(data.tpsId)!==data.tpsNumber)throw new Error("unknown_tps_reference");statements.push(env.DB.prepare(`INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,unixepoch()) ON CONFLICT(record_key) DO UPDATE SET data_json=excluded.data_json,tps_id=excluded.tps_id,import_batch_id=excluded.import_batch_id,updated_at=unixepoch()`).bind(key,JSON.stringify(data),data.tpsId,body.batch_id));count++;}
+   for(const item of body.records){const key=String(item.record_key||"").trim();if(!key||key.length>300||!item.data)continue;const data=safeVoter(item.data);if(knownTps.get(data.tpsId)!==data.tpsNumber)throw new Error("unknown_tps_reference");statements.push(env.DB.prepare("INSERT INTO voter_import_staging(batch_id,record_key,data_json,tps_id) VALUES(?,?,?,?) ON CONFLICT(batch_id,record_key) DO UPDATE SET data_json=excluded.data_json,tps_id=excluded.tps_id").bind(body.batch_id,key,JSON.stringify(data),data.tpsId));count++;}
    for(let i=0;i<statements.length;i+=50)await env.DB.batch(statements.slice(i,i+50));
    await env.DB.prepare("INSERT INTO import_batches(batch_id,received_count,completed,received_at) VALUES(?,?,?,unixepoch()) ON CONFLICT(batch_id) DO UPDATE SET received_count=received_count+excluded.received_count,completed=max(completed,excluded.completed)").bind(body.batch_id,count,body.complete?1:0).run();
-   if(body.complete){await env.DB.prepare("DELETE FROM team_choices WHERE record_key IN (SELECT record_key FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?)").bind(body.batch_id).run();await env.DB.prepare("DELETE FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?").bind(body.batch_id).run();await env.DB.prepare("UPDATE team_choices SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key) WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)").run();await env.DB.prepare("UPDATE dataset_state SET ready=1,updated_at=unixepoch() WHERE dataset_key=?").bind("dpt_aktif").run();await publishSnapshot(env);await env.DB.prepare("UPDATE import_lock SET batch_id='',lease_until=0 WHERE dataset_key=? AND batch_id=?").bind("dpt_aktif",body.batch_id).run();}
+   if(body.complete){
+    const swap:Statement[]=[
+     env.DB.prepare("DELETE FROM team_choices WHERE record_key NOT IN (SELECT record_key FROM voter_import_staging WHERE batch_id=?)").bind(body.batch_id),
+     env.DB.prepare("DELETE FROM voters"),
+     env.DB.prepare("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) SELECT record_key,data_json,tps_id,?,unixepoch() FROM voter_import_staging WHERE batch_id=?").bind(body.batch_id,body.batch_id),
+     env.DB.prepare("DELETE FROM tps_reference"),
+     env.DB.prepare("INSERT INTO tps_reference(tps_id,tps_number,tps_label) SELECT tps_id,tps_number,tps_label FROM tps_import_staging WHERE batch_id=?").bind(body.batch_id),
+     env.DB.prepare("UPDATE team_choices SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key) WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)"),
+     env.DB.prepare("UPDATE dataset_state SET ready=1,updated_at=unixepoch() WHERE dataset_key='dpt_aktif'"),
+     env.DB.prepare("DELETE FROM voter_import_staging WHERE batch_id=?").bind(body.batch_id),
+     env.DB.prepare("DELETE FROM tps_import_staging WHERE batch_id=?").bind(body.batch_id),
+     env.DB.prepare("UPDATE import_lock SET batch_id='',lease_until=0 WHERE dataset_key=? AND batch_id=?").bind("dpt_aktif",body.batch_id)
+    ];
+    await env.DB.batch(swap);
+    await publishSnapshot(env);
+   }
    return reply(req,env,{success:true,received:count,complete:!!body.complete});
   }
   const session=await readSession(req,env);if(!session)return reply(req,env,{error:"unauthorized"},401);
