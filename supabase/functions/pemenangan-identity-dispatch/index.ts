@@ -46,11 +46,27 @@ Deno.serve(async (req: Request) => {
     let delivered = 0;
     let failed = 0;
     for (const event of events ?? []) {
-      const body = JSON.stringify({
-        event_id: event.event_id,
-        type: event.event_type,
-        ...event.payload,
-      });
+      const payload = event.payload as Record<string, unknown>;
+      const eventBody = event.event_type === "account.upsert"
+        ? {
+            event_id: event.event_id,
+            type: event.event_type,
+            account: {
+              id: payload.petugas_id,
+              nama: payload.nama,
+              username: payload.username,
+              peran: payload.peran,
+              mode: payload.mode ?? null,
+              wilayah: payload.wilayah ?? null,
+              status: payload.status,
+            },
+          }
+        : {
+            event_id: event.event_id,
+            type: event.event_type,
+            petugas_id: payload.petugas_id,
+          };
+      const body = JSON.stringify(eventBody);
       try {
         const signature = await signBody(body, eventSecret);
         const upstream = await fetch(endpoint.replace(/\/$/, "") + "/internal/account-sync", {
