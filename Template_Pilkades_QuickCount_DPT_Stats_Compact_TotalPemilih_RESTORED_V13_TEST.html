@@ -5929,44 +5929,23 @@ window.qcMuatDataCalonQuickCount = async function(){
     '#d46f83'
   ];
 
-  // Halaman Penghitungan Suara KPPS tidak perlu menunggu unduhan foto.
-  // Nama dan nomor calon ditampilkan segera setelah daftar calon dari Supabase tersedia.
+  // Halaman Penghitungan Suara KPPS memakai foto statis dari file repositori GitHub Pages.
+  // Pemetaan file mengikuti nomor urut calon; tidak meminta metadata atau unduhan media Supabase.
   if(page === 'Penghitungan Suara'){
     window.qcObjectUrlsCalon.forEach(url=>{
       try { URL.revokeObjectURL(url); } catch(e){}
     });
     window.qcObjectUrlsCalon = [];
-    const hasilCepat = daftar.map((c,index)=>[
+    window.qcCandidatesOverride = daftar.map((c,index)=>[
       String(index+1).padStart(2,'0'),
       c.nama || 'Tanpa nama',
       0,
       warna[index],
       c.id,
-      null
+      'calon-' + (index+1) + '.jpg'
     ]);
-    window.qcCandidatesOverride = hasilCepat;
-
-    // Foto dimuat satu per satu secara paralel dan kegagalan satu foto
-    // tidak boleh menghilangkan kartu calon lainnya.
-    Promise.all(daftar.map(async (c,index)=>{
-      try{
-        const media = await calonAmbilMedia(c.id + ':foto');
-        if(media && media.blob){
-          const fotoUrl = URL.createObjectURL(media.blob);
-          hasilCepat[index][5] = fotoUrl;
-          window.qcObjectUrlsCalon.push(fotoUrl);
-        }
-      }catch(err){
-        console.warn('Foto calon '+(index+1)+' belum dapat dimuat:',err);
-      }
-    })).then(()=>{
-      if(page === 'Penghitungan Suara' && window.qcCandidatesOverride === hasilCepat){
-        render();
-      }
-    });
     return;
   }
-
   // Alur Quick Count tetap seperti sebelumnya.
   const hasil = await Promise.all(daftar.map(async (c,index)=>{
     let fotoUrl = null;
