@@ -10,7 +10,7 @@ const DATASETS = new Set([
   "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count", "app_config", "dpt_koreksi", "dptb_pengajuan",
 ]);
 // Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
-const ALLOWED_ROLES = new Set(["admin pusat", "admin"]);
+const ALLOWED_ROLES = new Set(["admin pusat", "admin", "admin kantor"]);
 const LIMITED_ROLES = new Set(["calon kepala desa", "pemantau"]);
 const LIMITED_ROLE_DATASETS = new Set(["daftar_tps", "dpt_aktif", "dptb", "data_calon", "quick_count", "dpt_koreksi"]);
 const LIMITED_ROLE_WRITE_DATASETS = new Set(["dptb", "quick_count", "dpt_koreksi"]);
