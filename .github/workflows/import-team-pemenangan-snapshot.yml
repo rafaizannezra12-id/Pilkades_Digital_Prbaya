@@ -1,0 +1,77 @@
+name: Import Team Pemenangan Snapshot
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_import:
+        description: "Ketik IMPORT-11187-DPT-23-TPS untuk mengganti snapshot Team Pemenangan"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pemenangan-team-production-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: Validasi dan impor snapshot DPT/TPS
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: supabase-production
+    timeout-minutes: 30
+    steps:
+      - name: Validate explicit confirmation and credentials
+        env:
+          CONFIRM_IMPORT: ${{ inputs.confirm_import }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRM_IMPORT" == "IMPORT-11187-DPT-23-TPS" ]] || { echo "::error::Konfirmasi tidak cocok; impor dibatalkan."; exit 1; }
+          [[ "$SUPABASE_PROJECT_ID" == "ynvxmbxkxqsrwtnrdyhp" ]] || { echo "::error::Project Supabase tidak sesuai."; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Tambahkan secret SUPABASE_SERVICE_ROLE_KEY pada environment supabase-production. Nilai tidak boleh ditampilkan di log."; exit 1; }
+          echo "Konfirmasi dan konfigurasi project valid."
+
+      - name: Dispatch guarded production snapshot import
+        id: dispatch
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(mktemp)"
+          status="$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
+            --request POST \
+            --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            --header "Content-Type: application/json" \
+            --data '{}' \
+            "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pemenangan-team-data-dispatch")"
+          if [[ "$status" != "200" ]]; then
+            echo "::error::Dispatcher gagal dengan HTTP $status. Respons aman:"
+            jq -c '{error: (.error // "dispatch_failed")}' "$response" || true
+            exit 1
+          fi
+          success="$(jq -r '.success // false' "$response")"
+          sent="$(jq -r '.records_sent // 0' "$response")"
+          expected="$(jq -r '.expected_records // 0' "$response")"
+          tps="$(jq -r '.tps_records // 0' "$response")"
+          batches="$(jq -r '.batches // 0' "$response")"
+          if [[ "$success" != "true" || "$sent" != "11187" || "$expected" != "11187" || "$tps" != "23" ]]; then
+            echo "::error::Hasil impor tidak cocok dengan target. Periksa respons ringkasan di bawah."
+            jq -c '{success,records_sent,expected_records,tps_records,batches,error}' "$response"
+            exit 1
+          fi
+          {
+            echo "## Hasil impor Team Pemenangan"
+            echo "- Status: berhasil"
+            echo "- DPT terkirim: $sent / $expected"
+            echo "- Master TPS terkirim: $tps"
+            echo "- Batch DPT: $batches"
+            echo "- Batch ID: $(jq -r '.batch_id // "tidak tersedia"' "$response")"
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -c '{success,records_sent,expected_records,tps_records,batches,batch_id}' "$response"
+          rm -f "$response"
