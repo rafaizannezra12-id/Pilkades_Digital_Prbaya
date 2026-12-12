@@ -31,7 +31,7 @@ function response(req: Request, env: Env, data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 async function supabaseAccount(env: Env, username: string): Promise<Account | null> {
-  const base = env.SUPABASE_URL.replace(/\\/$/, "");
+  const base = env.SUPABASE_URL.replace(/\/$/, "");
   const query = new URLSearchParams({ select: "id,nama,username,peran,mode,wilayah,status", username: "ilike." + username, limit: "2" });
   const r = await fetch(base + "/rest/v1/petugas?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY } });
   if (!r.ok) throw new Error("identity_source_lookup_failed");
@@ -40,7 +40,7 @@ async function supabaseAccount(env: Env, username: string): Promise<Account | nu
   return rows[0];
 }
 async function verifyPassword(env: Env, id: string, password: string) {
-  const r = await fetch(env.SUPABASE_URL.replace(/\\/$/, "") + "/rest/v1/rpc/verifikasi_password_petugas", {
+  const r = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/verifikasi_password_petugas", {
     method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "content-type": "application/json" },
     body: JSON.stringify({ p_petugas_id: id, p_password: password }),
   });
@@ -86,7 +86,7 @@ export default {
         const username = String(body.username || "").trim().toLowerCase();
         const password = typeof body.password === "string" ? body.password : "";
         const app = body.app === "team" || body.app === "monitor" ? body.app : "";
-        if (!username || !password || !app) return response(req, env, { error: "credentials_and_app_required" }, 400);
+        if (!/^[a-z0-9._-]{3,40}$/.test(username) || !password || !app) return response(req, env, { error: "credentials_and_app_required" }, 400);
         const account = await supabaseAccount(env, username);
         if (!account || normalize(account.status) !== "aktif") return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
         const role = normalize(account.peran);
@@ -100,8 +100,9 @@ export default {
         return response(req, env, { token, expires_in: ttl, account: { id: account.id, nama: account.nama, username: account.username, peran: account.peran, mode: account.mode, wilayah: account.wilayah, app } });
       }
       if (url.pathname === "/v1/session/check") {
+        const body = await req.json() as { app?: string };
         const session = await currentSession(req, env);
-        if (!session) return response(req, env, { valid: false }, 401);
+        if (!session || (body.app !== "team" && body.app !== "monitor") || session.app !== body.app || appForRole(normalize(session.peran)) !== session.app) return response(req, env, { valid: false }, 401);
         return response(req, env, { valid: true, app: session.app, account: { id: session.petugas_id, nama: session.nama, username: session.username, peran: session.peran, mode: session.mode, wilayah: session.wilayah } });
       }
       if (url.pathname === "/v1/logout") {
