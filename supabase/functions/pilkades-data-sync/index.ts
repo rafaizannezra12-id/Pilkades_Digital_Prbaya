@@ -282,7 +282,7 @@ Deno.serve(async (req: Request) => {
         const actorWork=new Map<string,{count:number,last:string}>();
         for(const a of audits.data||[]){const id=String(a.changed_by||"");if(!id)continue;const v=actorWork.get(id)||{count:0,last:String(a.changed_at||"")};v.count++;if(!v.last||String(a.changed_at)>v.last)v.last=String(a.changed_at||"");actorWork.set(id,v);}
         const petugas=petugasRows.filter((p:any)=>String(p.mode||"").toLowerCase()==="team-pemenangan"||String(p.peran||"").toLowerCase()==="tim pemenangan")
-          .map((p:any)=>{const w=actorWork.get(String(p.id))||{count:0,last:""};return {id:p.id,nama:p.nama,username:p.username,wilayah:p.wilayah,sudah_didata:w.count,jumlah_perubahan:w.count,terakhir_aktivitas:w.last};});
+          .map((p:any)=>{const w=actorWork.get(String(p.id))||{keys:new Set<string>(),last:""};return {id:p.id,nama:p.nama,username:p.username,wilayah:p.wilayah,sudah_didata:w.keys.size,jumlah_perubahan:w.keys.size,terakhir_aktivitas:w.last};});
         const calon=Array.from({length:5},(_,i)=>{const key=String(i+1).padStart(2,"0");const jumlah=candidateCounts.get(key)||0;return {calon:key,jumlah,persentase:selected?jumlah/selected*100:0};});
         return reply({total_pemilih:total,sudah_didata:selected,belum_didata:Math.max(0,total-selected),progres:total?selected/total*100:0,tps_selesai:tps.filter(x=>x.total_pemilih>0&&x.sudah_didata>=x.total_pemilih).length,jumlah_tps:tps.length,tps,petugas,calon,belum_memilih:Math.max(0,total-selected),updated_at:new Date().toISOString()});
       } catch(error) { console.error("Monitor summary:",error); return reply({error:"Gagal menyusun ringkasan pemantauan."},500); }
