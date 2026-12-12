@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
     });
     if (!preflight.ok) throw new Error("parent_dpt_preflight_failed_http_" + preflight.status);
     const preflightRows = await preflight.json() as Array<{ record_key: string }>;
-    const countMatch = /\\/(\\d+)$/.exec(preflight.headers.get("content-range") || "");
+    const countMatch = /\/(\d+)$/.exec(preflight.headers.get("content-range") || "");
     const expectedVoterCount = countMatch ? Number(countMatch[1]) : 0;
     if (!preflightRows.length || !Number.isSafeInteger(expectedVoterCount) || expectedVoterCount < 1) throw new Error("parent_dpt_snapshot_empty_or_exact_count_unavailable");
 
