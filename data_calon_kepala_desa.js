@@ -6,6 +6,24 @@
 
 let calonObjectUrls = [];
 
+// Cache sementara di memori tab; Supabase tetap menjadi sumber data utama.
+const CALON_CACHE_TTL_MS = 45 * 1000;
+let calonDataCache = null;
+let calonDataCacheAt = 0;
+let calonDataRequest = null;
+const calonMediaCache = new Map();
+
+function calonInvalidasiCache() {
+  calonDataCache = null;
+  calonDataCacheAt = 0;
+  calonMediaCache.clear();
+}
+
+function calonMediaCacheKey(key) {
+  const parts = String(key || "").split(":");
+  return parts[0] + ":" + (parts[1] === "foto" ? "foto" : "visiMisi");
+}
+
 function calonEscape(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;',
@@ -20,21 +38,54 @@ function calonIdBaru() {
 }
 
 async function calonAmbilSemua() {
-  const api=window.PilkadesSupabaseData;
-  if(!api)throw new Error("API Supabase belum dimuat.");
-  const rows=await api.listAll("data_calon",{pageSize:100});
-  return rows.filter(x=>x&&!x.is_deleted&&x.data).map(x=>x.data).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const now = Date.now();
+  if (calonDataCache && now - calonDataCacheAt < CALON_CACHE_TTL_MS) {
+    return calonDataCache;
+  }
+  if (calonDataRequest) return calonDataRequest;
+
+  calonDataRequest = (async () => {
+    const api = window.PilkadesSupabaseData;
+    if (!api) throw new Error("API Supabase belum dimuat.");
+    const rows = await api.listAll("data_calon", { pageSize: 100 });
+    const daftar = rows
+      .filter(x => x && !x.is_deleted && x.data)
+      .map(x => x.data)
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    calonDataCache = daftar;
+    calonDataCacheAt = Date.now();
+    return daftar;
+  })();
+
+  try {
+    return await calonDataRequest;
+  } finally {
+    calonDataRequest = null;
+  }
 }
 
 async function calonAmbilMedia(key) {
-  const parts=String(key||"").split(":");
-  const id=parts[0], kind=parts[1]==="foto"?"foto":"visiMisi";
-  const api=window.PilkadesSupabaseData, media=window.PilkadesSupabaseMedia;
-  const row=await api.get("data_calon",id);
-  const meta=row&&!row.is_deleted&&row.data&&row.data.media&&row.data.media[kind];
-  if(!meta||!meta.path)return null;
-  const blob=await media.download(meta.path);
-  return {blob:blob,name:meta.name||kind,type:meta.type||blob.type,path:meta.path};
+  const parts = String(key || "").split(":");
+  const id = parts[0], kind = parts[1] === "foto" ? "foto" : "visiMisi";
+  const cacheKey = calonMediaCacheKey(key);
+  if (calonMediaCache.has(cacheKey)) return calonMediaCache.get(cacheKey);
+
+  const api = window.PilkadesSupabaseData;
+  const media = window.PilkadesSupabaseMedia;
+  const row = await api.get("data_calon", id);
+  const meta = row && !row.is_deleted && row.data && row.data.media && row.data.media[kind];
+  if (!meta || !meta.path) {
+    calonMediaCache.set(cacheKey, null);
+    return null;
+  }
+
+  const cached = calonMediaCache.get(cacheKey);
+  if (cached && cached.path === meta.path) return cached;
+
+  const blob = await media.download(meta.path);
+  const result = { blob, name: meta.name || kind, type: meta.type || blob.type, path: meta.path };
+  calonMediaCache.set(cacheKey, result);
+  return result;
 }
 
 async function calonSimpanRecord(record, foto, dokumen) {
@@ -57,6 +108,7 @@ async function calonSimpanRecord(record, foto, dokumen) {
     await saveMedia("visiMisi",dokumen);
     record.media=metadata;
     await api.write("data_calon",record.id,record);
+    calonInvalidasiCache();
     for(const kind of ["foto","visiMisi"]){
       const oldMeta=prior.media&&prior.media[kind],nextMeta=metadata[kind];
       if(oldMeta&&oldMeta.path&&(!nextMeta||oldMeta.path!==nextMeta.path)){
@@ -75,6 +127,7 @@ async function calonHapusRecord(id) {
   const row=await api.get("data_calon",id);
   if(!row)return false;
   await api.remove("data_calon",id);
+  calonInvalidasiCache();
   const media=row.data&&row.data.media||{};
   for(const kind of ["foto","visiMisi"]){
     if(media[kind]&&media[kind].path)await mediaApi.remove(media[kind].path);
