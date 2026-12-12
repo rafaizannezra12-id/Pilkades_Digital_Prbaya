@@ -11,10 +11,7 @@ type Account = {
   mode: string | null; wilayah: string | null; status: string;
 };
 
-const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
-  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-});
-const normalize = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\\s+/g, " ");
+const normalize = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const encoder = new TextEncoder();
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
 async function sha256(value: string) { return hex(await crypto.subtle.digest("SHA-256", encoder.encode(value))); }
@@ -56,17 +53,20 @@ function appForRole(role: string): "team" | "monitor" | null {
   return null;
 }
 async function syncAccount(env: Env, account: Account) {
+  const previous = await env.DB.prepare("SELECT nama,username,peran,mode,wilayah,status FROM identity_accounts WHERE petugas_id=?")
+    .bind(account.id).first<Record<string, unknown>>();
+  const changed = !!previous && ["nama","username","peran","mode","wilayah","status"].some(key => String(previous[key] ?? "") !== String((account as unknown as Record<string, unknown>)[key] ?? ""));
   await env.DB.prepare(`INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,updated_at)
     VALUES (?,?,?,?,?,?,?,unixepoch())
     ON CONFLICT(petugas_id) DO UPDATE SET nama=excluded.nama,username=excluded.username,peran=excluded.peran,
     mode=excluded.mode,wilayah=excluded.wilayah,status=excluded.status,updated_at=unixepoch()`)
     .bind(account.id, account.nama, account.username, account.peran, account.mode, account.wilayah, account.status).run();
-  if (normalize(account.status) !== "aktif" || !appForRole(normalize(account.peran))) {
+  if (changed || normalize(account.status) !== "aktif" || !appForRole(normalize(account.peran))) {
     await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL").bind(account.id).run();
   }
 }
 async function currentSession(req: Request, env: Env) {
-  const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token || token.length < 32 || token.length > 256) return null;
   const hash = await sha256(token);
   return await env.DB.prepare(`SELECT s.petugas_id,s.app,s.expires_at,a.nama,a.username,a.peran,a.mode,a.wilayah,a.status
@@ -105,20 +105,18 @@ export default {
         return response(req, env, { valid: true, app: session.app, account: { id: session.petugas_id, nama: session.nama, username: session.username, peran: session.peran, mode: session.mode, wilayah: session.wilayah } });
       }
       if (url.pathname === "/v1/logout") {
-        const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+        const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
         if (token) await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE token_hash=? AND revoked_at IS NULL").bind(await sha256(token)).run();
         return response(req, env, { success: true });
       }
       if (url.pathname === "/internal/account-sync") {
         const raw = await req.text();
         const supplied = req.headers.get("x-identity-signature") || "";
-        const expected = await hmac(env.IDENTITY_EVENT_SECRET, raw);
-        if (!supplied || supplied.length !== expected.length || !crypto.subtle.timingSafeEqual) {
-          // Constant-time comparison is performed below using Web Crypto verification.
-          const key = await crypto.subtle.importKey("raw", encoder.encode(env.IDENTITY_EVENT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-          const valid = await crypto.subtle.verify("HMAC", key, Uint8Array.from(expected.match(/../g)!.map(x => parseInt(x,16))), encoder.encode(raw));
-          if (!valid || supplied !== expected) return response(req, env, { error: "unauthorized" }, 401);
-        } else if (supplied !== expected) return response(req, env, { error: "unauthorized" }, 401);
+        if (!/^[a-f0-9]{64}$/i.test(supplied)) return response(req, env, { error: "unauthorized" }, 401);
+        const key = await crypto.subtle.importKey("raw", encoder.encode(env.IDENTITY_EVENT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+        const signature = Uint8Array.from(supplied.match(/../g)!.map(x => parseInt(x, 16)));
+        const valid = await crypto.subtle.verify("HMAC", key, signature, encoder.encode(raw));
+        if (!valid) return response(req, env, { error: "unauthorized" }, 401);
         const event = JSON.parse(raw) as { type: string; account?: Account; petugas_id?: string };
         if (event.type === "account.upsert" && event.account?.id) await syncAccount(env, event.account);
         else if ((event.type === "account.delete" || event.type === "account.revoke") && event.petugas_id) {
