@@ -1,3 +1,5 @@
+import { minimalVoter } from "../_shared/pemenangan-voter.ts";
+
 const encoder = new TextEncoder();
 
 function json(data: unknown, status = 200) {
@@ -16,20 +18,6 @@ async function sign(raw: string, secret: string) {
     "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
   );
   return toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(raw))));
-}
-
-function minimalVoter(source: Record<string, unknown>, tpsById: Map<string, { number: number; label: string }>) {
-  const tpsId = String(source.tpsId ?? source.tps_id ?? source.tps ?? "");
-  const tps = tpsById.get(tpsId);
-  return {
-    nama: source.nama ?? "",
-    nik: source.nik ?? "",
-    dusun: source.dusun ?? "",
-    alamat: source.alamat ?? "",
-    tpsId,
-    tpsNumber: tps?.number ?? 0,
-    tpsLabel: tps?.label ?? "",
-  };
 }
 
 Deno.serve(async (req: Request) => {
