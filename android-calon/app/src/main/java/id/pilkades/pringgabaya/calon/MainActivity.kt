@@ -244,8 +244,6 @@ class MainActivity : Activity() {
     private fun appScreen() {
         root = LinearLayout(this).apply { orientation = 1; setBackgroundColor(BG) }
         val header = LinearLayout(this).apply { orientation = 1; setPadding(dp(17), dp(13), dp(17), dp(13)); setBackgroundColor(NAVY) }
-        header.addView(txt("PILKADES DIGITAL PRINGGABAYA", 10f, 0xFFB9D2FF.toInt(), true))
-        header.addView(txt("PEMANTAUAN CALON", 19f, WHITE, true), gap(3))
         val headerTop = LinearLayout(this).apply { orientation = 0; gravity = Gravity.CENTER_VERTICAL }
         val heading = LinearLayout(this).apply { orientation = 1 }
         heading.addView(txt("PILKADES DIGITAL PRINGGABAYA", 10f, 0xFFB9D2FF.toInt(), true))
