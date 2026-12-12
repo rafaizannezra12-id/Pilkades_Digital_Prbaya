@@ -10,13 +10,11 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.base = pathlib.Path(self.tmp.name)
         self.dbs = {}
-        for name, schema in [
-            ("identity", ROOT / "services/pemenangan-identity/migrations/0001_init.sql"),
-            ("team", ROOT / "services/team-pemenangan/migrations/0001_init.sql"),
-            ("monitor", ROOT / "services/monitor-pemenangan/migrations/0001_init.sql"),
-        ]:
+        for name in ("identity", "team", "monitor"):
             db = sqlite3.connect(self.base / f"{name}.sqlite")
-            db.executescript(schema.read_text())
+            migrations = sorted((ROOT / f"services/{'pemenangan-' + name if name == 'identity' else name + '-pemenangan'}/migrations").glob("*.sql"))
+            for migration in migrations:
+                db.executescript(migration.read_text())
             self.dbs[name] = db
 
     def tearDown(self):
@@ -72,10 +70,24 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db = self.dbs["team"]
         db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("tps-a", 1, "TPS 001"))
         db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("tps-b", 2, "TPS 002"))
-        db.execute("INSERT INTO voters VALUES(?,?,?,1)", ("v-a", '{"nama":"A"}', "tps-a"))
-        db.execute("INSERT INTO voters VALUES(?,?,?,1)", ("v-b", '{"nama":"B"}', "tps-b"))
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)", ("v-a", '{"nama":"A"}', "tps-a"))
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)", ("v-b", '{"nama":"B"}', "tps-b"))
         rows = db.execute("SELECT record_key FROM voters WHERE tps_id=?", ("tps-a",)).fetchall()
         self.assertEqual(rows, [("v-a",)])
+
+    def test_completed_snapshot_replacement_removes_stale_voters_and_choices(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
+                   ("old-voter", '{"nama":"Lama"}', "tps-a", "old-batch"))
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
+                   ("new-voter", '{"nama":"Baru"}', "tps-a", "new-batch"))
+        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,1)""", ("old-voter", "01", "tps-a", "PTG-1", "Petugas", 1))
+        db.execute("DELETE FROM team_choices WHERE record_key IN (SELECT record_key FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?)",
+                   ("new-batch",))
+        db.execute("DELETE FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?", ("new-batch",))
+        self.assertEqual(db.execute("SELECT record_key FROM voters").fetchall(), [("new-voter",)])
+        self.assertEqual(db.execute("SELECT record_key FROM team_choices").fetchall(), [])
 
     def test_monitor_accepts_only_replicated_summary_and_activity_tables(self):
         db = self.dbs["monitor"]
