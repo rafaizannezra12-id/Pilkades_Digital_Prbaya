@@ -37,12 +37,12 @@ begin
     if coalesce(v_item->>'expected_version','') !~ '^[0-9]+$' then raise exception 'expected_version tidak valid'; end if;
     v_expected:=(v_item->>'expected_version')::bigint; v_data:=v_item->'data';
     if p_dataset='team_pemenangan_data' then
-      if p_action<>'upsert' or v_key !~ '^[A-Za-z0-9_-]{1,200}$'
-        or jsonb_typeof(v_data)<>'object'
-        or (select count(*) from jsonb_object_keys(v_data))<>2
-        or not (v_data ? 'calon') or not (v_data ? 'simulasi')
+      if p_action<>'upsert' or jsonb_typeof(v_data)<>'object'
+        or (select count(*) from jsonb_object_keys(v_data))<>3
+        or not (v_data ? 'calon') or not (v_data ? 'simulasi') or not (v_data ? 'tpsId')
         or v_data->>'calon' not in ('01','02','03','04','05')
-        or v_data->>'simulasi'<>'true' then
+        or v_data->>'simulasi'<>'true'
+        or coalesce(btrim(v_data->>'tpsId'),'')='' then
         raise exception 'Record Team Pemenangan harus berupa pilihan simulasi Calon 01-05';
       end if;
     end if;

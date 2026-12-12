@@ -258,14 +258,14 @@ Deno.serve(async (req: Request) => {
     // Penentuan TPS dilakukan di server dari master daftar_tps; nilai TPS dari browser
     // tidak pernah dipakai sebagai sumber otorisasi.
     let assignedTpsId: string | null = null;
-    if (isKpps) {
-      if (!new Set(["daftar_tps", "dpt_aktif", "dptb", "dptb_pengajuan", "quick_count", "dpt_koreksi", "data_calon"]).has(dataset)) {
+    if (isKpps || isTeamPemenangan) {
+      if (isKpps && !new Set(["daftar_tps", "dpt_aktif", "dptb", "dptb_pengajuan", "quick_count", "dpt_koreksi", "data_calon"]).has(dataset)) {
         return reply({ error: "Dataset ini tidak dapat diakses oleh akun KPPS." }, 403);
       }
       const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
       const assignedNumber = match ? Number(match[1]) : 0;
       if (!Number.isSafeInteger(assignedNumber) || assignedNumber < 1) {
-        return reply({ error: "TPS penugasan pada akun KPPS belum valid." }, 403);
+        return reply({ error: isTeamPemenangan ? "TPS penugasan pada akun Tim Pemenangan belum valid." : "TPS penugasan pada akun KPPS belum valid." }, 403);
       }
       const { data: tpsRows, error: tpsError } = await db.from("pilkades_operational_data")
         .select("record_key, data")
@@ -276,7 +276,7 @@ Deno.serve(async (req: Request) => {
         const raw = String(d.nomor ?? d.noTps ?? d.kode ?? "").trim().replace(/^TPS\s*/i, "");
         return /^\d+$/.test(raw) && Number(raw) === assignedNumber;
       });
-      if (!tps) return reply({ error: "TPS pada akun KPPS tidak ditemukan pada master TPS pusat." }, 403);
+      if (!tps) return reply({ error: isTeamPemenangan ? "TPS pada akun Tim Pemenangan tidak ditemukan pada master TPS pusat." : "TPS pada akun KPPS tidak ditemukan pada master TPS pusat." }, 403);
       assignedTpsId = String((tps.data as Record<string, unknown>).id || tps.record_key || "").trim();
       if (!assignedTpsId) return reply({ error: "ID TPS pusat tidak valid." }, 403);
     }
@@ -330,8 +330,8 @@ Deno.serve(async (req: Request) => {
       // Secara default hanya kirim record aktif. Tombstone tetap tersedia khusus
       // untuk operasi sinkronisasi Panitia yang secara eksplisit memintanya.
       const includeDeleted = body.include_deleted === true && isAdminPusat;
-      if (!includeDeleted || isKpps) query = query.eq("is_deleted", false);
-      if (isKpps && assignedTpsId) {
+      if (!includeDeleted || isKpps || isTeamPemenangan) query = query.eq("is_deleted", false);
+      if ((isKpps || isTeamPemenangan) && assignedTpsId) {
         if (dataset === "daftar_tps") query = query.eq("record_key", assignedTpsId);
         else if (dataset !== "data_calon") query = query.contains("data", { tpsId: assignedTpsId });
       }
@@ -348,7 +348,7 @@ Deno.serve(async (req: Request) => {
         .select("record_key, data, version, is_deleted, updated_by, updated_at")
         .eq("dataset_key", dataset).eq("record_key", key);
       if (isCalon) query = query.eq("is_deleted", false);
-      if (isKpps && assignedTpsId) {
+      if ((isKpps || isTeamPemenangan) && assignedTpsId) {
         query = query.eq("is_deleted", false);
         if (dataset === "daftar_tps") query = query.eq("record_key", assignedTpsId);
         else if (dataset !== "data_calon") query = query.contains("data", { tpsId: assignedTpsId });
@@ -359,7 +359,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "upsert" || action === "delete") {
-      if (isTeamPemenangan && dataset !== "team_pemenangan_data") return reply({ error: "Tim Pemenangan hanya boleh menyimpan hasil pendataan." }, 403);
+      if (isTeamPemenangan && (dataset !== "team_pemenangan_data" || !assignedTpsId || action !== "upsert")) return reply({ error: "Tim Pemenangan hanya boleh menyimpan hasil pendataan untuk TPS penugasannya." }, 403);
       if (isCalon && (!LIMITED_ROLE_WRITE_DATASETS.has(dataset) || action === "delete")) {
         return reply({ error: "Akun Calon Kepala Desa dan Pemantau hanya dapat melakukan perubahan operasional yang diizinkan; penghapusan dan perubahan master tidak diperbolehkan." }, 403);
       }
@@ -380,6 +380,29 @@ Deno.serve(async (req: Request) => {
         }
       }
 
+      if (isTeamPemenangan && assignedTpsId) {
+        for (const item of records as Record<string, unknown>[]) {
+          const key = String(item.record_key || "").trim();
+          const nextData = item.data;
+          if (action !== "upsert" || !isObject(nextData) ||
+              String(nextData.tpsId ?? "").trim() !== assignedTpsId ||
+              !["01", "02", "03", "04", "05"].includes(String(nextData.calon || "")) ||
+              nextData.simulasi !== true) {
+            return reply({ error: "Pilihan calon tidak sesuai dengan TPS penugasan atau format simulasi." }, 403);
+          }
+          const { data: voter, error: voterError } = await db.from("pilkades_operational_data")
+            .select("record_key").eq("dataset_key", "dpt_aktif").eq("record_key", key)
+            .eq("is_deleted", false).contains("data", { tpsId: assignedTpsId }).maybeSingle();
+          if (voterError) return reply({ error: "Gagal memverifikasi pemilih pada TPS penugasan." }, 500);
+          if (!voter) return reply({ error: "Pemilih tidak termasuk TPS penugasan akun ini." }, 403);
+          const { data: existing, error: existingError } = await db.from("pilkades_operational_data")
+            .select("data,is_deleted").eq("dataset_key", dataset).eq("record_key", key).maybeSingle();
+          if (existingError) return reply({ error: "Gagal memverifikasi hasil pendataan." }, 500);
+          if (existing && (!isObject(existing.data) || String(existing.data.tpsId ?? "") !== assignedTpsId)) {
+            return reply({ error: "Data hasil pendataan berada di luar TPS penugasan." }, 403);
+          }
+        }
+      }
       if (isKpps && dataset === "dpt_koreksi") {
         if (action !== "upsert") return reply({ error: "KPPS hanya dapat mengajukan koreksi baru." }, 403);
         for (const item of records as Record<string, unknown>[]) {
