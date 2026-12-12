@@ -1,0 +1,86 @@
+name: Isolated Pemenangan Backend and Android CI
+
+on:
+  push:
+    branches:
+      - feature/isolated-pemenangan-backends-20261213
+    paths:
+      - "services/**"
+      - "android-team-pemenangan/**"
+      - "android-pemantau-pemenangan/**"
+      - "supabase/functions/pemenangan-team-data-dispatch/**"
+      - ".github/workflows/pemenangan-isolated-backends.yml"
+  pull_request:
+    paths:
+      - "services/**"
+      - "android-team-pemenangan/**"
+      - "android-pemantau-pemenangan/**"
+      - "supabase/functions/pemenangan-team-data-dispatch/**"
+      - ".github/workflows/pemenangan-isolated-backends.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check all isolated Workers
+        run: |
+          deno check services/pemenangan-identity/src/index.ts
+          deno check services/team-pemenangan/src/index.ts
+          deno check services/monitor-pemenangan/src/index.ts
+          deno check supabase/functions/pemenangan-team-data-dispatch/index.ts
+      - name: Run identity and Team unit tests
+        run: |
+          deno test --no-check services/pemenangan-identity/tests
+          deno test --no-check services/team-pemenangan/tests
+
+  database-isolation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test separate SQLite D1 schemas
+        run: python3 -m unittest discover -s services/pemenangan-integration-tests -p "test_*.py" -v
+
+  android-builds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          SDK_ROOT="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$RUNNER_TEMP/android-tools.zip"
+          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build Team Pemenangan APK
+        run: gradle --no-daemon -p android-team-pemenangan assembleDebug
+      - name: Build Pemantau Pemenangan APK
+        run: gradle --no-daemon -p android-pemantau-pemenangan assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-pemenangan-debug-apks
+          path: |
+            android-team-pemenangan/app/build/outputs/apk/debug/app-debug.apk
+            android-pemantau-pemenangan/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
