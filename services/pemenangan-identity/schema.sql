@@ -19,3 +19,8 @@ CREATE TABLE IF NOT EXISTS identity_sessions (
 );
 CREATE INDEX IF NOT EXISTS identity_sessions_petugas_active ON identity_sessions(petugas_id,revoked_at);
 CREATE INDEX IF NOT EXISTS identity_sessions_expiry ON identity_sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS identity_events (
+  event_id TEXT PRIMARY KEY,
+  processed_at INTEGER NOT NULL
+);
