@@ -5212,24 +5212,23 @@ else if(p==='Quick Count'){
   const totalDptQC=daftarJumlahDptQC.some(x=>x===null)
     ?null
     :daftarJumlahDptQC.reduce((s,x)=>s+x,0);
-  const demoCandidates=window.qcCandidatesOverride || [];
+  const hasilSuaraSemuaQC=monitoringMuatSemuaHasilSuara();
+  const calonDasarQC=window.qcCandidatesOverride || [];
+  const demoCandidates=calonDasarQC.map((x,index)=>{
+    const codigo=String(index+1).padStart(2,'0');
+    const totalCalon=daftarTpsData.reduce((sum,tps)=>{
+      const hasil=hasilSuaraSemuaQC[String(tps.id)]||{};
+      return sum+Math.max(0,Number(hasil[codigo])||0);
+    },0);
+    return [x[0],x[1],totalCalon,x[3],x[4],x[5]];
+  });
   const totalDemo=demoCandidates.reduce((s,x)=>s+x[2],0);
   const totalTps=daftarTpsData.length;
-  const reportedTps=Math.min(18,totalTps);
   window.qcPhotoPlaceholder=function(color){
     return '<svg viewBox="0 0 120 140" style="width:100%;height:100%;display:block" aria-hidden="true"><rect width="120" height="140" rx="12" fill="#edf2f8"/><circle cx="60" cy="47" r="25" fill="'+color+'" opacity=".55"/><path d="M16 136c4-35 19-54 44-54s40 19 44 54" fill="'+color+'" opacity=".8"/></svg>';
   };
   buttons='';
-  const splitVotes=(total,count,seed)=>{
-    const base=Math.floor(total/count);
-    const remainder=total%count;
-    return Array.from({length:count},(_,i)=>
-      base+((((i*7+seed)%count)<remainder)?1:0)
-    );
-  };
-  const votesByCandidate=demoCandidates.map((x,index)=>
-    splitVotes(x[2],reportedTps,index+1)
-  );
+  // Rincian TPS dibaca langsung dari hasil Quick Count yang sama dengan Rekapitulasi Suara.
   // BAGIAN 1: PEROLEHAN SUARA, FOTO, DAN PERSENTASE
   const summaryRows=demoCandidates.map(x=>{
     // Pastikan persentase selalu bertipe angka, termasuk saat belum ada suara masuk.
@@ -5283,18 +5282,21 @@ else if(p==='Quick Count'){
   const tpsRows=Array.from({length:totalTps},(_,i)=>{
     const tps=daftarTpsData[i];
     const dptTps=daftarJumlahDptQC[i];
-    const isReported=i<reportedTps;
+    const hasilTpsQC=hasilSuaraSemuaQC[String(tps.id)]||{};
+    const isReported=Object.keys(hasilTpsQC).length>0;
     const values=demoCandidates.map((x,ci)=>
-      isReported?votesByCandidate[ci][i]:0
+      Math.max(0,Number(hasilTpsQC[String(ci+1).padStart(2,'0')])||0)
     );
     const totalTpsVotes=values.reduce((s,v)=>s+v,0);
-    // DATA DEMONSTRASI: 300 pemilih hadir pada setiap TPS yang melapor
-    const attendedCount=isReported?300:0;
-    // Persentase suara dibandingkan jumlah pemilih yang hadir
-    const percent=attendedCount
+    const rekapHadirQC=typeof rekapKehadiranHitungTPS==='function'
+      ?rekapKehadiranHitungTPS(tps.id)
+      :null;
+    const attendedCount=rekapHadirQC&&rekapHadirQC.totalHadir!==null&&rekapHadirQC.totalHadir!==undefined
+      ?Math.max(0,Number(rekapHadirQC.totalHadir)||0)
+      :null;
+    const percent=attendedCount>0
       ?Math.min((totalTpsVotes/attendedCount)*100,100)
       :0;
-    // Warna berubah bertahap dari merah ke hijau
     const hue=Math.round(percent*1.2);
     const progressColor=`hsl(${hue},72%,42%)`;
     return `<tr>
@@ -5314,7 +5316,7 @@ else if(p==='Quick Count'){
       <td style="padding:9px 8px;text-align:center;min-width:105px">
         <div style="display:flex;flex-direction:column;gap:5px">
           <div style="font-size:12px;font-weight:800;color:#24364d;white-space:nowrap">
-            ${totalTpsVotes.toLocaleString('id-ID')} / ${attendedCount?attendedCount.toLocaleString('id-ID'):'—'}
+            ${totalTpsVotes.toLocaleString('id-ID')} / ${attendedCount===null?'—':attendedCount.toLocaleString('id-ID')}
           </div>
           <div style="display:flex;align-items:center;gap:7px;width:100%">
             <div style="flex:1;min-width:20px;height:9px;background:#e9edf2;border-radius:20px;overflow:hidden">
@@ -5917,8 +5919,6 @@ window.qcMuatDataCalonQuickCount = async function(){
     '#9475c9',
     '#d46f83'
   ];
-  // Angka ini hanya data ilustrasi, bukan hasil pemilihan.
-  const suaraSimulasi = [0,0,0,0,0];
   const hasil = await Promise.all(daftar.map(async (c,index)=>{
     const media = await calonAmbilMedia(c.id + ':foto');
     const fotoUrl = media && media.blob
@@ -5927,7 +5927,7 @@ window.qcMuatDataCalonQuickCount = async function(){
     return [
       String(index+1).padStart(2,'0'),
       c.nama || 'Tanpa nama',
-      suaraSimulasi[index] || 0,
+      0,
       warna[index],
       c.id,
       fotoUrl
