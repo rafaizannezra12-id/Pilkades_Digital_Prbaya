@@ -1,0 +1,159 @@
+name: Resume Partial Team Pemenangan Import
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_resume:
+        description: "Ketik RESUME-570BCC...ABBA untuk melanjutkan batch yang tertahan"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pemenangan-team-production-import
+  cancel-in-progress: false
+
+jobs:
+  reclaim:
+    name: Validasi batch dan perpanjang lock yang kedaluwarsa
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    outputs:
+      batch_id: ${{ steps.reclaim.outputs.batch_id }}
+      offset: ${{ steps.reclaim.outputs.offset }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Validate explicit confirmation
+        env:
+          CONFIRM_RESUME: ${{ inputs.confirm_resume }}
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRM_RESUME" == "RESUME-570BCC...ABBA" ]] || { echo "::error::Konfirmasi tidak cocok."; exit 1; }
+          test -n "${CLOUDFLARE_API_TOKEN:-}"
+          test -n "${CLOUDFLARE_ACCOUNT_ID:-}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Reclaim only the exact expired partial batch
+        id: reclaim
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_NAME="pilkades-team-pemenangan"
+          SQL="
+          UPDATE import_lock
+          SET lease_until=unixepoch()+900
+          WHERE dataset_key='dpt_aktif'
+            AND batch_id='570bccd2-447f-486a-be20-5eef2845abba'
+            AND lease_until<unixepoch()
+            AND EXISTS (
+              SELECT 1 FROM import_batches b
+              WHERE b.batch_id=import_lock.batch_id
+                AND b.expected_count=11187
+                AND b.received_count=8750
+            )
+            AND (SELECT COUNT(*) FROM voter_import_staging s
+                 WHERE s.batch_id=import_lock.batch_id)=8750
+            AND (SELECT COUNT(*) FROM tps_import_staging t
+                 WHERE t.batch_id=import_lock.batch_id)=23;
+          "
+          result="$(wrangler d1 execute "$DB_NAME" --remote --command "$SQL" --json)"
+          changes="$(printf '%s' "$result" | jq '[.[].meta.changes // 0] | add')"
+          [[ "$changes" == "1" ]] || {
+            echo "::error::Batch tidak cocok, lock belum kedaluwarsa, atau jumlah staging berubah. Tidak ada transfer dilanjutkan."
+            printf '%s\n' "$result"
+            exit 1
+          }
+          VERIFY="SELECT batch_id,lease_until,unixepoch() AS checked_at,(SELECT received_count FROM import_batches WHERE batch_id=import_lock.batch_id) AS received_count,(SELECT COUNT(*) FROM voter_import_staging WHERE batch_id=import_lock.batch_id) AS staged_voters,(SELECT COUNT(*) FROM tps_import_staging WHERE batch_id=import_lock.batch_id) AS staged_tps FROM import_lock WHERE dataset_key='dpt_aktif' AND batch_id='570bccd2-447f-486a-be20-5eef2845abba';"
+          verified="$(wrangler d1 execute "$DB_NAME" --remote --command "$VERIFY" --json)"
+          printf '%s\n' "$verified" | jq .
+          ok="$(printf '%s' "$verified" | jq -r '.[0].results[0] | (.received_count==8750 and .staged_voters==8750 and .staged_tps==23 and .lease_until> .checked_at)')"
+          [[ "$ok" == "true" ]] || { echo "::error::Verifikasi lock gagal."; exit 1; }
+          echo "batch_id=570bccd2-447f-486a-be20-5eef2845abba" >> "$GITHUB_OUTPUT"
+          echo "offset=8750" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Pemulihan batch parsial"
+            echo "- Batch yang dipertahankan: 570bccd2-447f-486a-be20-5eef2845abba"
+            echo "- DPT staging yang dipertahankan: 8.750"
+            echo "- TPS staging yang dipertahankan: 23"
+            echo "- Lock hanya diperpanjang setelah syarat batch cocok dan masa lock kedaluwarsa."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  resume:
+    name: Kirim sisa 2.437 DPT dan finalisasi snapshot
+    needs: reclaim
+    runs-on: ubuntu-latest
+    environment: supabase-production
+    timeout-minutes: 20
+    env:
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BATCH_ID: ${{ needs.reclaim.outputs.batch_id }}
+      EXPECTED: "11187"
+    steps:
+      - name: Validate dispatcher credentials
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_SERVICE_ROLE_KEY"
+          test -n "$BATCH_ID"
+
+      - name: Resume DPT transfer from offset 8750
+        shell: bash
+        run: |
+          set -euo pipefail
+          offset=8750
+          total=0
+          pages=0
+          while (( offset < EXPECTED )); do
+            payload="$(jq -cn --arg batch "$BATCH_ID" --argjson offset "$offset" --argjson count "$EXPECTED" \
+              '{action:"page",batch_id:$batch,offset:$offset,expected_count:$count}')"
+            response="$(mktemp)"
+            status="$(curl --silent --show-error --max-time 60 --output "$response" --write-out '%{http_code}' \
+              --request POST --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+              --header "Content-Type: application/json" --data "$payload" \
+              "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pemenangan-team-data-dispatch")"
+            if [[ "$status" != "200" ]]; then
+              echo "::error::Lanjutan offset $offset gagal HTTP $status. Snapshot belum boleh dianggap siap."
+              jq -c '{error:(.error // "resume_failed")}' "$response" || true
+              exit 1
+            fi
+            success="$(jq -r '.success // false' "$response")"
+            sent="$(jq -r '.records_sent // 0' "$response")"
+            next="$(jq -r '.next_offset // -1' "$response")"
+            complete="$(jq -r '.complete // false' "$response")"
+            [[ "$success" == "true" && "$sent" -gt 0 && "$next" -eq $((offset + sent)) ]] || {
+              echo "::error::Respons batch tidak valid pada offset $offset."
+              jq -c '{success,records_sent,next_offset,complete,error}' "$response"
+              exit 1
+            }
+            total=$((total + sent))
+            pages=$((pages + 1))
+            offset="$next"
+            echo "Lanjutan batch $pages: $total / 2437; offset sekarang $offset"
+            rm -f "$response"
+            if [[ "$complete" == "true" ]]; then
+              [[ "$offset" -eq "$EXPECTED" ]] || { echo "::error::Finalisasi terlalu awal."; exit 1; }
+              break
+            fi
+          done
+          [[ "$offset" -eq "$EXPECTED" && "$total" -eq 2437 ]] || {
+            echo "::error::Transfer sisa tidak mencapai 2.437 DPT."
+            exit 1
+          }
+          {
+            echo "## Hasil pelanjutan impor Team Pemenangan"
+            echo "- Batch ID: $BATCH_ID"
+            echo "- DPT lanjutan: $total"
+            echo "- DPT total yang seharusnya tervalidasi: 11.187"
+            echo "- TPS staging: 23"
+            echo "- Finalisasi snapshot diminta hanya pada batch terakhir."
+          } >> "$GITHUB_STEP_SUMMARY"
