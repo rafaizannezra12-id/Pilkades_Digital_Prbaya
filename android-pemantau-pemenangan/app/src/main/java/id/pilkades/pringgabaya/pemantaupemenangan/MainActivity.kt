@@ -37,39 +37,46 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     // Resolve API hosts through encrypted DNS, bypassing incorrect DNS answers from some Wi-Fi routers.
     private val secureDns: Dns by lazy {
-        val cloudflareBootstrap = Dns { hostname ->
-            if (hostname.equals("cloudflare-dns.com", ignoreCase = true))
-                listOf(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("1.0.0.1"))
-            else throw UnknownHostException(hostname)
+        val bootstrapClient = OkHttpClient()
+        val cloudflareBootstrap = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> =
+                if (hostname.equals("cloudflare-dns.com", ignoreCase = true))
+                    listOf(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("1.0.0.1"))
+                else throw UnknownHostException(hostname)
         }
-        val cloudflareDns = DnsOverHttps.Builder()
-            .client(OkHttpClient())
-            .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
+        val cloudflareDns = DnsOverHttps.Builder(
+            bootstrapClient,
+            "https://cloudflare-dns.com/dns-query".toHttpUrl()
+        )
             .bootstrapDns(cloudflareBootstrap)
             .includeIPv6(false)
             .build()
 
-        val googleBootstrap = Dns { hostname ->
-            if (hostname.equals("dns.google", ignoreCase = true))
-                listOf(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("8.8.4.4"))
-            else throw UnknownHostException(hostname)
+        val googleBootstrap = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> =
+                if (hostname.equals("dns.google", ignoreCase = true))
+                    listOf(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("8.8.4.4"))
+                else throw UnknownHostException(hostname)
         }
-        val googleDns = DnsOverHttps.Builder()
-            .client(OkHttpClient())
-            .url("https://dns.google/dns-query".toHttpUrl())
+        val googleDns = DnsOverHttps.Builder(
+            bootstrapClient,
+            "https://dns.google/dns-query".toHttpUrl()
+        )
             .bootstrapDns(googleBootstrap)
             .includeIPv6(false)
             .build()
 
-        Dns { hostname ->
-            try {
-                cloudflareDns.lookup(hostname)
-            } catch (_: Exception) {
+        object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
                 try {
-                    googleDns.lookup(hostname)
-                } catch (second: Exception) {
-                    throw UnknownHostException("DNS aman gagal menemukan alamat server: " + hostname).apply {
-                        initCause(second)
+                    return cloudflareDns.lookup(hostname)
+                } catch (_: Exception) {
+                    try {
+                        return googleDns.lookup(hostname)
+                    } catch (second: Exception) {
+                        throw UnknownHostException("DNS aman gagal menemukan alamat server: " + hostname).apply {
+                            initCause(second)
+                        }
                     }
                 }
             }
