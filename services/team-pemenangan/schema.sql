@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS team_choices (
   tps_id TEXT NOT NULL,
   actor_id TEXT NOT NULL,
   actor_name TEXT NOT NULL,
+  actor_username TEXT NOT NULL,
   version INTEGER NOT NULL DEFAULT 1,
   updated_at INTEGER NOT NULL
 );
@@ -42,6 +43,12 @@ CREATE INDEX IF NOT EXISTS team_activity_changed ON team_activity(changed_at DES
 CREATE TABLE IF NOT EXISTS dataset_state (
   dataset_key TEXT PRIMARY KEY,
   ready INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS team_summary (
+  snapshot_id INTEGER PRIMARY KEY CHECK(snapshot_id=1),
+  summary_json TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
 
