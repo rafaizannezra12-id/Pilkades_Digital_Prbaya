@@ -16,7 +16,7 @@ Deno.serve(async (req: Request) => {
   try {
     const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) return reply({ error: "Konfigurasi server belum lengkap." }, 500);
-    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i,"").trim();
+    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i,"").trim();
     const identity = await verifyPetugasToken(token, key);
     if (!identity) return reply({ error: "Token login tidak valid atau telah kedaluwarsa. Silakan login kembali." }, 401);
     const db = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
