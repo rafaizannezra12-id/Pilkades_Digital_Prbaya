@@ -5232,9 +5232,10 @@ else if(p==='Quick Count'){
   );
   // BAGIAN 1: PEROLEHAN SUARA, FOTO, DAN PERSENTASE
   const summaryRows=demoCandidates.map(x=>{
+    // Pastikan persentase selalu bertipe angka, termasuk saat belum ada suara masuk.
     const percent=totalDemo
-      ?((x[2]/totalDemo)*100)
-      :'0';
+      ?((Number(x[2])/Number(totalDemo))*100)
+      :0;
     const savedPhoto=x[5]||null;
     return `<div class="qc-ranking-row" style="display:grid;grid-template-columns:68px minmax(120px,1fr) 78px minmax(90px,1.1fr) 55px;align-items:center;gap:9px;padding:10px 8px;border-bottom:1px solid #edf0f4">
       <div id="qc-photo-box-${x[0]}" class="qc-person-photo" data-color="${x[3]}" style="width:44px;height:54px;margin:auto;overflow:hidden;border-radius:7px;background:#edf2f8;border:1px solid #d7e1ed">
