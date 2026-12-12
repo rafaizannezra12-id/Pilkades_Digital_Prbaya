@@ -73,7 +73,6 @@ Deno.serve(async (req: Request) => {
     const preflightRows = await preflight.json() as Array<{ record_key: string }>;
     const countParts = (preflight.headers.get("content-range") || "").split("/");
     const expectedVoterCount = countParts.length === 2 ? Number(countParts[1]) : 0;
-    const expectedVoterCount = countMatch ? Number(countMatch[1]) : 0;
     if (!preflightRows.length || !Number.isSafeInteger(expectedVoterCount) || expectedVoterCount < 1) throw new Error("parent_dpt_snapshot_empty_or_exact_count_unavailable");
 
     const batchId = crypto.randomUUID();
