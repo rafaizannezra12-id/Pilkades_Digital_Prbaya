@@ -60,7 +60,23 @@ Deno.serve(async (req: Request) => {
       return { tps_id: tpsId, tps_number: number, tps_label: label };
     });
     if (!tpsRecords.length) throw new Error("parent_tps_reference_empty");
-    const tpsBody = JSON.stringify({ records: tpsRecords });
+
+    // Validate the DPT source before changing the Team Worker's TPS reference.
+    const preflightQuery = new URLSearchParams({
+      select: "record_key",
+      dataset_key: "eq.dpt_aktif",
+      is_deleted: "eq.false",
+      limit: "1",
+    });
+    const preflight = await fetch(supabaseUrl + "/rest/v1/pilkades_operational_data?" + preflightQuery, {
+      headers: { apikey: serviceKey, authorization: "Bearer " + serviceKey },
+    });
+    if (!preflight.ok) throw new Error("parent_dpt_preflight_failed_http_" + preflight.status);
+    const preflightRows = await preflight.json() as Array<{ record_key: string }>;
+    if (!preflightRows.length) throw new Error("parent_dpt_snapshot_empty_refusing_to_replace_team_dataset");
+
+    const batchId = crypto.randomUUID();
+    const tpsBody = JSON.stringify({ batch_id: batchId, records: tpsRecords });
     const tpsSignature = await sign(tpsBody, importSecret);
     const tpsImport = await fetch(teamWorkerUrl + "/internal/import/tps", {
       method: "POST",
@@ -69,7 +85,6 @@ Deno.serve(async (req: Request) => {
     });
     if (!tpsImport.ok) throw new Error("team_tps_import_failed_http_" + tpsImport.status);
 
-    const batchId = crypto.randomUUID();
     const pageSize = 250;
     let offset = 0;
     let totalSent = 0;
