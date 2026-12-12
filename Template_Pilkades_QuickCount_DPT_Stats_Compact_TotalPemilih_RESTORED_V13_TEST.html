@@ -1059,7 +1059,7 @@ function groupsForActiveUser(){
   const active=window.__pilkadesActiveUser||window.currentUser||null;
   if(mode==='kpps') return kppsGroups;
   if(!active) return officeGroups;
-  const role=String(active.peran||'').trim().toLowerCase().replace(/\\s+/g,' ');
+  const role=String(active.peran||'').trim().toLowerCase().replace(/\s+/g,' ');
   if(role==='admin pusat') return officeGroups;
   if(role==='admin') return officeGroups.filter(([group])=>group!=='ADMINISTRASI SISTEM');
   if(role==='calon kepala desa'||role==='pemantau') return officeGroups.filter(([group])=>group!=='MASTER DATA'&&group!=='ADMINISTRASI SISTEM');
@@ -9786,7 +9786,7 @@ async function handlePageSave(pageKey, shouldClose){
           "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;\x27>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Nama Lengkap *</label><input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Username Login *</label><input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
-            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login " + (ed ? "(kosongkan jika tidak diubah)" : "*") + "</label><div style=\x27display:flex;gap:6px;\x27><input id=\x27fPass\x27 type=\x27password\x27 value=\x27\x27 placeholder=\x27" + (ed ? "Password baru (opsional)" : "6 karakter") + "\x27 style=\x27flex:1;min-width:0;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27><button type=\x27button\x27 data-ptg=\x27generate\x27 style=\x27padding:7px 9px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:7px;cursor:pointer;white-space:nowrap;\x27>Generate</button></div></div>" +
+            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login " + (ed ? "(kosongkan jika tidak diubah)" : "*") + "</label><div style=\x27display:flex;gap:6px;\x27><input id=\x27fPass\x27 type=\x27password\x27 value=\x27\x27 placeholder=\x27" + (ed ? "Password baru (opsional)" : "6 karakter") + "\x27 style=\x27flex:1;min-width:0;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27><button type=\x27button\x27 data-ptg=\x27generate\x27 style=\x27padding:7px 9px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:7px;cursor:pointer;white-space:nowrap;\x27>Generate Password</button></div></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Peran / Hak Akses</label><select id=\x27fPeran\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + ((ed && ed.peran === p) ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + (ed && !peranList.includes(ed.peran) ? "<option value=\x27" + esc(ed.peran) + "\x27 selected>" + esc(ed.peran) + "</option>" : "") + "</select></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Penugasan Wilayah / TPS</label>" +
             "<input id=\x27fWil\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.wilayah : "TPS 001") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;display:" + (ed && (ed.mode === "kpps" || /kpps|quick count/i.test(ed.peran)) ? "none" : "block") + ";\x27>" +
@@ -9850,9 +9850,14 @@ async function handlePageSave(pageKey, shouldClose){
       const input=document.getElementById("fPass");
       if(input){
         const chars="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-        const bytes=new Uint8Array(6); crypto.getRandomValues(bytes);
+        const limit=Math.floor(256/chars.length)*chars.length;
         let value="";
-        for(let i=0;i<6;i++) value+=chars[bytes[i]%chars.length];
+        while(value.length<6){
+          const bytes=new Uint8Array(12); crypto.getRandomValues(bytes);
+          for(let i=0;i<bytes.length&&value.length<6;i++){
+            if(bytes[i]<limit) value+=chars[bytes[i]%chars.length];
+          }
+        }
         input.value=value; input.type="text";
         input.dispatchEvent(new Event("input",{bubbles:true}));
       }
