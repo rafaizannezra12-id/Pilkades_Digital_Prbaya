@@ -47,11 +47,13 @@ Deno.serve(async (req: Request) => {
     }
 
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
-    const adminRoles = new Set(["admin", "panitia", "admin panitia", "administrator panitia", "panitia admin", "admin/panitia", "panitia/admin"]);
+    const adminRoles = new Set(["admin pusat", "admin"]);
     const kppsRoles = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]);
     const isAdmin = adminRoles.has(role);
+    const isCalonPemantau = new Set(["calon kepala desa", "pemantau"]).has(role) ||
+      String(caller.mode || "").trim().toLowerCase() === "calon";
     const isKpps = kppsRoles.has(role) || String(caller.mode || "").toLowerCase() === "kpps";
-    if (!isAdmin && !isKpps) return reply({ error: "Akses tidak diizinkan untuk peran akun ini." }, 403);
+    if (!isAdmin && !isKpps && !isCalonPemantau) return reply({ error: "Akses tidak diizinkan untuk peran akun ini." }, 403);
 
     let assignedTpsId = "";
     if (isKpps) {
