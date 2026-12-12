@@ -121,6 +121,7 @@ class MainActivity : Activity() {
         header.addView(label("PILKADES DIGITAL",10f,0xFFB9D2FF.toInt(),true))
         header.addView(label("APLIKASI TEAM PEMENANGAN",18f,Color.WHITE,true))
         header.addView(label(user.optString("nama","Tim Pemenangan"),12f,0xFFE0E9F8.toInt()))
+        header.addView(label("PENUGASAN: ${user.optString("wilayah","Belum ditetapkan")}",11f,0xFFB9D2FF.toInt(),true))
         root.addView(header)
         val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(14),dp(14),dp(14))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -179,7 +180,9 @@ class MainActivity : Activity() {
     private fun saveChoice(row:JSONObject,candidate:String){
         val key=row.optString("record_key");if(key.isBlank())return
         val old=choices[key];val version=versions[key]?:0L
-        val data=JSONObject().put("calon",candidate).put("simulasi",true)
+        val tpsId=(row.optJSONObject("data")?:JSONObject()).optString("tpsId","").trim()
+        if(tpsId.isBlank()){Toast.makeText(this,"Data pemilih belum memiliki penugasan TPS yang valid.",Toast.LENGTH_LONG).show();return}
+        val data=JSONObject().put("calon",candidate).put("simulasi",true).put("tpsId",tpsId)
         Toast.makeText(this,"Menyimpan pilihan...",Toast.LENGTH_SHORT).show()
         io.execute{try{
             val result=post(DATA,JSONObject().put("action","upsert").put("dataset","team_pemenangan_data").put("records",JSONArray().put(JSONObject().put("record_key",key).put("expected_version",version).put("data",data))),token)
@@ -190,10 +193,32 @@ class MainActivity : Activity() {
         }catch(e:Exception){runOnUiThread{Toast.makeText(this,e.message?: "Gagal menyimpan.",Toast.LENGTH_LONG).show();loadData()}}}
     }
     private fun hasil(){
-        body.addView(label("Hasil Pendataan",22f,NAVY,true))
-        val total=voters.size;val counts=(1..5).map{i->choices.values.count{it==String.format(Locale.ROOT,"%02d",i)}}
-        val picked=counts.sum();summary("TOTAL PEMILIH",total.toString());summary("SUDAH MEMILIH",picked.toString());summary("BELUM MEMILIH",(total-picked).toString())
-        counts.forEachIndexed{i,n->val pct=if(total>0)n*100/total else 0;val c=card();c.addView(label("CALON ${String.format(Locale.ROOT,"%02d",i+1)}",13f,NAVY,true));c.addView(label("$n pemilih • $pct%",22f,CANDIDATE_COLORS[i],true));val bar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct};c.addView(bar,params(9));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})}
+        body.setPadding(dp(10),dp(9),dp(10),dp(8))
+        body.addView(label("Hasil Pendataan",19f,NAVY,true))
+        body.addView(label(user.optString("wilayah","Penugasan TPS"),10f,MUTED))
+        val total=voters.size
+        val counts=(1..5).map{i->choices.values.count{it==String.format(Locale.ROOT,"%02d",i)}}
+        val picked=counts.sum()
+        val summaryRow=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER;weightSum=3f}
+        listOf("TOTAL" to total,"DIPILIH" to picked,"BELUM" to (total-picked)).forEach{(title,value)->
+            val c=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(5),dp(7),dp(5),dp(7));background=bg(Color.WHITE,10)}
+            c.addView(label(title,9f,MUTED,true))
+            c.addView(label(value.toString(),20f,NAVY,true))
+            summaryRow.addView(c,LinearLayout.LayoutParams(0,dp(55),1f).apply{leftMargin=dp(3);rightMargin=dp(3)})
+        }
+        body.addView(summaryRow,params(61))
+        counts.forEachIndexed{i,n->
+            val pct=if(total>0)n*100/total else 0
+            val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(10),dp(5),dp(10),dp(5));background=bg(Color.WHITE,9)}
+            row.addView(label(String.format(Locale.ROOT,"%02d",i+1),12f,CANDIDATE_COLORS[i],true),LinearLayout.LayoutParams(dp(38),-2))
+            val middle=LinearLayout(this).apply{orientation=1}
+            middle.addView(label("$n pemilih",11f,NAVY,true))
+            val bar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct}
+            middle.addView(bar,LinearLayout.LayoutParams(-1,dp(7)).apply{topMargin=dp(3)})
+            row.addView(middle,LinearLayout.LayoutParams(0,-2,1f))
+            row.addView(label("$pct%",11f,MUTED,true),LinearLayout.LayoutParams(dp(44),-2))
+            body.addView(row,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(5)})
+        }
     }
     private fun mask(raw:String):String{val d=raw.filter{it.isDigit()};return if(d.length<8)d else d.take(4)+"*".repeat(d.length-8)+d.takeLast(4)}
 }
