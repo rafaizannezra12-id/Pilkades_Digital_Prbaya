@@ -63,6 +63,10 @@ class MainActivity : Activity() {
     private var recapFilter = "Semua TPS"
     private val attendanceSearchHandler = Handler(Looper.getMainLooper())
     private var attendanceSearchTask: Runnable? = null
+    private val refreshHandler = Handler(Looper.getMainLooper())
+    private var refreshTask: Runnable? = null
+    private var realtimeJob: Job? = null
+    private var activityVisible = false
     private var statusRealtime = "Menghubungkan..."
     private var busy = false
     private var lastLoad = 0L
@@ -189,30 +193,70 @@ class MainActivity : Activity() {
     }
 
     private fun realtime() {
-        scope.launch {
+        realtimeJob?.cancel()
+        realtimeJob = scope.launch {
             try {
+                channel?.let { try { supabase.realtime.removeChannel(it) } catch (_: Exception) {} }
                 val ch = supabase.realtime.channel("pilkades:updates") { }; channel = ch
                 val events = ch.broadcastFlow<JsonObject>(event = "dataset_changed")
-                launch { events.collect {
-                    refreshJob?.cancel()
-                    refreshJob = launch {
-                        delay(1200)
-                        statusRealtime = "Perubahan diterima • memperbarui"
-                        load()
+                launch {
+                    events.collect {
+                        refreshJob?.cancel()
+                        refreshJob = launch {
+                            delay(350)
+                            statusRealtime = "Perubahan diterima • memperbarui"
+                            load()
+                        }
                     }
-                } }
+                }
                 ch.subscribe()
-                statusRealtime = "Terhubung • realtime aktif"; render()
-            } catch (_: Exception) { statusRealtime = "Realtime terputus • menunggu koneksi"; render() }
+                statusRealtime = "Terhubung • realtime aktif"
+                if (root != null) render()
+            } catch (_: Exception) {
+                statusRealtime = "Realtime terganggu • refresh otomatis aktif"
+                if (root != null) render()
+            }
         }
+    }
+
+    private fun scheduleSafetyRefresh() {
+        refreshTask?.let { refreshHandler.removeCallbacks(it) }
+        refreshTask = object : Runnable {
+            override fun run() {
+                if (!activityVisible || root == null) return
+                if (!busy && System.currentTimeMillis() - lastLoad >= 28000L) load()
+                refreshHandler.postDelayed(this, 60000L)
+            }
+        }
+        refreshHandler.postDelayed(refreshTask!!, 60000L)
+    }
+
+    private fun refreshNow() {
+        if (busy) {
+            toast("Sedang memuat data terbaru...")
+            return
+        }
+        statusRealtime = "Memeriksa data terbaru..."
+        render()
+        load()
     }
 
     private fun appScreen() {
         root = LinearLayout(this).apply { orientation = 1; setBackgroundColor(BG) }
         val header = LinearLayout(this).apply { orientation = 1; setPadding(dp(17), dp(13), dp(17), dp(13)); setBackgroundColor(NAVY) }
-        header.addView(txt("PILKADES DIGITAL PRINGGABAYA", 10f, 0xFFB9D2FF.toInt(), true))
-        header.addView(txt("PEMANTAUAN CALON", 19f, WHITE, true), gap(3))
-        header.addView(txt(user.optString("nama", "Calon") + " • Akun Pemantauan", 12f, 0xFFE0E9F8.toInt()), gap(4))
+        val headerTop = LinearLayout(this).apply { orientation = 0; gravity = Gravity.CENTER_VERTICAL }
+        val heading = LinearLayout(this).apply { orientation = 1 }
+        heading.addView(txt("PILKADES DIGITAL PRINGGABAYA", 10f, 0xFFB9D2FF.toInt(), true))
+        heading.addView(txt("PEMANTAUAN CALON", 19f, WHITE, true), gap(3))
+        heading.addView(txt(user.optString("nama", "Calon") + " • Akun Pemantauan", 12f, 0xFFE0E9F8.toInt()), gap(4))
+        headerTop.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        val refreshButton = Button(this).apply {
+            text = "↻ Refresh"; isAllCaps = false; textSize = 12f
+            setTextColor(NAVY); background = bg(WHITE, 9)
+            setOnClickListener { refreshNow() }
+        }
+        headerTop.addView(refreshButton, LinearLayout.LayoutParams(-2, dp(40)))
+        header.addView(headerTop)
         root!!.addView(header)
         body = LinearLayout(this).apply { orientation = 1; setPadding(dp(13), dp(13), dp(13), dp(10)) }
         val scroll = ScrollView(this); scrollContainer=scroll; scroll.addView(body); root!!.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -225,6 +269,9 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, dp(60), 1f))
         }
         root!!.addView(nav); setContentView(root); render()
+        activityVisible = true
+        realtime()
+        scheduleSafetyRefresh()
     }
     private fun data(o: JSONObject) = o.optJSONObject("data") ?: JSONObject()
     private fun sex(rows: List<JSONObject>): Pair<Int,Int> {
@@ -761,5 +808,24 @@ class MainActivity : Activity() {
             loginScreen()
         }
     }
-    override fun onDestroy(){attendanceSearchTask?.let { attendanceSearchHandler.removeCallbacks(it) }; super.onDestroy();scope.cancel();io.shutdownNow()}
+    override fun onResume() {
+        super.onResume()
+        activityVisible = true
+        if (root != null) {
+            if (System.currentTimeMillis() - lastLoad >= 12000L && !busy) load()
+            realtime()
+            scheduleSafetyRefresh()
+        }
+    }
+    override fun onPause() {
+        activityVisible = false
+        refreshTask?.let { refreshHandler.removeCallbacks(it) }
+        super.onPause()
+    }
+    override fun onDestroy(){
+        attendanceSearchTask?.let { attendanceSearchHandler.removeCallbacks(it) }
+        refreshTask?.let { refreshHandler.removeCallbacks(it) }
+        realtimeJob?.cancel()
+        super.onDestroy();scope.cancel();io.shutdownNow()
+    }
 }
