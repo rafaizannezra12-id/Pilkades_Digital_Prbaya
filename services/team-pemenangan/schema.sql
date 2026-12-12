@@ -94,3 +94,6 @@ CREATE TABLE IF NOT EXISTS voter_import_staging (
   PRIMARY KEY(batch_id,record_key)
 );
 CREATE INDEX IF NOT EXISTS voter_import_staging_batch ON voter_import_staging(batch_id);
+
+ALTER TABLE import_batches ADD COLUMN expected_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE import_batches ADD COLUMN expected_tps_count INTEGER NOT NULL DEFAULT 0;

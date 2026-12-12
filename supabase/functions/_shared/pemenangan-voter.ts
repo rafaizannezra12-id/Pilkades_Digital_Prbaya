@@ -25,6 +25,7 @@ export function minimalVoter(
 ) {
   const tpsId = String(source.tpsId ?? source.tps_id ?? source.tps ?? "");
   const tps = tpsById.get(tpsId);
+  if (!tps) throw new Error("parent_voter_has_unknown_tps_reference");
   return {
     nama: source.nama ?? "",
     nik: maskNik(source.nik),

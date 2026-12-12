@@ -49,12 +49,15 @@ Deno.serve(async (req: Request) => {
     if (!tpsResponse.ok) throw new Error("parent_tps_export_failed_http_" + tpsResponse.status);
     const tpsRows = await tpsResponse.json() as Array<{ record_key: string; data: Record<string, unknown> }>;
     const tpsById = new Map<string, { number: number; label: string }>();
+    const tpsNumbers = new Set<number>();
     const tpsRecords = tpsRows.map((row) => {
       const tps = minimalTps(row.data ?? {}, row.record_key);
+      if (tpsById.has(tps.tps_id) || tpsNumbers.has(tps.tps_number)) throw new Error("parent_tps_reference_duplicate");
       tpsById.set(tps.tps_id, { number: tps.tps_number, label: tps.tps_label });
+      tpsNumbers.add(tps.tps_number);
       return tps;
     });
-    if (!tpsRecords.length) throw new Error("parent_tps_reference_empty");
+    if (!tpsRecords.length || tpsRecords.length !== tpsRows.length) throw new Error("parent_tps_reference_empty_or_invalid");
 
     // Validate the DPT source before changing the Team Worker's TPS reference.
     const preflightQuery = new URLSearchParams({
@@ -64,14 +67,16 @@ Deno.serve(async (req: Request) => {
       limit: "1",
     });
     const preflight = await fetch(supabaseUrl + "/rest/v1/pilkades_operational_data?" + preflightQuery, {
-      headers: { apikey: serviceKey, authorization: "Bearer " + serviceKey },
+      headers: { apikey: serviceKey, authorization: "Bearer " + serviceKey, Prefer: "count=exact" },
     });
     if (!preflight.ok) throw new Error("parent_dpt_preflight_failed_http_" + preflight.status);
     const preflightRows = await preflight.json() as Array<{ record_key: string }>;
-    if (!preflightRows.length) throw new Error("parent_dpt_snapshot_empty_refusing_to_replace_team_dataset");
+    const countParts = (preflight.headers.get("content-range") || "").split("/");
+    const expectedVoterCount = countParts.length === 2 ? Number(countParts[1]) : 0;
+    if (!preflightRows.length || !Number.isSafeInteger(expectedVoterCount) || expectedVoterCount < 1) throw new Error("parent_dpt_snapshot_empty_or_exact_count_unavailable");
 
     const batchId = crypto.randomUUID();
-    const tpsBody = JSON.stringify({ batch_id: batchId, records: tpsRecords });
+    const tpsBody = JSON.stringify({ batch_id: batchId, expected_voter_count: expectedVoterCount, expected_tps_count: tpsRecords.length, records: tpsRecords });
     const tpsSignature = await sign(tpsBody, importSecret);
     const tpsImport = await fetch(teamWorkerUrl + "/internal/import/tps", {
       method: "POST",
@@ -100,11 +105,11 @@ Deno.serve(async (req: Request) => {
       const rows = await source.json() as Array<{ record_key: string; data: Record<string, unknown> }>;
       if (offset === 0 && rows.length === 0) throw new Error("parent_dpt_snapshot_empty_refusing_to_replace_team_dataset");
       const complete = rows.length < pageSize;
-      const records = rows.map((row) => ({
-        record_key: row.record_key,
-        data: minimalVoter(row.data ?? {}, tpsById),
-      }));
-      const body = JSON.stringify({ batch_id: batchId, records, complete });
+      const records = rows.map((row) => {
+        if (!row.record_key) throw new Error("parent_dpt_record_key_missing");
+        return { record_key: row.record_key, data: minimalVoter(row.data ?? {}, tpsById) };
+      });
+      const body = JSON.stringify({ batch_id: batchId, expected_count: expectedVoterCount, records, complete });
       const signature = await sign(body, importSecret);
       const delivered = await fetch(teamWorkerUrl + "/internal/import/voters", {
         method: "POST",
@@ -117,7 +122,8 @@ Deno.serve(async (req: Request) => {
       if (complete) break;
       offset += rows.length;
     }
-    return json({ success: true, batch_id: batchId, records_sent: totalSent, batches });
+    if (totalSent !== expectedVoterCount) throw new Error("parent_dpt_export_count_changed_during_dispatch");
+    return json({ success: true, batch_id: batchId, records_sent: totalSent, expected_records: expectedVoterCount, tps_records: tpsRecords.length, batches });
   } catch (error) {
     console.error("pemenangan-team-data-dispatch", error);
     return json({ error: error instanceof Error ? error.message : "dispatch_failed" }, 500);

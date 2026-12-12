@@ -20,11 +20,12 @@ Record key sumber berupa kunci acak/hash; NIK disamarkan di Edge Function induk 
    - `TEAM_IMPORT_SECRET` — harus sama dengan Supabase Edge Function publisher DPT.
    - `MONITOR_EVENT_SECRET` — harus sama dengan Worker Monitor.
 5. Deploy Worker.
-6. Atur URL Worker di Gradle property `IDENTITY_API_URL` dan `TEAM_API_URL` ketika membangun APK.
+6. Terapkan migrasi snapshot-guard terbaru sebelum deploy kode Worker yang memakai kolom expected_count.
+7. Atur URL Worker di Gradle property `IDENTITY_API_URL` dan `TEAM_API_URL` ketika membangun APK.
 
 ## Impor DPT
 
-Supabase Edge Function `pemenangan-team-data-dispatch` mengirim snapshot DPT aktif ke endpoint internal HMAC. Impor menggunakan halaman 250 record dan D1 batch berukuran 50 statement. TPS dan pemilih baru ditampung di tabel staging; snapshot lama tetap dapat dibaca selama impor berlangsung. Hanya setelah batch terakhir diterima, D1 mengganti DPT dan master TPS dalam satu batch transaksional. Jika impor gagal sebelum tahap akhir, snapshot lama tetap utuh.
+Supabase Edge Function `pemenangan-team-data-dispatch` mengirim snapshot DPT aktif ke endpoint internal HMAC. Edge Function meminta jumlah tepat DPT dari PostgREST (`Prefer: count=exact`) sebelum mulai mengirim. Jumlah DPT dan TPS yang diharapkan disimpan pada metadata batch. Impor menggunakan halaman 250 record dan D1 batch berukuran 50 statement. TPS dan pemilih baru ditampung di tabel staging; snapshot lama tetap dapat dibaca selama impor berlangsung. Sebelum finalisasi, Worker membandingkan jumlah yang diterima, jumlah kunci unik di staging, jumlah DPT yang diharapkan, dan jumlah TPS yang diharapkan. Jika ada selisih, snapshot baru ditolak, staging dibersihkan, dan snapshot lama tetap utuh. Hanya snapshot yang lulus pemeriksaan yang mengganti DPT dan master TPS dalam satu batch transaksional.
 
 Untuk menjalankan publisher, set secret Supabase:
 - `TEAM_WORKER_URL`
