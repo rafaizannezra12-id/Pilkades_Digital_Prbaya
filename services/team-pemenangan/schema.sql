@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS team_activity (
 );
 CREATE INDEX IF NOT EXISTS team_activity_changed ON team_activity(changed_at DESC);
 
+CREATE TABLE IF NOT EXISTS dataset_state (
+  dataset_key TEXT PRIMARY KEY,
+  ready INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS import_batches (
   batch_id TEXT PRIMARY KEY,
   received_count INTEGER NOT NULL,
