@@ -1,3 +1,18 @@
+export function minimalTps(source: Record<string, unknown>, recordKey: string) {
+  const tpsId = String(source.id ?? "").trim() || recordKey.trim();
+  const rawNumber = String(source.nomor ?? source.noTps ?? source.kode ?? "")
+    .replace(/^TPS\\s*/i, "")
+    .trim();
+  const number = Number(rawNumber);
+  if (!tpsId || !Number.isSafeInteger(number) || number < 1) {
+    throw new Error("invalid_parent_tps_reference");
+  }
+  // The source label field is inconsistent in the current master dataset.
+  // Derive the display label from the authoritative numeric TPS field.
+  const label = "TPS " + String(number).padStart(3, "0");
+  return { tps_id: tpsId, tps_number: number, tps_label: label };
+}
+
 export function maskNik(raw: unknown): string {
   const digits = String(raw ?? "").replace(/\D/g, "");
   if (digits.length < 8) return "";
