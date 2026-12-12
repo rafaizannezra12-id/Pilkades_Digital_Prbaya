@@ -35,3 +35,14 @@ Apply `schema.sql` to a newly created, dedicated D1 database only after explicit
 
 - `tim pemenangan` -> Team app.
 - `koordinator team pemenangan`, `calon kepala desa`, `admin pusat` -> Monitor app.
+
+## Automated tests
+
+Run locally with Deno 2:
+
+```sh
+deno check src/index.ts
+deno test tests
+```
+
+GitHub Actions workflow `.github/workflows/pemenangan-identity-tests.yml` runs the type check and contract tests on changes to this service. These are unit/contract tests only; they do not replace D1 integration tests or a full end-to-end test against a disposable Supabase project.
