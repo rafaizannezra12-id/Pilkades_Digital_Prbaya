@@ -6,7 +6,7 @@ Layanan identitas terpisah untuk dua aplikasi Pemenangan. Sumber kebenaran akun 
 
 - Login memakai username/password dan RPC `verifikasi_password_petugas` pada Supabase induk.
 - Password/hash/Vault secret tidak disalin ke D1 identitas atau ke dua database aplikasi.
-- Token acak 256-bit disimpan sebagai SHA-256 hash, dibatasi 15 menit, dan dibatasi scope `team` atau `monitor`.
+- Token acak 256-bit disimpan sebagai SHA-256 hash, dibatasi 12 jam sejak aktivitas terakhir (sliding expiry), dan dibatasi scope `team` atau `monitor`.
 - Setiap API aplikasi memvalidasi token ke layanan identitas.
 - Perubahan role, wilayah, username, status, password, atau penghapusan akun diteruskan lewat outbox.
 - Worker memiliki cron satu menit untuk menjalankan dispatcher; cron hanya aktif setelah `IDENTITY_DISPATCH_ENABLED=true`.
