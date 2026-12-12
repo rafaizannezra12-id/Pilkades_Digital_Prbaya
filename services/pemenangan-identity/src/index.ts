@@ -126,6 +126,7 @@ export default {
           await env.DB.prepare("UPDATE identity_accounts SET status='Nonaktif',updated_at=unixepoch() WHERE petugas_id=?").bind(event.petugas_id).run();
           await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL").bind(event.petugas_id).run();
         } else return response(req, env, { error: "invalid_event" }, 400);
+        await env.DB.prepare("INSERT INTO identity_events (event_id,processed_at) VALUES (?,unixepoch())").bind(event.event_id).run();
         return response(req, env, { success: true });
       }
       return response(req, env, { error: "not_found" }, 404);
