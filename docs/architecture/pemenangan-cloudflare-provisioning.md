@@ -94,9 +94,12 @@ Gunakan workflow **Deploy Pemenangan Supabase Dispatchers** secara manual dari b
 
 Sebelum deploy:
 - Untuk Identity, pastikan SQL outbox sudah direview dan diterapkan secara terpisah. Edge Function `pemenangan-identity-dispatch` memeriksa header Authorization yang harus sama dengan service-role bearer yang dikirim Worker Identity saat cron berjalan.
-- Untuk Team, pastikan secret Edge Function `TEAM_WORKER_URL`, `TEAM_IMPORT_SECRET`, dan `TEAM_IMPORT_TRIGGER_SECRET` sudah diatur.
-- Untuk Identity, pastikan secret Edge Function `IDENTITY_WORKER_URL` dan `IDENTITY_EVENT_SECRET` sudah diatur.
+- Untuk Team, workflow deploy akan mengatur `TEAM_WORKER_URL` dan `TEAM_IMPORT_SECRET` dari GitHub Environment secrets. Pemanggilan publisher wajib memakai `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`; jangan menaruh service-role key di APK atau browser.
+- Untuk Identity, workflow deploy akan mengatur `IDENTITY_WORKER_URL` dan `IDENTITY_EVENT_SECRET` dari GitHub Environment secrets.
 - `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` disediakan otomatis oleh Supabase untuk Edge Functions.
+
+
+Untuk workflow deploy dispatcher, environment `supabase-production` harus memiliki `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_ID`. Jika rahasia `PILKADES_IDENTITY_EVENT_SECRET` dan `PILKADES_TEAM_IMPORT_SECRET` saat ini hanya ada di environment `cloudflare-production`, tambahkan kedua nilai yang sama ke environment `supabase-production` sebagai secrets dengan nama identik. Workflow memvalidasi keberadaannya dan tidak mencetak nilainya.
 
 Rahasia disimpan melalui **Supabase Dashboard → Edge Functions → Secrets** atau perintah `supabase secrets set`; jangan simpan nilainya di GitHub source, APK, atau chat.
 
