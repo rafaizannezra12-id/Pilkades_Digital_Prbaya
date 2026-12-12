@@ -4,7 +4,7 @@ interface Env {
   DB:D1; IDENTITY_WORKER_URL:string; MONITOR_WORKER_URL:string;
   TEAM_IMPORT_SECRET:string; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string;
 }
-type Session={petugas_id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null};
+type Session={id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null};
 const enc=new TextEncoder();
 const hex=(a:ArrayBuffer)=>[...new Uint8Array(a)].map(x=>x.toString(16).padStart(2,"0")).join("");
 async function sign(raw:string,secret:string){const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return hex(await crypto.subtle.sign("HMAC",k,enc.encode(raw)));}
@@ -77,8 +77,8 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
     if(version!==expected){conflicts.push({record_key:key,expected_version:expected,current_version:version,reason:"version_conflict"});continue;}
     const next=version+1;
     await env.DB.prepare(`INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at) VALUES(?,?,?,?,?,?,unixepoch())
-    ON CONFLICT(record_key) DO UPDATE SET candidate=excluded.candidate,tps_id=excluded.tps_id,actor_id=excluded.actor_id,actor_name=excluded.actor_name,version=excluded.version,updated_at=unixepoch()`).bind(key,candidate,voter.tps_id,session.petugas_id,session.nama,next).run();
-    const eventId=crypto.randomUUID();await env.DB.prepare("INSERT INTO team_activity(event_id,actor_id,actor_name,actor_region,action,record_key,tps_id,changed_at) VALUES(?,?,?,?,?,?,?,unixepoch())").bind(eventId,session.petugas_id,session.nama,session.wilayah,"pilihan_simulasi_diperbarui",key,voter.tps_id).run();
+    ON CONFLICT(record_key) DO UPDATE SET candidate=excluded.candidate,tps_id=excluded.tps_id,actor_id=excluded.actor_id,actor_name=excluded.actor_name,version=excluded.version,updated_at=unixepoch()`).bind(key,candidate,voter.tps_id,session.id,session.nama,next).run();
+    const eventId=crypto.randomUUID();await env.DB.prepare("INSERT INTO team_activity(event_id,actor_id,actor_name,actor_region,action,record_key,tps_id,changed_at) VALUES(?,?,?,?,?,?,?,unixepoch())").bind(eventId,session.id,session.nama,session.wilayah,"pilihan_simulasi_diperbarui",key,voter.tps_id).run();
     await queueMonitor(env,{type:"activity.append",activity:{event_id:eventId,actor_name:session.nama,actor_region:session.wilayah,action:"pilihan_simulasi_diperbarui",tps_id:voter.tps_id,changed_at:Math.floor(Date.now()/1000)}});
     saved.push({record_key:key,version:next,is_deleted:false});
    }
