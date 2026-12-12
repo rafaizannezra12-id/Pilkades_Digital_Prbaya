@@ -1,8 +1,19 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://pemenangan-identity.example.workers.dev").get()
+val appApiUrl = providers.gradleProperty("TEAM_API_URL").orElse("https://pilkades-team-pemenangan-api.example.workers.dev").get()
 android {
     namespace = "id.pilkades.pringgabaya.teampemenangan"
     compileSdk = 35
-    defaultConfig { applicationId = "id.pilkades.pringgabaya.teampemenangan"; minSdk = 23; targetSdk = 35; versionCode = 1; versionName = "1.0.0" }
+    defaultConfig {
+        applicationId = "id.pilkades.pringgabaya.teampemenangan"
+        minSdk = 23
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+        buildConfigField("String", "IDENTITY_API_URL", "\"$identityApiUrl\"")
+        buildConfigField("String", "TEAM_API_URL", "\"$appApiUrl\"")
+    }
+    buildFeatures { buildConfig = true }
     buildTypes { debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }; release { isMinifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
