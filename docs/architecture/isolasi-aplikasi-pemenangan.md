@@ -1,6 +1,6 @@
 # Arsitektur Isolasi Aplikasi Pemenangan
 
-Status: rancangan pengembangan — belum diaktifkan di produksi  
+Status: fondasi kode dan pengujian otomatis tersedia — belum diaktifkan di produksi  
 Tanggal: 2026-12-13
 
 ## Tujuan
@@ -26,27 +26,27 @@ Perubahan status nonaktif, penghapusan akun, atau perubahan hak akses harus menc
 
 ## Data aplikasi Team Pemenangan
 
-Database Team hanya menyimpan referensi pemilih minimum yang diperlukan dan hasil kerja Team. NIK disamarkan. Cakupan data mengikuti wilayah/penugasan akun. Referensi DPT diprovisikan secara terkontrol dari induk dan selanjutnya dibaca dari database Team, bukan dari dataset operasional induk.
+Database Team hanya menyimpan referensi pemilih minimum yang diperlukan dan hasil kerja Team. NIK disamarkan sebelum masuk D1. API memvalidasi `wilayah` akun dalam format TPS dan membatasi pembacaan/penyimpanan hanya pada TPS penugasan; data TPS yang dikirim aplikasi tidak menjadi sumber otorisasi. Referensi DPT dan master TPS diprovisikan secara terkontrol dari induk dan selanjutnya dibaca dari database Team, bukan dari dataset operasional induk.
 
 Pilihan calon 01–05 adalah simulasi internal, bukan pernyataan atau inferensi preferensi politik pemilih. Jangan menyimpan label preferensi politik individual atau membuat profil politik individual.
 
 ## Data aplikasi Pemantau Pemenangan
 
-Database Pemantau menyimpan ringkasan agregat, status TPS, dan aktivitas yang diperlukan untuk pemantauan. Aplikasi ini bersifat read-only. Data ringkasan diterima melalui alur satu arah yang terautentikasi dari layanan Team atau proses rekap yang disetujui. Pemantau tidak memperoleh akses tulis ke database Team.
+Database Pemantau menyimpan ringkasan agregat, status seluruh TPS, dan aktivitas yang diperlukan untuk pemantauan. Aplikasi ini bersifat read-only. Data ringkasan dan aktivitas diterima melalui alur satu arah bertanda tangan HMAC dari layanan Team. Pemantau tidak memperoleh akses tulis ke database Team.
 
 ## Infrastruktur sasaran
 
-Gunakan database PostgreSQL dan API serverless terpisah untuk masing-masing aplikasi, dengan opsi paket gratis yang kelayakan dan batas terkininya harus diverifikasi sebelum pembuatan resource. Tidak ada resource cloud yang dibuat oleh dokumen ini.
+Implementasi kode menggunakan Cloudflare Workers + D1 dengan tiga database terpisah: satu database identitas pusat, satu database kerja Team, dan satu database agregat Pemantau. D1 Team dan D1 Pemantau tidak saling berbagi database atau kredensial. Worker Team mengirim replikasi satu arah ke Worker Pemantau melalui outbox dan HMAC. Tidak ada resource cloud yang dibuat atau dideploy oleh perubahan kode ini; batas layanan gratis harus diverifikasi saat provisioning.
 
 ## Urutan implementasi dan gerbang keselamatan
 
-1. Tambahkan layanan identitas secara aditif dan terisolasi; jangan mengubah perilaku login induk yang sudah berjalan.
-2. Tambahkan skema dan API Team di ruang lingkup terpisah.
-3. Tambahkan skema dan API Pemantau di ruang lingkup terpisah.
-4. Implementasikan sinkronisasi akun dari induk dengan retry/idempotensi dan audit.
-5. Implementasikan provisioning referensi DPT serta alur rekap Team ke Pemantau.
-6. Uji isolasi, hak akses, pencabutan sesi, dan kegagalan jaringan.
-7. Ajukan Pull Request untuk ditinjau. Tidak ada merge, perubahan secret produksi, pembuatan resource cloud, atau deployment tanpa persetujuan eksplisit pemilik.
+1. Fondasi Worker identitas dan D1 identitas telah ditambahkan secara aditif; login induk tidak diubah.
+2. Skema dan API Team terpisah telah ditambahkan, termasuk pembatasan TPS, masking NIK, dan penyimpanan pilihan simulasi.
+3. Skema dan API Pemantau terpisah telah ditambahkan dengan operasi baca saja.
+4. Outbox sinkronisasi akun dan dispatcher disiapkan; belum aktif sebelum proposal SQL dan Edge Function diterapkan.
+5. Publisher snapshot DPT/master TPS dan replikasi Team→Pemantau telah ditambahkan; belum dijalankan di produksi.
+6. CI memeriksa tipe Worker, kontrak, isolasi SQLite, dan build kedua APK. Uji perilaku aktif/nonaktif Android ditunda sesuai arahan.
+7. Setelah CI lulus, ajukan Pull Request untuk ditinjau. Tidak ada merge, perubahan secret produksi, pembuatan resource cloud, atau deployment tanpa persetujuan eksplisit pemilik.
 
 ## Kriteria penerimaan
 
