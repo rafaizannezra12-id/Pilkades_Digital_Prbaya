@@ -1,3 +1,4 @@
+import { normalize, appForRole, mapIdentityEvent, verifyEventSignature } from "./contract.ts";
 export interface Env {
   DB: D1Database;
   SUPABASE_URL: string;
@@ -11,7 +12,6 @@ type Account = {
   mode: string | null; wilayah: string | null; status: string;
 };
 
-const normalize = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const encoder = new TextEncoder();
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
 async function sha256(value: string) { return hex(await crypto.subtle.digest("SHA-256", encoder.encode(value))); }
@@ -42,11 +42,6 @@ async function verifyPassword(env: Env, id: string, password: string) {
   });
   if (!r.ok) throw new Error("identity_source_verification_failed");
   return (await r.json()) === true;
-}
-function appForRole(role: string): "team" | "monitor" | null {
-  if (role === "tim pemenangan") return "team";
-  if (["koordinator team pemenangan", "calon kepala desa", "admin pusat"].includes(role)) return "monitor";
-  return null;
 }
 async function syncAccount(env: Env, account: Account) {
   const previous = await env.DB.prepare("SELECT nama,username,peran,mode,wilayah,status FROM identity_accounts WHERE petugas_id=?")
@@ -109,12 +104,8 @@ export default {
       if (url.pathname === "/internal/account-sync") {
         const raw = await req.text();
         const supplied = req.headers.get("x-identity-signature") || "";
-        if (!/^[a-f0-9]{64}$/i.test(supplied)) return response(req, env, { error: "unauthorized" }, 401);
-        const key = await crypto.subtle.importKey("raw", encoder.encode(env.IDENTITY_EVENT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-        const signature = Uint8Array.from(supplied.match(/../g)!.map(x => parseInt(x, 16)));
-        const valid = await crypto.subtle.verify("HMAC", key, signature, encoder.encode(raw));
-        if (!valid) return response(req, env, { error: "unauthorized" }, 401);
-        const event = JSON.parse(raw) as { event_id?: string; type: string; account?: Account; petugas_id?: string };
+        if (!(await verifyEventSignature(raw, supplied, env.IDENTITY_EVENT_SECRET))) return response(req, env, { error: "unauthorized" }, 401);
+        const event = mapIdentityEvent(JSON.parse(raw));
         if (!event.event_id || event.event_id.length > 128) return response(req, env, { error: "event_id_required" }, 400);
         const seen = await env.DB.prepare("SELECT event_id FROM identity_events WHERE event_id=?").bind(event.event_id).first();
         if (seen) return response(req, env, { success: true, duplicate: true });
