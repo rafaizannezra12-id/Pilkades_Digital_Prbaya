@@ -36,6 +36,13 @@ Deno.serve(async (req: Request) => {
     return response({ error: "Server configuration incomplete" }, 500);
   }
 
+  // This function is deployed without gateway JWT verification because the
+  // Identity Worker invokes it on a schedule. Require the service-role bearer
+  // explicitly so arbitrary public callers cannot claim the private outbox.
+  if (req.headers.get("authorization") !== "Bearer " + serviceKey) {
+    return response({ error: "Unauthorized" }, 401);
+  }
+
   try {
     const db = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
