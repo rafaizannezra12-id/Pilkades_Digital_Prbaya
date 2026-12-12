@@ -339,6 +339,8 @@ class MainActivity : Activity() {
         root!!.addView(nav)
         setContentView(root)
         renderTab()
+        dptbRefreshHandler.removeCallbacks(dptbRefreshTask)
+        dptbRefreshHandler.postDelayed(dptbRefreshTask, 1500)
     }
 
     private fun renderTab() {
