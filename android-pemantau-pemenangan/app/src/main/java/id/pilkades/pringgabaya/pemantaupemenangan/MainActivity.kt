@@ -37,18 +37,18 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     // Resolve API hosts through encrypted DNS, bypassing incorrect DNS answers from some Wi-Fi routers.
     private val secureDns: Dns by lazy {
-        val bootstrapClient = OkHttpClient()
         val cloudflareBootstrap = object : Dns {
             override fun lookup(hostname: String): List<InetAddress> =
                 if (hostname.equals("cloudflare-dns.com", ignoreCase = true))
                     listOf(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("1.0.0.1"))
                 else throw UnknownHostException(hostname)
         }
-        val cloudflareDns = DnsOverHttps.Builder(
-            bootstrapClient,
-            "https://cloudflare-dns.com/dns-query".toHttpUrl()
-        )
-            .bootstrapDns(cloudflareBootstrap)
+        val cloudflareClient = OkHttpClient.Builder()
+            .dns(cloudflareBootstrap)
+            .build()
+        val cloudflareDns = DnsOverHttps.Builder()
+            .client(cloudflareClient)
+            .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
             .includeIPv6(false)
             .build()
 
@@ -58,11 +58,12 @@ class MainActivity : Activity() {
                     listOf(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("8.8.4.4"))
                 else throw UnknownHostException(hostname)
         }
-        val googleDns = DnsOverHttps.Builder(
-            bootstrapClient,
-            "https://dns.google/dns-query".toHttpUrl()
-        )
-            .bootstrapDns(googleBootstrap)
+        val googleClient = OkHttpClient.Builder()
+            .dns(googleBootstrap)
+            .build()
+        val googleDns = DnsOverHttps.Builder()
+            .client(googleClient)
+            .url("https://dns.google/dns-query".toHttpUrl())
             .includeIPv6(false)
             .build()
 
