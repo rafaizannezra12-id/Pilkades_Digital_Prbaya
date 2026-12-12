@@ -8,9 +8,9 @@ async function validSig(raw:string,sig:string,secret:string){if(!secret||!/^[a-f
 function cors(req:Request,env:Env){const origin=req.headers.get("Origin")||"";const allowed=(env.ALLOWED_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);const h=new Headers({"Vary":"Origin","Access-Control-Allow-Headers":"authorization,content-type,x-monitor-signature","Access-Control-Allow-Methods":"POST,OPTIONS"});if(allowed.includes(origin))h.set("Access-Control-Allow-Origin",origin);return h;}
 function reply(req:Request,env:Env,data:unknown,status=200){const h=cors(req,env);h.set("content-type","application/json; charset=utf-8");h.set("cache-control","no-store");const ray=req.headers.get("cf-ray");if(ray)h.set("x-cloudflare-ray",ray);return new Response(JSON.stringify(data),{status,headers:h});}
 async function readSession(req:Request,env:Env):Promise<Session|null>{
- const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"").trim();if(!token)return null;
+ const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();if(!token)return null;
  let r:Response;
- try{r=await fetch(env.IDENTITY_WORKER_URL.replace(/\\/$/,"")+"/v1/session/check",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({app:"monitor"})});}
+ try{r=await fetch(env.IDENTITY_WORKER_URL.replace(/\/$/,"")+"/v1/session/check",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({app:"monitor"})});}
  catch(error){console.error("monitor-identity-fetch-failed",error);throw new ApiFailure("identity_service_unreachable",502);}
  if(r.status===401||r.status===403)return null;
  if(!r.ok){console.error("monitor-identity-upstream-status",r.status);throw new ApiFailure("identity_service_rejected_request",502);}
