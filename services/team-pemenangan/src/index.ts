@@ -70,8 +70,8 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(body.complete){
     const swap:Statement[]=[
      env.DB.prepare("DELETE FROM team_choices WHERE record_key NOT IN (SELECT record_key FROM voter_import_staging WHERE batch_id=?)").bind(body.batch_id),
-     env.DB.prepare("DELETE FROM voters"),
-     env.DB.prepare("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) SELECT record_key,data_json,tps_id,?,unixepoch() FROM voter_import_staging WHERE batch_id=?").bind(body.batch_id,body.batch_id),
+     env.DB.prepare("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) SELECT record_key,data_json,tps_id,?,unixepoch() FROM voter_import_staging WHERE batch_id=? ON CONFLICT(record_key) DO UPDATE SET data_json=excluded.data_json,tps_id=excluded.tps_id,import_batch_id=excluded.import_batch_id,updated_at=unixepoch()").bind(body.batch_id,body.batch_id),
+     env.DB.prepare("DELETE FROM voters WHERE record_key NOT IN (SELECT record_key FROM voter_import_staging WHERE batch_id=?)").bind(body.batch_id),
      env.DB.prepare("DELETE FROM tps_reference"),
      env.DB.prepare("INSERT INTO tps_reference(tps_id,tps_number,tps_label) SELECT tps_id,tps_number,tps_label FROM tps_import_staging WHERE batch_id=?").bind(body.batch_id),
      env.DB.prepare("UPDATE team_choices SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key) WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)"),
