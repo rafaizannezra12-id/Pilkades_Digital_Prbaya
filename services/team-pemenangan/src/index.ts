@@ -75,7 +75,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
      env.DB.prepare("DELETE FROM tps_reference"),
      env.DB.prepare("INSERT INTO tps_reference(tps_id,tps_number,tps_label) SELECT tps_id,tps_number,tps_label FROM tps_import_staging WHERE batch_id=?").bind(body.batch_id),
      env.DB.prepare("UPDATE team_choices SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key) WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)"),
-     env.DB.prepare("UPDATE dataset_state SET ready=1,updated_at=unixepoch() WHERE dataset_key='dpt_aktif'"),
+     env.DB.prepare("INSERT INTO dataset_state(dataset_key,ready,updated_at) VALUES('dpt_aktif',1,unixepoch()) ON CONFLICT(dataset_key) DO UPDATE SET ready=1,updated_at=unixepoch()"),
      env.DB.prepare("DELETE FROM voter_import_staging WHERE batch_id=?").bind(body.batch_id),
      env.DB.prepare("DELETE FROM tps_import_staging WHERE batch_id=?").bind(body.batch_id),
      env.DB.prepare("UPDATE import_lock SET batch_id='',lease_until=0 WHERE dataset_key=? AND batch_id=?").bind("dpt_aktif",body.batch_id)
