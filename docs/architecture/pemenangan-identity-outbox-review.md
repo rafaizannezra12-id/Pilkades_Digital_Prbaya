@@ -12,15 +12,12 @@ This directory contains a **proposal only**. It is not applied to Supabase and d
 
 ## Important implementation notes before approval
 
-1. The current account-delete code deletes `petugas_kredensial` first and then `petugas`. The profile trigger must enqueue `account.delete` using `OLD.id`. Add and review that trigger before applying this proposal.
-2. The identity Worker event handler must accept the exact payload shape emitted here. Confirm its `account.upsert` parser maps `petugas_id` to its internal `petugasId` and copies only the approved profile fields. Confirm it accepts `account.password_changed` and `account.delete`.
-3. Add a delete trigger:
-   - `AFTER DELETE ON public.petugas`
-   - enqueue event type `account.delete`, `petugas_id = OLD.id`, payload `{"petugas_id": OLD.id}`.
-4. Set Edge Function secrets only after the user approves resource provisioning: `IDENTITY_WORKER_URL`, `IDENTITY_EVENT_SECRET`. Existing Supabase service-role key is server-side only.
-5. Invoke dispatcher using a trusted server-side scheduler with service-role authorization. Do not call it from browser/mobile clients.
-6. Configure the dispatcher with JWT verification enabled. Restrict invocation to the scheduler/authorized backend; do not expose a public unauthenticated trigger.
-7. Verify retry, duplicate delivery, account deletion, status disable, role/scope change, and password change in a non-production test environment before production approval.
+1. The proposal now includes the `AFTER DELETE ON public.petugas` trigger and uses the dedicated `pemenangan_private` schema to avoid changing privileges on a generic `private` schema.
+2. The identity Worker maps `payload.petugas_id` into its internal account `id` field and accepts `account.password_changed` and `account.delete` events.
+3. Set Edge Function secrets only after explicit approval: `IDENTITY_WORKER_URL` and `IDENTITY_EVENT_SECRET`. Keep the Supabase service-role key server-side only.
+4. Invoke the dispatcher only from the trusted Identity Worker scheduler using server-side service-role authorization; do not call it from browser/mobile clients.
+5. Keep Edge Function JWT verification enabled. Do not expose an unauthenticated public trigger.
+6. Verify retry, duplicate delivery, account deletion, status disable, role/scope change, and password change in a non-production test environment before production approval.
 
 ## Files
 
