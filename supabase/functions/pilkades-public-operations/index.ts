@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { verifyPetugasToken } from "../_shared/petugas-token.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,10 +16,6 @@ function reply(data: unknown, status = 200) {
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
-async function sha256(value: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -31,17 +28,13 @@ Deno.serve(async (req: Request) => {
     if (!url || !serviceKey) return reply({ error: "Konfigurasi server belum lengkap." }, 500);
 
     const bearer = req.headers.get("Authorization") || "";
-    const token = bearer.replace(/^Bearer\s+/i, "").trim();
-    if (token.length < 32 || token.length > 512) return reply({ error: "Sesi petugas diperlukan." }, 401);
+    const token = bearer.replace(/^Bearer\\s+/i, "").trim();
+    const identity = await verifyPetugasToken(token, serviceKey);
+    if (!identity) return reply({ error: "Token login tidak valid atau telah kedaluwarsa. Silakan login kembali." }, 401);
 
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: session, error: sessionError } = await db.from("petugas_sesi")
-      .select("petugas_id").eq("token_hash", await sha256(token))
-      .gt("berlaku_sampai", new Date().toISOString()).maybeSingle();
-    if (sessionError || !session) return reply({ error: "Sesi tidak valid atau telah berakhir." }, 401);
-
     const { data: caller, error: callerError } = await db.from("petugas")
-      .select("id,nama,peran,mode,wilayah,status").eq("id", session.petugas_id).maybeSingle();
+      .select("id,nama,peran,mode,wilayah,status").eq("id", identity.sub).maybeSingle();
     if (callerError || !caller || String(caller.status || "").toLowerCase() !== "aktif") {
       return reply({ error: "Akun petugas tidak aktif." }, 401);
     }
@@ -73,11 +66,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const action = String(body.action || "");
-    if (action === "logout") {
-      const { error } = await db.from("petugas_sesi").delete().eq("token_hash", await sha256(token));
-      if (error) return reply({ error: "Gagal mengakhiri sesi petugas." }, 500);
-      return reply({ logged_out: true });
-    }
+    if (action === "logout") return reply({ logged_out: true });
 
     if (action === "dpt_list") {
       const limit = Math.min(500, Math.max(1, Number(body.limit || 500)));
