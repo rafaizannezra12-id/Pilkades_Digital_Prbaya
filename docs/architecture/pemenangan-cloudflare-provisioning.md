@@ -88,6 +88,18 @@ Setelah review dan persetujuan eksplisit:
 
 Worker Identity kemudian menjalankan dispatcher outbox setiap menit. Perubahan akun tetap berasal dari Kelola Akun Petugas pada aplikasi induk.
 
+### Deployment Edge Functions dispatcher
+
+Gunakan workflow **Deploy Pemenangan Supabase Dispatchers** secara manual dari branch `main`. Pilih hanya function yang sudah siap. Workflow ini hanya deploy kode; tidak menerapkan SQL, tidak mengimpor data, dan tidak mengaktifkan cron.
+
+Sebelum deploy:
+- Untuk Identity, pastikan SQL outbox sudah direview dan diterapkan secara terpisah. Edge Function `pemenangan-identity-dispatch` memeriksa header Authorization yang harus sama dengan service-role bearer yang dikirim Worker Identity saat cron berjalan.
+- Untuk Team, pastikan secret Edge Function `TEAM_WORKER_URL`, `TEAM_IMPORT_SECRET`, dan `TEAM_IMPORT_TRIGGER_SECRET` sudah diatur.
+- Untuk Identity, pastikan secret Edge Function `IDENTITY_WORKER_URL` dan `IDENTITY_EVENT_SECRET` sudah diatur.
+- `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` disediakan otomatis oleh Supabase untuk Edge Functions.
+
+Rahasia disimpan melalui **Supabase Dashboard → Edge Functions → Secrets** atau perintah `supabase secrets set`; jangan simpan nilainya di GitHub source, APK, atau chat.
+
 ## 5. Impor awal DPT dan master TPS
 
 1. Set secret Supabase untuk Edge Function publisher: `TEAM_WORKER_URL`, `TEAM_IMPORT_SECRET`, dan `TEAM_IMPORT_TRIGGER_SECRET`.
