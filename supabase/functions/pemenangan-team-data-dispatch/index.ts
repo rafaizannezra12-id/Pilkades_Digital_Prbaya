@@ -23,12 +23,12 @@ async function sign(raw: string, secret: string) {
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
-  const triggerSecret = Deno.env.get("TEAM_IMPORT_TRIGGER_SECRET") ?? "";
-  const supplied = req.headers.get("x-team-import-trigger") ?? "";
-  if (!triggerSecret || supplied !== triggerSecret) return json({ error: "unauthorized" }, 401);
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceKey || req.headers.get("authorization") !== "Bearer " + serviceKey) {
+    return json({ error: "unauthorized" }, 401);
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const teamWorkerUrl = Deno.env.get("TEAM_WORKER_URL")?.replace(/\/$/, "");
   const importSecret = Deno.env.get("TEAM_IMPORT_SECRET");
   if (!supabaseUrl || !serviceKey || !teamWorkerUrl || !importSecret) {

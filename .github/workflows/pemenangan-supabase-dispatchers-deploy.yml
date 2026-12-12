@@ -39,9 +39,41 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          PILKADES_IDENTITY_EVENT_SECRET: ${{ secrets.PILKADES_IDENTITY_EVENT_SECRET }}
+          PILKADES_TEAM_IMPORT_SECRET: ${{ secrets.PILKADES_TEAM_IMPORT_SECRET }}
         run: |
+          set -euo pipefail
           test -n "$SUPABASE_ACCESS_TOKEN" || (echo "::error::Secret SUPABASE_ACCESS_TOKEN belum diatur"; exit 1)
           test -n "$SUPABASE_PROJECT_ID" || (echo "::error::Secret SUPABASE_PROJECT_ID belum diatur"; exit 1)
+          if [[ "${{ inputs.deploy_identity_dispatch }}" == "true" ]]; then
+            test -n "$PILKADES_IDENTITY_EVENT_SECRET" || (echo "::error::PILKADES_IDENTITY_EVENT_SECRET belum tersedia di environment supabase-production"; exit 1)
+            (( ${#PILKADES_IDENTITY_EVENT_SECRET} >= 32 )) || (echo "::error::PILKADES_IDENTITY_EVENT_SECRET terlalu pendek"; exit 1)
+          fi
+          if [[ "${{ inputs.deploy_team_data_dispatch }}" == "true" ]]; then
+            test -n "$PILKADES_TEAM_IMPORT_SECRET" || (echo "::error::PILKADES_TEAM_IMPORT_SECRET belum tersedia di environment supabase-production"; exit 1)
+            (( ${#PILKADES_TEAM_IMPORT_SECRET} >= 32 )) || (echo "::error::PILKADES_TEAM_IMPORT_SECRET terlalu pendek"; exit 1)
+          fi
+
+      - name: Configure Pemenangan Edge Function secrets
+        if: ${{ inputs.deploy_identity_dispatch || inputs.deploy_team_data_dispatch }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          PILKADES_IDENTITY_EVENT_SECRET: ${{ secrets.PILKADES_IDENTITY_EVENT_SECRET }}
+          PILKADES_TEAM_IMPORT_SECRET: ${{ secrets.PILKADES_TEAM_IMPORT_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "${{ inputs.deploy_identity_dispatch }}" == "true" ]]; then
+            args+=( "IDENTITY_WORKER_URL=https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev" )
+            args+=( "IDENTITY_EVENT_SECRET=$PILKADES_IDENTITY_EVENT_SECRET" )
+          fi
+          if [[ "${{ inputs.deploy_team_data_dispatch }}" == "true" ]]; then
+            args+=( "TEAM_WORKER_URL=https://pilkades-team-pemenangan-api.rafaizannezra12.workers.dev" )
+            args+=( "TEAM_IMPORT_SECRET=$PILKADES_TEAM_IMPORT_SECRET" )
+          fi
+          supabase secrets set "${args[@]}" --project-ref "$SUPABASE_PROJECT_ID"
 
       - name: Deploy identity outbox dispatcher
         if: ${{ inputs.deploy_identity_dispatch }}

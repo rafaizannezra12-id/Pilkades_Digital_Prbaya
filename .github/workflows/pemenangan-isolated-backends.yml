@@ -11,6 +11,7 @@ on:
       - "supabase/functions/pemenangan-team-data-dispatch/**"
       - "supabase/functions/_shared/**"
       - ".github/workflows/pemenangan-isolated-backends.yml"
+      - ".github/workflows/pemenangan-supabase-dispatchers-deploy.yml"
   pull_request:
     paths:
       - "services/**"
@@ -19,6 +20,7 @@ on:
       - "supabase/functions/pemenangan-team-data-dispatch/**"
       - "supabase/functions/_shared/**"
       - ".github/workflows/pemenangan-isolated-backends.yml"
+      - ".github/workflows/pemenangan-supabase-dispatchers-deploy.yml"
   workflow_dispatch:
 
 concurrency:
