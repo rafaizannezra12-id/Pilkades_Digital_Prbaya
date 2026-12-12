@@ -416,7 +416,7 @@ class MainActivity : Activity() {
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 io.execute {
                     try {
-                        post(DATA_URL, JSONObject().put("action", "dptb_submit").put("data", values), token)
+                        post(DATA_URL, JSONObject().put("action", "dptb_submit").put("dataset", "dptb_pengajuan").put("data", values), token)
                         runOnUiThread { dialog.dismiss(); toast("Pengajuan DPTb berhasil dikirim ke Admin.") }
                     } catch (e: Exception) {
                         runOnUiThread { dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true; toast(e.message ?: "Pengajuan gagal dikirim.") }

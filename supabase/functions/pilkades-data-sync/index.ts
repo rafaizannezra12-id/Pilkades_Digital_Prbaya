@@ -261,7 +261,7 @@ Deno.serve(async (req: Request) => {
     // tidak pernah dipakai sebagai sumber otorisasi.
     let assignedTpsId: string | null = null;
     if (isKpps) {
-      if (!new Set(["daftar_tps", "dpt_aktif", "dptb", "quick_count", "dpt_koreksi", "data_calon"]).has(dataset)) {
+      if (!new Set(["daftar_tps", "dpt_aktif", "dptb", "dptb_pengajuan", "quick_count", "dpt_koreksi", "data_calon"]).has(dataset)) {
         return reply({ error: "Dataset ini tidak dapat diakses oleh akun KPPS." }, 403);
       }
       const match = String(caller.wilayah || "").trim().match(/^TPS\s*0*(\d+)$/i);
