@@ -3178,8 +3178,10 @@ async function dptKirimKoreksi(){
 async function dptProsesPersetujuan(koreksiId,terima){
   const list=dptAmbilKoreksi();
   const k=list.find(x=>x.id===koreksiId);
-  if(!k || k.status!=='Menunggu Persetujuan' || k._sedangDiproses)return;
-  k._sedangDiproses=true;
+  const processing=window.__dptKoreksiProcessing||(window.__dptKoreksiProcessing=new Set());
+  const hidden=window.__dptKoreksiOptimisticHidden||(window.__dptKoreksiOptimisticHidden=new Set());
+  if(!k || k.status!=='Menunggu Persetujuan' || processing.has(String(koreksiId)))return;
+  processing.add(String(koreksiId));
   const statusSebelumnya=k.status;
   const keputusanOleh=
     document.getElementById('username')?.textContent ||
@@ -3187,21 +3189,24 @@ async function dptProsesPersetujuan(koreksiId,terima){
   k.status=terima?'Disetujui':'Ditolak';
   k.disetujuiOleh=keputusanOleh;
   k.waktuKeputusan=new Date().toISOString();
+  hidden.add(String(koreksiId));
   render();
   try{
     await dptSimpanKoreksi(list);
+    hidden.delete(String(koreksiId));
     toast(terima
       ? 'Koreksi disetujui. Dropdown absensi KPPS telah dibuka kembali.'
       : 'Usulan koreksi ditolak.'
     );
+    render();
   }catch(error){
-    k.status=statusSebelumnya;
-    delete k.disetujuiOleh;
-    delete k.waktuKeputusan;
-    delete k._sedangDiproses;
+    hidden.delete(String(koreksiId));
+    processing.delete(String(koreksiId));
     render();
     alert('Keputusan koreksi gagal disimpan. '+(error&&error.message?error.message:''));
+    return;
   }
+  processing.delete(String(koreksiId));
 }
 function dptDownloadFormatDPT(){
   try{
@@ -3725,7 +3730,7 @@ function tampilkanHalamanDaftarDPT(){
     tpsId:'',
     page:0,
     pageSize:50
-  };const pending=dptAmbilKoreksi().filter(x=>x.status==='Menunggu Persetujuan');
+  };const pending=dptAmbilKoreksi().filter(x=>x.status==='Menunggu Persetujuan'&&!(window.__dptKoreksiOptimisticHidden&&window.__dptKoreksiOptimisticHidden.has(String(x.id))));
   const totalTPS=new Set(data.map(x=>String(x.tpsId))).size;
   const totalLaki=data.filter(x=>String(x.jenisKelamin||'').trim().toUpperCase()==='L').length;
   const totalPerempuan=data.filter(x=>String(x.jenisKelamin||'').trim().toUpperCase()==='P').length;
@@ -5774,7 +5779,7 @@ else if(p==='Notifikasi'){
  loadDptData();
  body=info('Pusat notifikasi','Pemberitahuan mengenai TPS offline, sinkronisasi tertunda, kelengkapan dokumen, data yang perlu diperiksa, dan persetujuan yang menunggu tindakan.')+
  panel('Notifikasi Terbaru',table(['Waktu','Kategori','Sumber','Pesan','Prioritas','Status'],[['08:15','Koneksi','TPS 004','Perangkat TPS tidak terhubung',status('Tinggi','bad'),status('Baru')],['08:12','Sinkronisasi','TPS 003','Sinkronisasi masih berlangsung',status('Sedang'),status('Baru')],['08:02','Dokumen','TPS 002','Dokumen laporan menunggu pemeriksaan',status('Sedang'),status('Dibaca','ok')],['07:50','Sistem','Server','Pemeriksaan koneksi server berhasil',status('Info','ok'),status('Dibaca','ok')]]))+
- panel('Persetujuan Koreksi DPT',`<div class="tablewrap"><table><thead><tr><th>Waktu</th><th>No. TPS</th><th>NIK</th><th>Nama</th><th>Pengaju</th><th>Aksi</th></tr></thead><tbody>${dptAmbilKoreksi().filter(x=>x.status==='Menunggu Persetujuan').map(k=>{const r=(daftarDptData||[]).find(x=>String(x.id)===String(k.dptId))||{};return `<tr><td>${dptEscape(k.waktu?new Date(k.waktu).toLocaleString('id-ID'):'—')}</td><td>${dptEscape(dptLabelTps(k.tpsId))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td><td>${dptEscape(k.pengaju)}</td><td><button class="btn soft" onclick="dptLihatUsulan('${k.id}')">Periksa</button> <button class="btn primary" onclick="dptProsesPersetujuan('${k.id}',true)">Setujui</button> <button class="btn" onclick="dptProsesPersetujuan('${k.id}',false)">Tolak</button></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center">Tidak ada usulan yang menunggu persetujuan.</td></tr>'}</tbody></table></div><div id="dptUsulanDetail"></div>`);
+ panel('Persetujuan Koreksi DPT',`<div class="tablewrap"><table><thead><tr><th>Waktu</th><th>No. TPS</th><th>NIK</th><th>Nama</th><th>Pengaju</th><th>Aksi</th></tr></thead><tbody>${dptAmbilKoreksi().filter(x=>x.status==='Menunggu Persetujuan'&&!(window.__dptKoreksiOptimisticHidden&&window.__dptKoreksiOptimisticHidden.has(String(x.id)))).map(k=>{const r=(daftarDptData||[]).find(x=>String(x.id)===String(k.dptId))||{};return `<tr><td>${dptEscape(k.waktu?new Date(k.waktu).toLocaleString('id-ID'):'—')}</td><td>${dptEscape(dptLabelTps(k.tpsId))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td><td>${dptEscape(k.pengaju)}</td><td><button class="btn soft" onclick="dptLihatUsulan('${k.id}')">Periksa</button> <button class="btn primary" onclick="dptProsesPersetujuan('${k.id}',true)">Setujui</button> <button class="btn" onclick="dptProsesPersetujuan('${k.id}',false)">Tolak</button></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center">Tidak ada usulan yang menunggu persetujuan.</td></tr>'}</tbody></table></div><div id="dptUsulanDetail"></div>`);
 }
 else if(p==='Pengguna & Hak Akses'){
  buttons=action('Tambah Pengguna');
