@@ -12,6 +12,7 @@ on:
     paths:
       - "supabase/proposals/pemenangan-identity-outbox.sql"
       - "supabase/proposals/tests/**"
+      - "supabase/functions/pemenangan-identity-dispatch/**"
       - ".github/workflows/pemenangan-identity-outbox-sql.yml"
   workflow_dispatch:
 
