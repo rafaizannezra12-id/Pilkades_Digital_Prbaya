@@ -122,6 +122,7 @@ class MainActivity : Activity() {
         header.addView(label("APLIKASI TEAM PEMENANGAN",18f,Color.WHITE,true))
         header.addView(label(user.optString("nama","Tim Pemenangan"),12f,0xFFE0E9F8.toInt()))
         header.addView(label("PENUGASAN: ${user.optString("wilayah","Belum ditetapkan")}",11f,0xFFB9D2FF.toInt(),true))
+        header.addView(btn("Keluar",RED){logout()},LinearLayout.LayoutParams(-1,dp(42)).apply{topMargin=dp(10)})
         root.addView(header)
         val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(14),dp(14),dp(14))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -130,6 +131,14 @@ class MainActivity : Activity() {
             nav.addView(TextView(this).apply{text=t;gravity=Gravity.CENTER;textSize=12f;setTextColor(if(tab==k)BLUE else MUTED);setPadding(dp(4),dp(14),dp(4),dp(14));setOnClickListener{tab=k;render()}},LinearLayout.LayoutParams(0,dp(54),1f))
         }
         root.addView(nav);setContentView(root);render()
+    }
+    private fun logout(){
+        getSharedPreferences("team_pemenangan",MODE_PRIVATE).edit().clear().apply()
+        token=""
+        user=JSONObject()
+        voters.clear();choices.clear();versions.clear()
+        filter="Semua Calon";query="";tab="home"
+        login("Anda telah keluar. Silakan login kembali.")
     }
     private fun render(){body.removeAllViews();when(tab){"home"->home(); "pendataan"->pendataan();else->hasil()}}
     private fun home(){
