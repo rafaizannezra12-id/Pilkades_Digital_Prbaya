@@ -14,6 +14,7 @@ export interface Env {
   SUPABASE_SERVICE_ROLE_KEY: string;
   IDENTITY_EVENT_SECRET: string;
   ALLOWED_ORIGINS?: string;
+  IDENTITY_DISPATCH_ENABLED?: string;
 }
 
 type Account = {
@@ -144,5 +145,18 @@ export default {
       console.error("identity-bridge", error);
       return response(req, env, { error: "internal_error" }, 500);
     }
+  },
+  scheduled(_controller: { scheduledTime: number; cron: string }, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }) {
+    if (env.IDENTITY_DISPATCH_ENABLED !== "true" || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
+    const endpoint = env.SUPABASE_URL.replace(/\\/$/, "") + "/functions/v1/pemenangan-identity-dispatch";
+    ctx.waitUntil(fetch(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+      },
+    }).then(async (r) => {
+      if (!r.ok) console.error("identity outbox dispatch returned HTTP", r.status);
+    }).catch((error) => console.error("identity outbox dispatch failed", error)));
   },
 };
