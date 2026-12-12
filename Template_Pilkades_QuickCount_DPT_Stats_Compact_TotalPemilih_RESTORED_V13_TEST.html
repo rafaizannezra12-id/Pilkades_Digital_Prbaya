@@ -9615,13 +9615,14 @@ async function handlePageSave(pageKey, shouldClose){
   let cloudLoading = false;
   function normalizeAcc(a, idx) {
     const peran = a.peran || ((a.mode === "kpps") ? "Ketua KPPS" : "Administrator Panitia");
-    const isTps = (a.mode === "kpps") || /kpps|tps/i.test(peran);
+    const isTeamPemenangan = String(a.mode || "").toLowerCase() === "team-pemenangan" || /tim pemenangan/i.test(peran);
+    const isTps = !isTeamPemenangan && ((a.mode === "kpps") || /kpps|tps/i.test(peran));
     return {
       id: a.id || ("PTG-" + String(idx + 1).padStart(3, "0")),
       nama: String(a.nama || a.username || "Petugas").trim(),
       username: String(a.username || "").trim(),
       peran: peran,
-      mode: isTps ? "kpps" : "office",
+      mode: isTeamPemenangan ? "team-pemenangan" : (isTps ? "kpps" : "office"),
       wilayah: String(a.wilayah || (isTps ? "TPS 001" : "Admin")).trim(),
       kontak: String(a.kontak || "").trim(),
       status: (a.status === "Nonaktif") ? "Nonaktif" : "Aktif"
@@ -9690,8 +9691,9 @@ async function handlePageSave(pageKey, shouldClose){
   function applySessionAndEnter(acc, roleVal, form) {
     const rLower = String(roleVal || "").toLowerCase();
     const pLower = String(acc.peran || "").toLowerCase();
-    const isTps = rLower === "kpps" || rLower.indexOf("tps") !== -1 || acc.mode === "kpps" || (/kpps|tps/i.test(pLower) && rLower !== "office");
-    const targetMode = isTps ? "kpps" : "office";
+    const isTeamPemenangan = rLower === "team-pemenangan" || /tim pemenangan/i.test(pLower) || String(acc.mode || "").toLowerCase() === "team-pemenangan";
+    const isTps = !isTeamPemenangan && (rLower === "kpps" || rLower.indexOf("tps") !== -1 || acc.mode === "kpps" || (/kpps|tps/i.test(pLower) && rLower !== "office"));
+    const targetMode = isTeamPemenangan ? "team-pemenangan" : (isTps ? "kpps" : "office");
     try {
       localStorage.setItem("pilkades_active_user", JSON.stringify(acc));
       localStorage.setItem("pilkades_session_user", JSON.stringify(acc));
@@ -9748,9 +9750,11 @@ async function handlePageSave(pageKey, shouldClose){
       }
       sessionStorage.setItem("pilkades_session_token", hasilLogin.token);
       const profil = hasilLogin.petugas;
+      const profilMode = String(profil.mode || "").toLowerCase();
+      const profilPeran = String(profil.peran || "");
       const akun = Object.assign({}, profil, {
-        mode: String(profil.mode || "").toLowerCase() === "kpps" ||
-          /kpps|quick count|petugas tps/i.test(String(profil.peran || "")) ? "kpps" : "office"
+        mode: profilMode === "team-pemenangan" || /tim pemenangan/i.test(profilPeran) ? "team-pemenangan" :
+          (profilMode === "kpps" || /kpps|quick count|petugas tps/i.test(profilPeran) ? "kpps" : "office")
       });
       if (errBox) errBox.style.display = "none";
       applySessionAndEnter(akun, akun.mode, form);
@@ -9812,7 +9816,7 @@ async function handlePageSave(pageKey, shouldClose){
       const tpsCnt = list.filter(function (a) { return /^TPS\b/i.test(a.wilayah) || a.mode === "kpps"; }).length;
       const nonaktifCnt = list.length - aktifCnt;
       const ed = flt.editId ? (list.find(function (a) { return a.id === flt.editId; }) || null) : null;
-      const peranList = ["Admin Pusat","Admin","Petugas KPPS","Calon Kepala Desa","Pemantau"];
+      const peranList = ["Admin Pusat","Admin","Petugas KPPS","Calon Kepala Desa","Pemantau","Tim Pemenangan"];
       const daftarTpsAkun = monitoringDaftarTps();
       const bodyRows = rows.length ? rows.map(function (a, i) {
         const stStyle = a.status === "Aktif" ? "background:#dcfce7;color:#166534;border:1px solid #86efac;" : "background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;";
@@ -9961,13 +9965,14 @@ async function handlePageSave(pageKey, shouldClose){
       const oldItem = flt.editId ? list.find(function (a) { return a.id === flt.editId; }) : null;
       const passVal = (((document.getElementById("fPass") && document.getElementById("fPass").value) || "")).trim();
       const peranVal = (document.getElementById("fPeran") && document.getElementById("fPeran").value) || "Admin";
-      const isKppsAccount = /kpps|quick count/i.test(peranVal);
+      const isTeamPemenangan = /tim pemenangan/i.test(peranVal);
+      const isKppsAccount = !isTeamPemenangan && /kpps|quick count/i.test(peranVal);
       const wilVal = isKppsAccount ? (((document.getElementById("fWilTps") && document.getElementById("fWilTps").value) || "")).trim() : (((document.getElementById("fWil") && document.getElementById("fWil").value) || "TPS 001")).trim();
       if (isKppsAccount && !wilVal) { alert("Pilih TPS penugasan akun KPPS."); b.disabled = false; return; }
       if (!oldItem && !passVal) { alert("Password wajib diisi untuk akun baru."); b.disabled = false; return; }
       if (passVal && passVal.length < 6) { alert("Password minimal 6 karakter."); b.disabled = false; return; }
       const isCalonAccount = /calon|pemantau/i.test(peranVal);
-      const item = { id: flt.editId || "", nama: nama, username: username, password: passVal, peran: peranVal, mode: isKppsAccount ? "kpps" : (isCalonAccount ? "calon" : "office"), wilayah: wilVal, kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(), status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif" };
+      const item = { id: flt.editId || "", nama: nama, username: username, password: passVal, peran: peranVal, mode: isTeamPemenangan ? "team-pemenangan" : (isKppsAccount ? "kpps" : (isCalonAccount ? "calon" : "office")), wilayah: wilVal, kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(), status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif" };
       try { await akunCloud("save", { petugas: item }); await akunMuatDariServer(); flt.editId = null; window.__ptgEditPassword = ""; window.__ptgFormOpen = false; infoMsg = "Akun @" + item.username + " berhasil disimpan ke database dengan mode " + item.mode.toUpperCase() + "."; }
       catch(err) { infoMsg = "Gagal menyimpan akun: " + err.message; }
       drawKelolaAkun(); return;
