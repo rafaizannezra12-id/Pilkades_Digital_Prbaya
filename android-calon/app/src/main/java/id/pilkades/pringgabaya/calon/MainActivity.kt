@@ -4,6 +4,8 @@ import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -53,6 +55,8 @@ class MainActivity : Activity() {
     private var detailQuery = ""
     private var query = ""
     private var attendanceStatus = "Semua"
+    private val attendanceSearchHandler = Handler(Looper.getMainLooper())
+    private var attendanceSearchTask: Runnable? = null
     private var statusRealtime = "Menghubungkan..."
     private var busy = false
     private var lastLoad = 0L
@@ -422,7 +426,15 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int) {}
                 override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int) {
                     query = s?.toString().orEmpty()
-                    attendanceRows(v)
+                    attendanceSearchTask?.let { attendanceSearchHandler.removeCallbacks(it) }
+                    val task = Runnable {
+                        attendanceSearchTask = null
+                        attendanceRows(v)
+                    }
+                    attendanceSearchTask = task
+                    // Tunggu jeda singkat setelah input terakhir agar daftar tidak dibangun ulang
+                    // pada setiap karakter yang diketik atau dihapus.
+                    attendanceSearchHandler.postDelayed(task, 140L)
                 }
                 override fun afterTextChanged(s:android.text.Editable?) {}
             })
@@ -528,5 +540,5 @@ class MainActivity : Activity() {
             loginScreen()
         }
     }
-    override fun onDestroy(){super.onDestroy();scope.cancel();io.shutdownNow()}
+    override fun onDestroy(){attendanceSearchTask?.let { attendanceSearchHandler.removeCallbacks(it) }; super.onDestroy();scope.cancel();io.shutdownNow()}
 }
