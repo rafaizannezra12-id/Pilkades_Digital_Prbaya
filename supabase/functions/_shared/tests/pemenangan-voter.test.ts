@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { maskNik, minimalVoter } from "../pemenangan-voter.ts";
+import { maskNik, minimalTps, minimalVoter } from "../pemenangan-voter.ts";
 
 Deno.test("masks NIK before the snapshot leaves the parent Edge Function", () => {
   assertEquals(maskNik("5201010101011234"), "5201********1234");
@@ -22,4 +22,17 @@ Deno.test("snapshot payload contains only minimum voter fields", () => {
   assertEquals(row.tpsLabel, "TPS 001");
   assertEquals("tanggalLahir" in row, false);
   assertEquals("nomorTelepon" in row, false);
+});
+
+Deno.test("TPS label is derived from authoritative number, not stale source label", () => {
+  assertEquals(
+    minimalTps({ id: "TPS-ID-001", nomor: "TPS 001", label: "TPS 002" }, "record-1"),
+    { tps_id: "TPS-ID-001", tps_number: 1, tps_label: "TPS 001" },
+  );
+});
+
+Deno.test("TPS master row without a valid number is rejected", () => {
+  let threw = false;
+  try { minimalTps({ id: "TPS-ID-001", nomor: "unknown" }, "record-1"); } catch { threw = true; }
+  assertEquals(threw, true);
 });
