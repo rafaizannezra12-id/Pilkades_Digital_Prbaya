@@ -7,10 +7,10 @@ const corsHeaders = {
 };
 const DATASETS = new Set([
   "dps", "hasil_pendataan", "dpt_aktif", "dpt_arsip", "dpt_riwayat",
-  "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count", "app_config", "dpt_koreksi",
+  "dpt_jurnal", "dptb", "daftar_tps", "penugasan_petugas", "data_calon", "quick_count", "app_config", "dpt_koreksi", "dptb_pengajuan",
 ]);
 // Harus sama persis dengan nilai peran di tabel petugas. Tidak memakai includes().
-const ALLOWED_ROLES = new Set(["admin pusat", "admin"]);
+const ALLOWED_ROLES = new Set(["admin pusat", "admin", "admin kantor", "admin panitia", "administrator panitia"]);
 const LIMITED_ROLES = new Set(["calon kepala desa", "pemantau"]);
 const LIMITED_ROLE_DATASETS = new Set(["daftar_tps", "dpt_aktif", "dptb", "data_calon", "quick_count", "dpt_koreksi"]);
 const LIMITED_ROLE_WRITE_DATASETS = new Set(["dptb", "quick_count", "dpt_koreksi"]);
@@ -283,6 +283,42 @@ Deno.serve(async (req: Request) => {
       if (!assignedTpsId) return reply({ error: "ID TPS pusat tidak valid." }, 403);
     }
 
+    // Pengajuan DPTb hanya dari KPPS; TPS ditentukan dari penugasan server.
+    if (action === "dptb_submit") {
+      if (!isKpps || !assignedTpsId) return reply({ error: "Pengajuan DPTb hanya dapat dikirim oleh akun KPPS dengan TPS valid." }, 403);
+      const input = isObject(body.data) ? body.data : null;
+      if (!input) return reply({ error: "Data formulir DPTb tidak valid." }, 400);
+      const nik = String(input.nik || "").replace(/\D/g, "");
+      const nama = String(input.nama || "").trim();
+      if (!/^\d{16}$/.test(nik) || !nama) return reply({ error: "NIK harus 16 digit dan nama wajib diisi." }, 400);
+      for (const key of ["dpt_aktif", "dptb", "dptb_pengajuan"]) {
+        const matchData = key === "dptb_pengajuan" ? { nik, statusPersetujuan: "Menunggu Persetujuan" } : { nik };
+        const { data: found, error: findError } = await db.from("pilkades_operational_data").select("record_key").eq("dataset_key", key).eq("is_deleted", false).contains("data", matchData).limit(1);
+        if (findError) return reply({ error: "Gagal memeriksa duplikasi NIK." }, 500);
+        if ((found || []).length) return reply({ error: "NIK sudah tercatat pada DPT, DPTb, atau pengajuan lain." }, 409);
+      }
+      const requestKey = "DPTB-" + crypto.randomUUID().toUpperCase();
+      const requestData = { ...input, id: requestKey, jenisData: "DPTb", tpsId: assignedTpsId, nik, nama, statusPersetujuan: "Menunggu Persetujuan", diajukanOleh: caller.id, namaPengaju: caller.nama, waktuDibuat: new Date().toISOString() };
+      const saved = await db.rpc("pilkades_sync_write", { p_dataset: "dptb_pengajuan", p_actor: caller.id, p_records: [{ record_key: requestKey, expected_version: 0, data: requestData }], p_action: "upsert" });
+      if (saved.error) { console.error("DPTb submit:", saved.error.message); return reply({ error: "Pengajuan DPTb gagal disimpan." }, 500); }
+      return reply({ submitted: true, request_key: requestKey, status: "Menunggu Persetujuan" });
+    }
+    if (action === "dptb_pending_list") {
+      if (!isAdminPanitia) return reply({ error: "Daftar pengajuan DPTb hanya dapat diakses Admin Panitia." }, 403);
+      const { data: requests, error: requestError } = await db.from("pilkades_operational_data").select("record_key,data,version,updated_at").eq("dataset_key", "dptb_pengajuan").eq("is_deleted", false).order("updated_at", { ascending: false }).limit(300);
+      if (requestError) return reply({ error: "Gagal memuat antrean pengajuan DPTb." }, 500);
+      return reply({ records: requests || [] });
+    }
+    if (action === "dptb_review") {
+      if (!isAdminPanitia) return reply({ error: "Persetujuan DPTb hanya dapat dilakukan Admin Panitia." }, 403);
+      const requestKey = String(body.request_key || "").trim();
+      const approved = body.approved === true;
+      const note = String(body.note || "").trim().slice(0, 500);
+      if (!requestKey || requestKey.length > 300) return reply({ error: "ID pengajuan tidak valid." }, 400);
+      const { data: decision, error: decisionError } = await db.rpc("pilkades_dptb_review", { p_request_key: requestKey, p_actor: caller.id, p_approved: approved, p_note: note });
+      if (decisionError) { console.error("DPTb review:", decisionError.message); return reply({ error: decisionError.message.includes("sudah diproses") ? decisionError.message : "Keputusan DPTb gagal disimpan." }, 409); }
+      return reply(decision);
+    }
     if (action === "list") {
       const limit = Number(body.limit ?? 200);
       const offset = Number(body.offset ?? 0);
@@ -328,7 +364,8 @@ Deno.serve(async (req: Request) => {
       if (isCalon && (!LIMITED_ROLE_WRITE_DATASETS.has(dataset) || action === "delete")) {
         return reply({ error: "Akun Calon Kepala Desa dan Pemantau hanya dapat melakukan perubahan operasional yang diizinkan; penghapusan dan perubahan master tidak diperbolehkan." }, 403);
       }
-      if (isKpps && (dataset === "daftar_tps" || dataset === "data_calon")) return reply({ error: "KPPS hanya dapat membaca master TPS dan master calon." }, 403);
+      if (isKpps && (dataset === "daftar_tps" || dataset === "data_calon" || dataset === "dptb")) return reply({ error: "KPPS hanya dapat membaca master TPS, calon, dan DPTb resmi. Pengajuan DPTb harus melalui persetujuan Admin." }, 403);
+      if (isKpps && dataset === "dptb_pengajuan" && action !== "upsert") return reply({ error: "KPPS hanya dapat mengirim pengajuan DPTb baru." }, 403);
       const records = body.records;
       if (!Array.isArray(records) || records.length < 1 || records.length > MAX_BATCH) {
         return reply({ error: "Batch harus berisi 1–200 record." }, 400);

@@ -1035,13 +1035,13 @@ const officeGroups=[
    ['Live Monitoring Kamera','◉'],
    ['Daftar Hadir Pemilih (All)','♙']
  ]],
+ ['PERSETUJUAN',[['Notifikasi','♧']]],
  ['REKAPITULASI',[
    ['Quick Count','✓'],
    ['Rekapitulasi Suara','▥'],
    ['Berita Acara & Laporan','▧']
  ]],
  ['ADMINISTRASI SISTEM',[
-   ['Notifikasi','♧'],
    ['Pengguna & Hak Akses','♙'],
     ['Kelola Akun Petugas','⚙'],
    ['Log Aktivitas','◴'],
@@ -1061,7 +1061,7 @@ function groupsForActiveUser(){
   if(!active) return officeGroups;
   const role=String(active.peran||'').trim().toLowerCase().replace(/\s+/g,' ');
   if(role==='admin pusat') return officeGroups;
-  if(role==='admin') return officeGroups.filter(([group])=>group!=='ADMINISTRASI SISTEM');
+  if(['admin','admin kantor','admin panitia','administrator panitia'].includes(role)) return officeGroups.filter(([group])=>group!=='ADMINISTRASI SISTEM');
   if(role==='calon kepala desa'||role==='pemantau') return officeGroups.filter(([group])=>group!=='MASTER DATA'&&group!=='ADMINISTRASI SISTEM');
   return officeGroups;
 }
@@ -5145,6 +5145,28 @@ function publikasiRenderPanel(){
   <b>Catatan integrasi:</b> Pengaturan disimpan secara terpusat di database PostgreSQL. Website publik akan membaca konfigurasi dari server.
  </div>`;
 }
+async function dptbAdminMuatNotifikasi(){
+ const box=document.getElementById('dptbApprovalQueue'); if(!box)return;
+ box.innerHTML='<div class="notice">Memuat pengajuan DPTb dari Supabase...</div>';
+ try{
+  const result=await window.PilkadesSupabaseData.request({action:'dptb_pending_list'});
+  const rows=Array.isArray(result.records)?result.records:[];
+  const pending=rows.filter(r=>String((r.data||{}).statusPersetujuan)==='Menunggu Persetujuan');
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  if(!pending.length){box.innerHTML='<div class="notice">Tidak ada pengajuan DPTb yang menunggu persetujuan.</div>';return;}
+  box.innerHTML=pending.map(row=>{const d=row.data||{};return `<div class="panel" style="margin:12px 0"><div class="ph"><div><div class="pt">${esc(d.nama||'Pemilih DPTb')}</div><div class="ps">${esc(d.tpsLabel||d.tpsId||'TPS')} · ${esc(d.namaPengaju||'KPPS')} · ${esc(d.waktuDibuat||'')}</div></div><span class="state wait">Menunggu Persetujuan</span></div><div class="pb"><div class="menuGrid"><div><b>NIK</b><br>${esc(d.nik)}</div><div><b>Tempat/Tanggal Lahir</b><br>${esc(d.tempatLahir)} / ${esc(d.tanggalLahir)}</div><div><b>Jenis Kelamin</b><br>${esc(d.jenisKelamin)}</div><div><b>Status Perkawinan</b><br>${esc(d.status||'-')}</div><div><b>Alamat</b><br>${esc(d.alamat)} RT ${esc(d.rt)} RW ${esc(d.rw)}</div><div><b>Disabilitas</b><br>${esc(d.disabilitas)}</div><div><b>Keterangan</b><br>${esc(d.ket)}</div><div><b>Alasan / Dasar DPTb</b><br>${esc(d.alasan)}</div></div><label style="display:block;margin-top:12px">Catatan Admin (opsional)<input id="dptbNote_${esc(row.record_key)}" style="width:100%" maxlength="500"></label><div class="actions" style="margin-top:12px"><button class="btn primary" onclick="dptbAdminPutuskan('${esc(row.record_key)}',true)">Setujui</button><button class="btn" style="color:#b91c1c" onclick="dptbAdminPutuskan('${esc(row.record_key)}',false)">Tolak</button></div></div></div>`;}).join('');
+ }catch(e){box.innerHTML='<div class="notice" style="color:#b91c1c">Gagal memuat pengajuan: '+String(e.message||e)+'</div>';}
+}
+async function dptbAdminPutuskan(key,approved){
+ const note=document.getElementById('dptbNote_'+key)?.value||'';
+ const verb=approved?'menyetujui':'menolak';
+ if(!confirm('Anda yakin '+verb+' pengajuan DPTb ini?'))return;
+ try{
+  await window.PilkadesSupabaseData.request({action:'dptb_review',request_key:key,approved:approved,note:note});
+  toast(approved?'Pengajuan disetujui dan masuk DPTb resmi.':'Pengajuan ditolak.');
+  await dptbAdminMuatNotifikasi();
+ }catch(e){alert('Keputusan gagal: '+(e.message||e));}
+}
 function generic(){
 const isOffice=mode==='office', p=page;
 const sub=isOffice?'Pusat kendali administrasi dan pemantauan seluruh TPS.':'Administrasi dan pelaksanaan pemilihan khusus TPS 001.';
@@ -5155,6 +5177,11 @@ const status=(v,c='wait')=>`<span class="state ${c}">${v}</span>`;
 let body='', buttons=action('Tambah Data');
 const info=(title,txt)=>`<div class="notice" style="margin-bottom:13px"><b>${title}</b><br>${txt}</div>`;
 const form=(title,fields)=>panel(title,`<div class="pb"><div class="menuGrid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${fields.map(f=>`<label style="display:block;color:#718198;font-size:10px">${f}<input style="display:block;width:100%;margin-top:6px;border:1px solid #e2eaf3;border-radius:8px;padding:10px" placeholder="Isi ${f.toLowerCase()}..."></label>`).join('')}</div><div class="actions" style="margin-top:14px"><button class="btn primary" onclick="toast('Form ${title} belum terhubung ke database')">Simpan (Pratinjau)</button><button class="btn" onclick="toast('Form dibersihkan (simulasi)')">Reset</button></div></div>`,'Contoh susunan kolom formulir');
+if(p==='Notifikasi'){
+ buttons='<button class="btn" onclick="dptbAdminMuatNotifikasi()">↻ Perbarui</button>';
+ body=info('Persetujuan DPTb','Periksa data yang diajukan KPPS. Data baru masuk ke DPTb resmi setelah disetujui.')+'<div id="dptbApprovalQueue"></div>';
+ Promise.resolve().then(()=>dptbAdminMuatNotifikasi());
+}
 if(p==='Data Calon Kepala Desa'){
  buttons='';
  body=tampilkanHalamanCalon();
