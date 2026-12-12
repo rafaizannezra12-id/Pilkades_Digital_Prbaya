@@ -70,7 +70,7 @@ Deno.serve(async (req: Request) => {
     if (!tpsImport.ok) throw new Error("team_tps_import_failed_http_" + tpsImport.status);
 
     const batchId = crypto.randomUUID();
-    const pageSize = 500;
+    const pageSize = 250;
     let offset = 0;
     let totalSent = 0;
     let batches = 0;
