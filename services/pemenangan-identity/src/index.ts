@@ -1,0 +1,136 @@
+export interface Env {
+  DB: D1Database;
+  SUPABASE_URL: string;
+  SUPABASE_SERVICE_ROLE_KEY: string;
+  IDENTITY_EVENT_SECRET: string;
+  ALLOWED_ORIGINS?: string;
+}
+
+type Account = {
+  id: string; nama: string; username: string; peran: string;
+  mode: string | null; wilayah: string | null; status: string;
+};
+
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+});
+const normalize = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\\s+/g, " ");
+const encoder = new TextEncoder();
+const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
+async function sha256(value: string) { return hex(await crypto.subtle.digest("SHA-256", encoder.encode(value))); }
+async function hmac(secret: string, value: string) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+}
+function cors(req: Request, env: Env) {
+  const origin = req.headers.get("Origin") || "";
+  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+  const headers = new Headers({ "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, content-type, x-identity-signature", "Access-Control-Allow-Methods": "POST, OPTIONS" });
+  if (allowed.includes(origin)) headers.set("Access-Control-Allow-Origin", origin);
+  return headers;
+}
+function response(req: Request, env: Env, data: unknown, status = 200) {
+  const headers = cors(req, env); headers.set("content-type", "application/json; charset=utf-8"); headers.set("cache-control", "no-store");
+  return new Response(JSON.stringify(data), { status, headers });
+}
+async function supabaseAccount(env: Env, username: string): Promise<Account | null> {
+  const base = env.SUPABASE_URL.replace(/\\/$/, "");
+  const query = new URLSearchParams({ select: "id,nama,username,peran,mode,wilayah,status", username: "ilike." + username, limit: "2" });
+  const r = await fetch(base + "/rest/v1/petugas?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY } });
+  if (!r.ok) throw new Error("identity_source_lookup_failed");
+  const rows = await r.json() as Account[];
+  if (!Array.isArray(rows) || rows.length !== 1) return null;
+  return rows[0];
+}
+async function verifyPassword(env: Env, id: string, password: string) {
+  const r = await fetch(env.SUPABASE_URL.replace(/\\/$/, "") + "/rest/v1/rpc/verifikasi_password_petugas", {
+    method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "content-type": "application/json" },
+    body: JSON.stringify({ p_petugas_id: id, p_password: password }),
+  });
+  if (!r.ok) throw new Error("identity_source_verification_failed");
+  return (await r.json()) === true;
+}
+function appForRole(role: string): "team" | "monitor" | null {
+  if (role === "tim pemenangan") return "team";
+  if (["koordinator team pemenangan", "calon kepala desa", "admin pusat"].includes(role)) return "monitor";
+  return null;
+}
+async function syncAccount(env: Env, account: Account) {
+  await env.DB.prepare(`INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,updated_at)
+    VALUES (?,?,?,?,?,?,?,unixepoch())
+    ON CONFLICT(petugas_id) DO UPDATE SET nama=excluded.nama,username=excluded.username,peran=excluded.peran,
+    mode=excluded.mode,wilayah=excluded.wilayah,status=excluded.status,updated_at=unixepoch()`)
+    .bind(account.id, account.nama, account.username, account.peran, account.mode, account.wilayah, account.status).run();
+  if (normalize(account.status) !== "aktif" || !appForRole(normalize(account.peran))) {
+    await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL").bind(account.id).run();
+  }
+}
+async function currentSession(req: Request, env: Env) {
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  if (!token || token.length < 32 || token.length > 256) return null;
+  const hash = await sha256(token);
+  return await env.DB.prepare(`SELECT s.petugas_id,s.app,s.expires_at,a.nama,a.username,a.peran,a.mode,a.wilayah,a.status
+    FROM identity_sessions s JOIN identity_accounts a ON a.petugas_id=s.petugas_id
+    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>unixepoch() AND lower(a.status)='aktif'`)
+    .bind(hash).first<Record<string, unknown>>();
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req, env) });
+    if (req.method !== "POST") return response(req, env, { error: "method_not_allowed" }, 405);
+    const url = new URL(req.url);
+    try {
+      if (url.pathname === "/v1/login") {
+        const body = await req.json() as { username?: string; password?: string; app?: string };
+        const username = String(body.username || "").trim().toLowerCase();
+        const password = typeof body.password === "string" ? body.password : "";
+        const app = body.app === "team" || body.app === "monitor" ? body.app : "";
+        if (!username || !password || !app) return response(req, env, { error: "credentials_and_app_required" }, 400);
+        const account = await supabaseAccount(env, username);
+        if (!account || normalize(account.status) !== "aktif") return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
+        const role = normalize(account.peran);
+        if (appForRole(role) !== app) return response(req, env, { error: "role_not_allowed_for_app" }, 403);
+        if (!(await verifyPassword(env, account.id, password))) return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
+        await syncAccount(env, account);
+        const token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
+        const ttl = 15 * 60;
+        await env.DB.prepare("INSERT INTO identity_sessions (token_hash,petugas_id,app,expires_at) VALUES (?,?,?,unixepoch()+?)")
+          .bind(await sha256(token), account.id, app, ttl).run();
+        return response(req, env, { token, expires_in: ttl, account: { id: account.id, nama: account.nama, username: account.username, peran: account.peran, mode: account.mode, wilayah: account.wilayah, app } });
+      }
+      if (url.pathname === "/v1/session/check") {
+        const session = await currentSession(req, env);
+        if (!session) return response(req, env, { valid: false }, 401);
+        return response(req, env, { valid: true, app: session.app, account: { id: session.petugas_id, nama: session.nama, username: session.username, peran: session.peran, mode: session.mode, wilayah: session.wilayah } });
+      }
+      if (url.pathname === "/v1/logout") {
+        const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+        if (token) await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE token_hash=? AND revoked_at IS NULL").bind(await sha256(token)).run();
+        return response(req, env, { success: true });
+      }
+      if (url.pathname === "/internal/account-sync") {
+        const raw = await req.text();
+        const supplied = req.headers.get("x-identity-signature") || "";
+        const expected = await hmac(env.IDENTITY_EVENT_SECRET, raw);
+        if (!supplied || supplied.length !== expected.length || !crypto.subtle.timingSafeEqual) {
+          // Constant-time comparison is performed below using Web Crypto verification.
+          const key = await crypto.subtle.importKey("raw", encoder.encode(env.IDENTITY_EVENT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+          const valid = await crypto.subtle.verify("HMAC", key, Uint8Array.from(expected.match(/../g)!.map(x => parseInt(x,16))), encoder.encode(raw));
+          if (!valid || supplied !== expected) return response(req, env, { error: "unauthorized" }, 401);
+        } else if (supplied !== expected) return response(req, env, { error: "unauthorized" }, 401);
+        const event = JSON.parse(raw) as { type: string; account?: Account; petugas_id?: string };
+        if (event.type === "account.upsert" && event.account?.id) await syncAccount(env, event.account);
+        else if ((event.type === "account.delete" || event.type === "account.revoke") && event.petugas_id) {
+          await env.DB.prepare("UPDATE identity_accounts SET status='Nonaktif',updated_at=unixepoch() WHERE petugas_id=?").bind(event.petugas_id).run();
+          await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL").bind(event.petugas_id).run();
+        } else return response(req, env, { error: "invalid_event" }, 400);
+        return response(req, env, { success: true });
+      }
+      return response(req, env, { error: "not_found" }, 404);
+    } catch (error) {
+      console.error("identity-bridge", error);
+      return response(req, env, { error: "internal_error" }, 500);
+    }
+  },
+};
