@@ -1,0 +1,17 @@
+name = "pilkades-pemenangan-identity"
+main = "src/index.ts"
+compatibility_date = "2026-12-13"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pilkades-pemenangan-identity"
+database_id = "REPLACE_WITH_IDENTITY_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+SUPABASE_URL = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co"
+IDENTITY_DISPATCH_ENABLED = "false"
+ALLOWED_ORIGINS = ""
+
+[triggers]
+crons = ["*/1 * * * *"]

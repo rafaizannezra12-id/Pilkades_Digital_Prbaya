@@ -1,0 +1,14 @@
+name = "pilkades-team-pemenangan-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-13"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pilkades-team-pemenangan"
+database_id = "REPLACE_WITH_TEAM_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+IDENTITY_WORKER_URL = "https://REPLACE_WITH_IDENTITY_WORKER.workers.dev"
+MONITOR_WORKER_URL = "https://REPLACE_WITH_MONITOR_WORKER.workers.dev"
+ALLOWED_ORIGINS = ""

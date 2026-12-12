@@ -1,0 +1,34 @@
+name: Pemenangan Identity Tests
+
+on:
+  push:
+    branches:
+      - feature/isolated-pemenangan-backends-20261213
+    paths:
+      - "services/pemenangan-identity/**"
+      - ".github/workflows/pemenangan-identity-tests.yml"
+  pull_request:
+    paths:
+      - "services/pemenangan-identity/**"
+      - ".github/workflows/pemenangan-identity-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  identity-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check identity Worker
+        run: deno check services/pemenangan-identity/src/index.ts
+      - name: Run identity contract tests
+        run: deno test --no-check services/pemenangan-identity/tests
+      - name: Run D1 SQLite integration tests
+        run: python3 -m unittest discover -s services/pemenangan-identity/tests -p "test_*.py" -v

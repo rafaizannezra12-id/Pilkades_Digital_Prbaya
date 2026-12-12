@@ -1,0 +1,115 @@
+import { minimalVoter } from "../_shared/pemenangan-voter.ts";
+
+const encoder = new TextEncoder();
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+function toHex(bytes: Uint8Array) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function sign(raw: string, secret: string) {
+  const key = await crypto.subtle.importKey(
+    "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  return toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(raw))));
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+
+  const triggerSecret = Deno.env.get("TEAM_IMPORT_TRIGGER_SECRET") ?? "";
+  const supplied = req.headers.get("x-team-import-trigger") ?? "";
+  if (!triggerSecret || supplied !== triggerSecret) return json({ error: "unauthorized" }, 401);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const teamWorkerUrl = Deno.env.get("TEAM_WORKER_URL")?.replace(/\/$/, "");
+  const importSecret = Deno.env.get("TEAM_IMPORT_SECRET");
+  if (!supabaseUrl || !serviceKey || !teamWorkerUrl || !importSecret) {
+    return json({ error: "server_configuration_incomplete" }, 500);
+  }
+
+  try {
+    const tpsQuery = new URLSearchParams({
+      select: "record_key,data",
+      dataset_key: "eq.daftar_tps",
+      is_deleted: "eq.false",
+      order: "record_key.asc",
+      limit: "100",
+    });
+    const tpsResponse = await fetch(supabaseUrl + "/rest/v1/pilkades_operational_data?" + tpsQuery, {
+      headers: { apikey: serviceKey, authorization: "Bearer " + serviceKey },
+    });
+    if (!tpsResponse.ok) throw new Error("parent_tps_export_failed_http_" + tpsResponse.status);
+    const tpsRows = await tpsResponse.json() as Array<{ record_key: string; data: Record<string, unknown> }>;
+    const tpsById = new Map<string, { number: number; label: string }>();
+    const tpsRecords = tpsRows.map((row) => {
+      const data = row.data ?? {};
+      const tpsId = String(data.id ?? row.record_key);
+      const rawNumber = String(data.nomor ?? data.noTps ?? data.kode ?? "").replace(/^TPS\s*/i, "").trim();
+      const number = Number(rawNumber);
+      if (!Number.isSafeInteger(number) || number < 1) throw new Error("invalid_parent_tps_reference");
+      const label = String(data.label ?? ("TPS " + String(number).padStart(3, "0")));
+      tpsById.set(tpsId, { number, label });
+      return { tps_id: tpsId, tps_number: number, tps_label: label };
+    });
+    if (!tpsRecords.length) throw new Error("parent_tps_reference_empty");
+    const tpsBody = JSON.stringify({ records: tpsRecords });
+    const tpsSignature = await sign(tpsBody, importSecret);
+    const tpsImport = await fetch(teamWorkerUrl + "/internal/import/tps", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-team-import-signature": tpsSignature },
+      body: tpsBody,
+    });
+    if (!tpsImport.ok) throw new Error("team_tps_import_failed_http_" + tpsImport.status);
+
+    const batchId = crypto.randomUUID();
+    const pageSize = 250;
+    let offset = 0;
+    let totalSent = 0;
+    let batches = 0;
+    while (true) {
+      const query = new URLSearchParams({
+        select: "record_key,data",
+        dataset_key: "eq.dpt_aktif",
+        is_deleted: "eq.false",
+        order: "record_key.asc",
+        limit: String(pageSize),
+        offset: String(offset),
+      });
+      const source = await fetch(supabaseUrl + "/rest/v1/pilkades_operational_data?" + query, {
+        headers: { apikey: serviceKey, authorization: "Bearer " + serviceKey },
+      });
+      if (!source.ok) throw new Error("parent_dpt_export_failed_http_" + source.status);
+      const rows = await source.json() as Array<{ record_key: string; data: Record<string, unknown> }>;
+      if (offset === 0 && rows.length === 0) throw new Error("parent_dpt_snapshot_empty_refusing_to_replace_team_dataset");
+      const complete = rows.length < pageSize;
+      const records = rows.map((row) => ({
+        record_key: row.record_key,
+        data: minimalVoter(row.data ?? {}, tpsById),
+      }));
+      const body = JSON.stringify({ batch_id: batchId, records, complete });
+      const signature = await sign(body, importSecret);
+      const delivered = await fetch(teamWorkerUrl + "/internal/import/voters", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-team-import-signature": signature },
+        body,
+      });
+      if (!delivered.ok) throw new Error("team_import_failed_http_" + delivered.status);
+      totalSent += records.length;
+      batches++;
+      if (complete) break;
+      offset += rows.length;
+    }
+    return json({ success: true, batch_id: batchId, records_sent: totalSent, batches });
+  } catch (error) {
+    console.error("pemenangan-team-data-dispatch", error);
+    return json({ error: error instanceof Error ? error.message : "dispatch_failed" }, 500);
+  }
+});

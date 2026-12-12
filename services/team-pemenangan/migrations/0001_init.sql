@@ -1,0 +1,25 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS tps_reference (
+  tps_id TEXT PRIMARY KEY,
+  tps_number INTEGER NOT NULL UNIQUE,
+  tps_label TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS voters (record_key TEXT PRIMARY KEY,data_json TEXT NOT NULL,tps_id TEXT NOT NULL,updated_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS voters_tps ON voters(tps_id);
+CREATE INDEX IF NOT EXISTS voters_name ON voters(json_extract(data_json,'$.nama'));
+CREATE TABLE IF NOT EXISTS team_choices (record_key TEXT PRIMARY KEY REFERENCES voters(record_key) ON DELETE CASCADE,candidate TEXT NOT NULL CHECK(candidate IN ('01','02','03','04','05')),tps_id TEXT NOT NULL,actor_id TEXT NOT NULL,actor_name TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,updated_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS team_choices_tps ON team_choices(tps_id);
+CREATE INDEX IF NOT EXISTS team_choices_candidate ON team_choices(candidate);
+CREATE TABLE IF NOT EXISTS team_activity (event_id TEXT PRIMARY KEY,actor_id TEXT NOT NULL,actor_name TEXT NOT NULL,actor_username TEXT NOT NULL,actor_region TEXT,action TEXT NOT NULL,record_key TEXT,tps_id TEXT,changed_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS team_activity_changed ON team_activity(changed_at DESC);
+CREATE TABLE IF NOT EXISTS team_summary (
+  snapshot_id INTEGER PRIMARY KEY CHECK(snapshot_id=1),
+  summary_json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS import_batches (batch_id TEXT PRIMARY KEY,received_count INTEGER NOT NULL,completed INTEGER NOT NULL DEFAULT 0,received_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS dataset_state (dataset_key TEXT PRIMARY KEY,ready INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS monitor_outbox (event_id TEXT PRIMARY KEY,payload_json TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,available_at INTEGER NOT NULL,delivered_at INTEGER);
+CREATE INDEX IF NOT EXISTS monitor_outbox_pending ON monitor_outbox(available_at) WHERE delivered_at IS NULL;

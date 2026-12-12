@@ -1,0 +1,44 @@
+name: Pemenangan Identity Outbox SQL Test
+
+on:
+  push:
+    branches:
+      - feature/isolated-pemenangan-backends-20261213
+    paths:
+      - "supabase/proposals/pemenangan-identity-outbox.sql"
+      - "supabase/proposals/tests/**"
+      - ".github/workflows/pemenangan-identity-outbox-sql.yml"
+  pull_request:
+    paths:
+      - "supabase/proposals/pemenangan-identity-outbox.sql"
+      - "supabase/proposals/tests/**"
+      - ".github/workflows/pemenangan-identity-outbox-sql.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-outbox:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pilkades_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pilkades_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Apply proposal to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d pilkades_test -v ON_ERROR_STOP=1 -f supabase/proposals/tests/identity-outbox-smoke.sql
