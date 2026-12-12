@@ -21,7 +21,7 @@ Deno.test("stores only minimal voter fields and masked NIK", () => {
   });
   assertEquals(row.nama, "Contoh Pemilih");
   assertEquals(row.nik, "5201********1234");
-  assertEquals(row.tpsId, "TPS 001");
+  assertEquals(row.tpsId, "TPS-ID-001");
   assertEquals("tanggal_lahir" in row, false);
   assertEquals("nomor_telepon" in row, false);
   assertEquals("rahasia_lain" in row, false);
