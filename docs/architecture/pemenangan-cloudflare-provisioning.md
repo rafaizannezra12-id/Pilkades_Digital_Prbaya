@@ -13,6 +13,19 @@ Pilih izin berikut:
 
 Tidak diperlukan izin Zone/Pages karena layanan memakai alamat `workers.dev`. Simpan token sebagai GitHub Environment Secret `CLOUDFLARE_API_TOKEN`; jangan masukkan token ke source code atau percakapan. Simpan Account ID sebagai `CLOUDFLARE_ACCOUNT_ID`.
 
+Pada GitHub **Settings → Environments → cloudflare-production → Environment secrets**, nantinya isi enam nama berikut (nilai rahasia jangan dikirim lewat chat):
+
+| Secret | Isi |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | API Token Cloudflare di atas |
+| `CLOUDFLARE_ACCOUNT_ID` | Account ID Cloudflare |
+| `PILKADES_SUPABASE_SERVICE_ROLE_KEY` | Service role key project Supabase induk |
+| `PILKADES_IDENTITY_EVENT_SECRET` | Rahasia HMAC acak khusus sinkronisasi akun |
+| `PILKADES_TEAM_IMPORT_SECRET` | Rahasia HMAC acak khusus impor DPT/TPS |
+| `PILKADES_MONITOR_EVENT_SECRET` | Rahasia HMAC acak khusus replikasi Team ke Monitor |
+
+Buat tiga rahasia HMAC yang berbeda satu sama lain (minimal 32 byte acak). Jangan gunakan password akun petugas sebagai secret.
+
 ## 1. Buat tiga D1 database terpisah
 
 Gunakan Cloudflare Workers Free terlebih dahulu. Dari terminal dengan Wrangler login:
