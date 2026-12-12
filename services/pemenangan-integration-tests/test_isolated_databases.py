@@ -33,6 +33,7 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         identity, team, monitor = (self.tables(x) for x in ("identity", "team", "monitor"))
         self.assertIn("identity_accounts", identity)
         self.assertIn("identity_sessions", identity)
+        self.assertIn("tps_reference", team)
         self.assertIn("voters", team)
         self.assertIn("team_choices", team)
         self.assertIn("monitor_snapshots", monitor)
@@ -51,6 +52,15 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
                           VALUES(?,?,?,?,?,?,1)""", ("DPT-2", "06", "TPS 001", "PTG-1", "Petugas", 1))
+
+    def test_team_queries_can_be_scoped_to_assigned_tps(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("tps-a", 1, "TPS 001"))
+        db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("tps-b", 2, "TPS 002"))
+        db.execute("INSERT INTO voters VALUES(?,?,?,1)", ("v-a", '{"nama":"A"}', "tps-a"))
+        db.execute("INSERT INTO voters VALUES(?,?,?,1)", ("v-b", '{"nama":"B"}', "tps-b"))
+        rows = db.execute("SELECT record_key FROM voters WHERE tps_id=?", ("tps-a",)).fetchall()
+        self.assertEqual(rows, [("v-a",)])
 
     def test_monitor_accepts_only_replicated_summary_and_activity_tables(self):
         db = self.dbs["monitor"]
