@@ -253,11 +253,11 @@ class MainActivity : Activity() {
         v.addView(title("INFORMASI PEMILIHAN")); v.addView(stats("Jumlah TPS",tps.size.toString(),"Jumlah calon",calon.size.toString(),"TPS ada hasil",quick.size.toString()),gap(0,12))
         v.addView(btn("Keluar dari aplikasi") { logout() },gap(4))
     }
-    private fun number(d:JSONObject):Int = d.optString("nomor",d.optString("label",d.optString("nama"))).filter{it.isDigit()}.toIntOrNull() ?: 9999
+    private fun number(d:JSONObject, fallback:String = ""):Int = listOf(d.optString("nomor"), d.optString("label"), d.optString("nama"), d.optString("id"), fallback).mapNotNull { it.filter { ch -> ch.isDigit() }.toIntOrNull() }.firstOrNull { it > 0 } ?: 9999
     private fun monitoring(v:LinearLayout) {
         status(v); v.addView(txt("Monitoring TPS",22f,NAVY,true)); v.addView(txt("Jumlah pemilih dan status per TPS",12f,MUTED),gap(3,12))
         // Master TPS memiliki beberapa format label; nomor resmi menjadi acuan tampilan dan urutan.
-        tps.sortedBy { number(data(it)) }.forEach { row ->
+        tps.sortedBy { number(data(it), it.optString("record_key")) }.forEach { row ->
             val d = data(row)
             val id = d.optString("id").ifBlank { row.optString("record_key") }
             val n = dpt.count { data(it).optString("tpsId") == id }
@@ -266,7 +266,7 @@ class MainActivity : Activity() {
                 data(it).optString("tpsId") == id && data(it).optString("absensi").equals("Hadir", true)
             }
             val q = quick.firstOrNull { data(it).optString("tpsId") == id || it.optString("record_key") == id }
-            val nomor = number(d)
+            val nomor = number(d, row.optString("record_key"))
             val label = if (nomor != 9999) String.format(Locale.US, "TPS %03d", nomor)
                 else d.optString("label").ifBlank { d.optString("nama", "TPS") }
             val c = card()
