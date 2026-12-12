@@ -18,9 +18,8 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     companion object {
-        const val LOGIN = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username"
-        const val DATA = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-data-sync"
-        const val KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+        const val IDENTITY = BuildConfig.IDENTITY_API_URL
+        const val DATA = BuildConfig.MONITOR_API_URL
         const val NAVY = 0xFF102C59.toInt(); const val BLUE = 0xFF3978E8.toInt()
         const val BG = 0xFFF2F5FA.toInt(); const val INK = 0xFF24364B.toInt()
         const val MUTED = 0xFF718096.toInt(); const val GREEN = 0xFF16845D.toInt()
@@ -44,7 +43,7 @@ class MainActivity : Activity() {
     private fun post(url:String,payload:JSONObject,bearer:String):JSONObject {
         val c=URL(url).openConnection() as HttpURLConnection
         c.requestMethod="POST"; c.connectTimeout=20000; c.readTimeout=30000; c.doOutput=true
-        c.setRequestProperty("Content-Type","application/json"); c.setRequestProperty("apikey",KEY)
+        c.setRequestProperty("Content-Type","application/json")
         if(bearer.isNotBlank()) c.setRequestProperty("Authorization","Bearer $bearer")
         c.outputStream.use{it.write(payload.toString().toByteArray(Charsets.UTF_8))}
         val stream=if(c.responseCode in 200..299)c.inputStream else c.errorStream
@@ -63,9 +62,9 @@ class MainActivity : Activity() {
             if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return@button}
             info.text="Memverifikasi akun..."
             io.execute{try{
-                val res=post(LOGIN,JSONObject().put("action","login").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
+                val res=post(IDENTITY+"/v1/login",JSONObject().put("app","monitor").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
                 val candidate=res.getJSONObject("petugas"); requireMonitorRole(candidate)
-                token=res.getString("token");user=candidate
+                token=res.getString("token");user=res.getJSONObject("account")
                 getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().putString("token",token).apply()
                 runOnUiThread{loadData()}
             }catch(e:Exception){runOnUiThread{info.text=e.message?: "Login gagal."}}}
@@ -78,13 +77,13 @@ class MainActivity : Activity() {
         if(!(role=="admin pusat" || role=="calon kepala desa" || role=="koordinator team pemenangan" || mode=="pemantau-pemenangan"))
             throw Exception("Aplikasi ini khusus akun Pemantau Pemenangan.")
     }
-    private fun verify(){io.execute{try{user=post(LOGIN,JSONObject().put("action","me"),token).getJSONObject("petugas");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
+    private fun verify(){io.execute{try{user=post(IDENTITY+"/v1/session/check",JSONObject().put("app","monitor"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
     private fun clearSession(){token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
     private fun loadData(){
         message("Memuat data pemantauan...")
         io.execute{try{
-            summary=post(DATA,JSONObject().put("action","monitor_summary"),token)
-            activityRows=post(DATA,JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token).optJSONArray("records")?:JSONArray()
+            summary=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_summary"),token)
+            activityRows=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token).optJSONArray("records")?:JSONArray()
             runOnUiThread{showApp()}
         }catch(e:Exception){runOnUiThread{message("Gagal memuat data: ${e.message}",true)}}}
     }
