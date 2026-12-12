@@ -118,7 +118,10 @@ export default {
         const signature = Uint8Array.from(supplied.match(/../g)!.map(x => parseInt(x, 16)));
         const valid = await crypto.subtle.verify("HMAC", key, signature, encoder.encode(raw));
         if (!valid) return response(req, env, { error: "unauthorized" }, 401);
-        const event = JSON.parse(raw) as { type: string; account?: Account; petugas_id?: string };
+        const event = JSON.parse(raw) as { event_id?: string; type: string; account?: Account; petugas_id?: string };
+        if (!event.event_id || event.event_id.length > 128) return response(req, env, { error: "event_id_required" }, 400);
+        const seen = await env.DB.prepare("SELECT event_id FROM identity_events WHERE event_id=?").bind(event.event_id).first();
+        if (seen) return response(req, env, { success: true, duplicate: true });
         if (event.type === "account.upsert" && event.account?.id) await syncAccount(env, event.account);
         else if ((event.type === "account.delete" || event.type === "account.revoke") && event.petugas_id) {
           await env.DB.prepare("UPDATE identity_accounts SET status='Nonaktif',updated_at=unixepoch() WHERE petugas_id=?").bind(event.petugas_id).run();
