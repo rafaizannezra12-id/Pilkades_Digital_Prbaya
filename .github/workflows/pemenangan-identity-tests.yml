@@ -30,3 +30,5 @@ jobs:
         run: deno check services/pemenangan-identity/src/index.ts
       - name: Run identity contract tests
         run: deno test --no-check services/pemenangan-identity/tests
+      - name: Run D1 SQLite integration tests
+        run: python3 -m unittest discover -s services/pemenangan-identity/tests -p "test_*.py" -v
