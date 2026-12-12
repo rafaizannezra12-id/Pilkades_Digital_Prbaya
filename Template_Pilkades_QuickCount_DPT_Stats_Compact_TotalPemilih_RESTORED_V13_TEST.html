@@ -5294,6 +5294,7 @@ else if(p==='Quick Count'){
     const attendedCount=rekapHadirQC&&rekapHadirQC.totalHadir!==null&&rekapHadirQC.totalHadir!==undefined
       ?Math.max(0,Number(rekapHadirQC.totalHadir)||0)
       :null;
+    const selisihTps=attendedCount===null?null:totalTpsVotes-attendedCount;
     const percent=attendedCount>0
       ?Math.min((totalTpsVotes/attendedCount)*100,100)
       :0;
@@ -5316,7 +5317,11 @@ else if(p==='Quick Count'){
       <td style="padding:9px 8px;text-align:center;min-width:105px">
         <div style="display:flex;flex-direction:column;gap:5px">
           <div style="font-size:12px;font-weight:800;color:#24364d;white-space:nowrap">
-            ${totalTpsVotes.toLocaleString('id-ID')} / ${attendedCount===null?'—':attendedCount.toLocaleString('id-ID')}
+            <span>${totalTpsVotes.toLocaleString('id-ID')}</span>
+            <span style="font-size:9px;font-weight:600;color:#64748b">Suara Masuk</span>
+            <span style="padding:0 3px;color:#94a3b8">/</span>
+            <span>${attendedCount===null?'—':attendedCount.toLocaleString('id-ID')}</span>
+            <span style="font-size:9px;font-weight:600;color:#64748b">Pemilih</span>
           </div>
           <div style="display:flex;align-items:center;gap:7px;width:100%">
             <div style="flex:1;min-width:20px;height:9px;background:#e9edf2;border-radius:20px;overflow:hidden">
@@ -5328,8 +5333,8 @@ else if(p==='Quick Count'){
           </div>
         </div>
       </td>
-      <td style="padding:9px 8px;text-align:right;font-weight:800;color:#244b7c">
-        ${dptTps===null?'—':dptTps.toLocaleString('id-ID')}
+      <td style="padding:9px 8px;text-align:right;font-weight:800;color:${selisihTps===null?'#94a3b8':selisihTps>0?'#16834a':selisihTps<0?'#dc2626':'#244b7c'}">
+        ${selisihTps===null?'—':(selisihTps>0?'+':'')+selisihTps.toLocaleString('id-ID')}
       </td>
     </tr>`;
   }).join('');
@@ -5386,7 +5391,7 @@ else if(p==='Quick Count'){
                   </th>
                 `).join('')}
                 <th style="padding:11px 8px;text-align:right">TOTAL</th>
-                <th style="padding:11px 8px;text-align:right;color:#244b7c">DPT</th>
+                <th style="padding:11px 8px;text-align:right;color:#244b7c">SELISIH</th>
                 
               </tr>
             </thead>
@@ -5399,7 +5404,7 @@ else if(p==='Quick Count'){
                 ${totalColumns}
                 <th style="padding:11px 8px;text-align:right">${totalDemo.toLocaleString('id-ID')}</th>
                 <th style="padding:11px 8px;text-align:right;color:#244b7c">
-                  ${totalDptQC===null?'—':totalDptQC.toLocaleString('id-ID')}
+                  ${daftarTpsData.some(t=>{const h=typeof rekapKehadiranHitungTPS==='function'?rekapKehadiranHitungTPS(t.id):null;return !h||h.totalHadir===null||h.totalHadir===undefined;})?'—':(daftarTpsData.reduce((sum,t)=>{const h=typeof rekapKehadiranHitungTPS==='function'?rekapKehadiranHitungTPS(t.id):null;return sum+Math.max(0,Number(h&&h.totalHadir)||0);},0)<totalDemo?'+':'')+(totalDemo-daftarTpsData.reduce((sum,t)=>{const h=typeof rekapKehadiranHitungTPS==='function'?rekapKehadiranHitungTPS(t.id):null;return sum+Math.max(0,Number(h&&h.totalHadir)||0);},0)).toLocaleString('id-ID')}
                 </th>
                 
               </tr>
