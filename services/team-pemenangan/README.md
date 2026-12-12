@@ -9,7 +9,7 @@ Worker API dan D1 database ini hanya untuk data kerja Team Pemenangan. Tidak mem
 - Referensi TPS untuk memvalidasi penugasan akun.
 - Aktivitas kerja Team Pemenangan.
 
-Record key sumber berupa kunci acak/hash; API tidak menyalin NIK mentah. Field selain yang diizinkan dibuang saat impor.
+Record key sumber berupa kunci acak/hash; NIK disamarkan di Edge Function induk sebelum dikirim ke Cloudflare, lalu Worker Team memvalidasi ulang masking. NIK mentah tidak dikirim ke Worker Team atau disimpan di D1. Field selain yang diizinkan dibuang saat impor.
 
 ## Konfigurasi
 
