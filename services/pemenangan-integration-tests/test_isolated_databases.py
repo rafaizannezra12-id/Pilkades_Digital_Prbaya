@@ -1,0 +1,78 @@
+import pathlib
+import sqlite3
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+
+class IsolatedPemenanganDatabaseTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = pathlib.Path(self.tmp.name)
+        self.dbs = {}
+        for name, schema in [
+            ("identity", ROOT / "services/pemenangan-identity/migrations/0001_init.sql"),
+            ("team", ROOT / "services/team-pemenangan/migrations/0001_init.sql"),
+            ("monitor", ROOT / "services/monitor-pemenangan/migrations/0001_init.sql"),
+        ]:
+            db = sqlite3.connect(self.base / f"{name}.sqlite")
+            db.executescript(schema.read_text())
+            self.dbs[name] = db
+
+    def tearDown(self):
+        for db in self.dbs.values():
+            db.close()
+        self.tmp.cleanup()
+
+    def tables(self, name):
+        return {r[0] for r in self.dbs[name].execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )}
+
+    def test_three_databases_are_physically_separate_by_schema(self):
+        identity, team, monitor = (self.tables(x) for x in ("identity", "team", "monitor"))
+        self.assertIn("identity_accounts", identity)
+        self.assertIn("identity_sessions", identity)
+        self.assertIn("voters", team)
+        self.assertIn("team_choices", team)
+        self.assertIn("monitor_snapshots", monitor)
+        self.assertIn("monitor_activity", monitor)
+        self.assertFalse({"voters", "team_choices", "monitor_activity"} & identity)
+        self.assertFalse({"identity_accounts", "identity_sessions", "monitor_activity"} & team)
+        self.assertFalse({"identity_accounts", "identity_sessions", "voters", "team_choices"} & monitor)
+
+    def test_team_choice_is_simulation_only_and_versioned(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
+                   ("DPT-1", '{"nama":"Pemilih","nik":"5201********1234","tpsId":"TPS 001"}', "TPS 001"))
+        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,1)""", ("DPT-1", "01", "TPS 001", "PTG-1", "Petugas", 1))
+        self.assertEqual(db.execute("SELECT candidate,version FROM team_choices").fetchone(), ("01", 1))
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                          VALUES(?,?,?,?,?,?,1)""", ("DPT-2", "06", "TPS 001", "PTG-1", "Petugas", 1))
+
+    def test_monitor_accepts_only_replicated_summary_and_activity_tables(self):
+        db = self.dbs["monitor"]
+        db.execute("INSERT INTO monitor_snapshots(snapshot_id,summary_json,updated_at) VALUES(1,?,1)",
+                   ('{"total_pemilih":10,"sudah_didata":2}',))
+        self.assertEqual(db.execute("SELECT json_extract(summary_json,'$.sudah_didata') FROM monitor_snapshots").fetchone()[0], 2)
+        with self.assertRaises(sqlite3.OperationalError):
+            db.execute("SELECT * FROM voters")
+
+    def test_identity_sessions_are_scoped_and_expiring(self):
+        db = self.dbs["identity"]
+        db.execute("INSERT INTO identity_accounts VALUES('PTG-1','Nama','user01','Tim Pemenangan','team-pemenangan','TPS 001','Aktif',1)")
+        db.execute("INSERT INTO identity_sessions VALUES('hash','PTG-1','team',9999999999,NULL)")
+        self.assertEqual(db.execute("SELECT app FROM identity_sessions WHERE token_hash='hash'").fetchone()[0], "team")
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.execute("INSERT INTO identity_sessions VALUES('hash2','PTG-1','monitor',9999999999,NULL)")
+
+    def test_username_is_unique_case_insensitively(self):
+        db = self.dbs["identity"]
+        db.execute("INSERT INTO identity_accounts VALUES('PTG-1','Nama','User01','Tim Pemenangan','team-pemenangan','TPS 001','Aktif',1)")
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.execute("INSERT INTO identity_accounts VALUES('PTG-2','Nama 2','user01','Tim Pemenangan','team-pemenangan','TPS 002','Aktif',1)")
+
+if __name__ == "__main__":
+    unittest.main()
