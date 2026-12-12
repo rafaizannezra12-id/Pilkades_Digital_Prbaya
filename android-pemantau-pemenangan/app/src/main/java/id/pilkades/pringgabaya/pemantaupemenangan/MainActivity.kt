@@ -78,7 +78,7 @@ class MainActivity : Activity() {
             throw Exception("Aplikasi ini khusus akun Pemantau Pemenangan.")
     }
     private fun verify(){io.execute{try{user=post(IDENTITY+"/v1/session/check",JSONObject().put("app","monitor"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
-    private fun clearSession(){token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
+    private fun clearSession(){val oldToken=token;if(oldToken.isNotBlank())io.execute{try{post(IDENTITY+"/v1/logout",JSONObject(),oldToken)}catch(_:Exception){}};token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
     private fun loadData(){
         message("Memuat data pemantauan...")
         io.execute{try{
