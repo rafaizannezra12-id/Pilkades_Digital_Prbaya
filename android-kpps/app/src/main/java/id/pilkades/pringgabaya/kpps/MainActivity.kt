@@ -978,12 +978,10 @@ class MainActivity : Activity() {
     }
 
     private fun logout() {
-        io.execute {
-            try { post(LOGIN_URL, JSONObject().put("action", "logout"), token) } catch (_: Exception) {}
-            token = ""
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply()
-            runOnUiThread { showLogin("Anda sudah keluar dari aplikasi.") }
-        }
+        // Token bersifat stateless; logout cukup menghapus kredensial lokal perangkat ini.
+        token = ""
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply()
+        showLogin("Anda sudah keluar dari aplikasi.")
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { verifyPetugasToken } from "../_shared/petugas-token.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,10 +26,6 @@ function reply(data: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
-}
-async function sha256(value: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -62,21 +59,13 @@ Deno.serve(async (req: Request) => {
     const authorization = req.headers.get("Authorization") || "";
     const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
     const token = tokenMatch?.[1]?.trim() || "";
-    if (!token || token.length < 32 || token.length > 512) {
-      return reply({ error: "Sesi petugas diperlukan." }, 401);
-    }
+    const identity = await verifyPetugasToken(token, serviceKey);
+    if (!identity) return reply({ error: "Token login tidak valid atau telah kedaluwarsa. Silakan login kembali." }, 401);
 
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: session, error: sessionError } = await db.from("petugas_sesi")
-      .select("petugas_id")
-      .eq("token_hash", await sha256(token))
-      .gt("berlaku_sampai", new Date().toISOString())
-      .maybeSingle();
-    if (sessionError || !session) return reply({ error: "Sesi tidak valid atau telah berakhir." }, 401);
-
     const { data: caller, error: callerError } = await db.from("petugas")
       .select("id, nama, peran, mode, status, wilayah")
-      .eq("id", session.petugas_id)
+      .eq("id", identity.sub)
       .maybeSingle();
     if (callerError || !caller || String(caller.status || "").trim().toLowerCase() !== "aktif") {
       return reply({ error: "Akun petugas tidak aktif." }, 401);

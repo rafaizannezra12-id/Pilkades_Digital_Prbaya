@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { verifyPetugasToken } from "../_shared/petugas-token.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -9,10 +10,6 @@ const roles = new Set(["admin pusat","admin"]);
 const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
-async function hash(value: string) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2,"0")).join("");
-}
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Metode tidak diizinkan." }, 405);
@@ -20,12 +17,10 @@ Deno.serve(async (req: Request) => {
     const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) return reply({ error: "Konfigurasi server belum lengkap." }, 500);
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i,"").trim();
-    if (token.length < 32 || token.length > 512) return reply({ error: "Sesi petugas diperlukan." }, 401);
+    const identity = await verifyPetugasToken(token, key);
+    if (!identity) return reply({ error: "Token login tidak valid atau telah kedaluwarsa. Silakan login kembali." }, 401);
     const db = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
-    const {data:session,error:se}=await db.from("petugas_sesi").select("petugas_id")
-      .eq("token_hash",await hash(token)).gt("berlaku_sampai",new Date().toISOString()).maybeSingle();
-    if(se || !session) return reply({error:"Sesi tidak valid atau telah berakhir."},401);
-    const {data:user,error:ue}=await db.from("petugas").select("id,peran,mode,status").eq("id",session.petugas_id).maybeSingle();
+    const {data:user,error:ue}=await db.from("petugas").select("id,peran,mode,status").eq("id",identity.sub).maybeSingle();
     if(ue || !user || String(user.status||"").toLowerCase()!=="aktif") return reply({error:"Akun tidak aktif."},401);
     const operation=req.headers.get("x-operation")||"";
     const path=(req.headers.get("x-object-path")||"").trim().replace(/^\/+|\/+$/g,"");
