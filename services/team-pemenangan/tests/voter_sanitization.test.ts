@@ -5,6 +5,7 @@ Deno.test("masks voter NIK before it enters Team D1", () => {
   assertEquals(maskNik("5201010101011234"), "5201********1234");
   assertEquals(maskNik("12345678"), "1234*5678");
   assertEquals(maskNik("1234"), "");
+  assertEquals(maskNik("5201********1234"), "5201********1234");
 });
 
 Deno.test("stores only minimal voter fields and masked NIK", () => {
