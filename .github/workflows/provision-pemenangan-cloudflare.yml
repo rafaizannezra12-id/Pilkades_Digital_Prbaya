@@ -92,9 +92,11 @@ jobs:
           cd services/pemenangan-identity
           cp wrangler.toml.example wrangler.toml
           sed -i "s/REPLACE_WITH_IDENTITY_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
+          if [[ -z "$DB_ID" || "$DB_ID" == *REPLACE* ]]; then
+            echo "::error::Identity D1 database ID is invalid."
+            exit 1
+          fi
           wrangler d1 migrations apply DB --remote
-          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-          printf '%s' "$IDENTITY_EVENT_SECRET" | wrangler secret put IDENTITY_EVENT_SECRET
           output="$(wrangler deploy 2>&1 | tee /tmp/identity-deploy.log)"
           identity_url="$(printf '%s\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n1)"
           if [[ -z "$identity_url" ]]; then
@@ -102,6 +104,8 @@ jobs:
             exit 1
           fi
           echo "IDENTITY_WORKER_URL=$identity_url" >> "$GITHUB_ENV"
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+          printf '%s' "$IDENTITY_EVENT_SECRET" | wrangler secret put IDENTITY_EVENT_SECRET
           echo "Identity Worker deployed: $identity_url"
 
       - name: Configure and deploy Monitor Worker
@@ -114,8 +118,11 @@ jobs:
           cp wrangler.toml.example wrangler.toml
           sed -i "s/REPLACE_WITH_MONITOR_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
           sed -i "s#https://REPLACE_WITH_IDENTITY_WORKER.workers.dev#$IDENTITY_WORKER_URL#g" wrangler.toml
+          if [[ -z "$DB_ID" || "$DB_ID" == *REPLACE* ]]; then
+            echo "::error::Monitor D1 database ID is invalid."
+            exit 1
+          fi
           wrangler d1 migrations apply DB --remote
-          printf '%s' "$MONITOR_EVENT_SECRET" | wrangler secret put MONITOR_EVENT_SECRET
           output="$(wrangler deploy 2>&1 | tee /tmp/monitor-deploy.log)"
           monitor_url="$(printf '%s\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n1)"
           if [[ -z "$monitor_url" ]]; then
@@ -123,6 +130,7 @@ jobs:
             exit 1
           fi
           echo "MONITOR_WORKER_URL=$monitor_url" >> "$GITHUB_ENV"
+          printf '%s' "$MONITOR_EVENT_SECRET" | wrangler secret put MONITOR_EVENT_SECRET
           echo "Monitor Worker deployed: $monitor_url"
 
       - name: Configure and deploy Team Worker
@@ -136,10 +144,21 @@ jobs:
           sed -i "s/REPLACE_WITH_TEAM_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
           sed -i "s#https://REPLACE_WITH_IDENTITY_WORKER.workers.dev#$IDENTITY_WORKER_URL#g" wrangler.toml
           sed -i "s#https://REPLACE_WITH_MONITOR_WORKER.workers.dev#$MONITOR_WORKER_URL#g" wrangler.toml
+          if [[ -z "$DB_ID" || "$DB_ID" == *REPLACE* ]]; then
+            echo "::error::Team D1 database ID is invalid."
+            exit 1
+          fi
           wrangler d1 migrations apply DB --remote
+          output="$(wrangler deploy 2>&1 | tee /tmp/team-deploy.log)"
+          team_url="$(printf '%s\\n' "$output" | grep -Eo 'https://[A-Za-z0-9.-]+\\.workers\\.dev' | tail -n1)"
+          if [[ -z "$team_url" ]]; then
+            echo "::error::Team Worker URL was not found in Wrangler deployment output."
+            exit 1
+          fi
+          echo "TEAM_WORKER_URL=$team_url" >> "$GITHUB_ENV"
           printf '%s' "$TEAM_IMPORT_SECRET" | wrangler secret put TEAM_IMPORT_SECRET
           printf '%s' "$MONITOR_EVENT_SECRET" | wrangler secret put MONITOR_EVENT_SECRET
-          wrangler deploy
+          echo "Team Worker deployed: $team_url"
 
       - name: Deployment summary
         if: success()
@@ -149,7 +168,7 @@ jobs:
             echo "## Pemenangan Cloudflare deployment"
             echo "- Identity: $IDENTITY_WORKER_URL"
             echo "- Monitor: $MONITOR_WORKER_URL"
-            echo "- Team: deployment completed (see job log for URL)"
+            echo "- Team: $TEAM_WORKER_URL"
             echo
             echo "Supabase outbox SQL, Supabase Edge Functions/secrets, and initial DPT/TPS import are NOT applied by this workflow."
             echo "Do not distribute APKs until those separate steps and endpoint-configured release builds are complete."
