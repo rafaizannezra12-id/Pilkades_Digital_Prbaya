@@ -20,6 +20,89 @@
   var pendataanState = { logs: {}, dp4Baru: [], rows: [] };
   var assignmentState = null;
   var kppsAssignmentState = null;
+  var realtimeClient = null;
+  var realtimeChannel = null;
+  var liveRefreshTimers = Object.create(null);
+  var liveRefreshInFlight = Object.create(null);
+  var REALTIME_URL = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co";
+  var REALTIME_KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
+
+  function stopRealtime() {
+    Object.keys(liveRefreshTimers).forEach(function(key) {
+      clearTimeout(liveRefreshTimers[key]);
+      delete liveRefreshTimers[key];
+    });
+    if (realtimeClient && realtimeChannel) {
+      try { realtimeClient.removeChannel(realtimeChannel); } catch (_) {}
+    }
+    realtimeChannel = null;
+  }
+
+  async function refreshLiveDataset(dataset, tokenNow) {
+    if (!ready || readSessionToken() !== tokenNow) return;
+    if (liveRefreshInFlight[dataset]) return liveRefreshInFlight[dataset];
+    var task = (async function() {
+      if (dataset === "dpt_koreksi") {
+        var correctionRows = await api.listAll("dpt_koreksi", { pageSize: 500, sessionToken: tokenNow });
+        if (!ready || readSessionToken() !== tokenNow) return;
+        dptCorrectionsRows = unpack(correctionRows, "dpt_koreksi");
+      } else if (dataset === "dpt_aktif") {
+        var dptRows = await api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow });
+        if (!ready || readSessionToken() !== tokenNow) return;
+        if (typeof daftarDptData !== "undefined") daftarDptData = unpack(dptRows, "dpt_aktif");
+        dptActiveMap = new Map((dptRows || []).map(function(row) {
+          return [String(row.record_key), {
+            record_key: String(row.record_key),
+            data: cloneData(row.data || {}),
+            version: Number(row.version) || 0,
+            is_deleted: !!row.is_deleted
+          }];
+        }));
+        if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
+      } else {
+        return;
+      }
+      if (typeof w.render === "function") w.render();
+      w.dispatchEvent(new CustomEvent("pilkades:operational-data-updated", { detail: { dataset: dataset } }));
+    })();
+    liveRefreshInFlight[dataset] = task;
+    try { await task; }
+    finally { delete liveRefreshInFlight[dataset]; }
+  }
+
+  function startRealtime() {
+    if (realtimeChannel || !w.supabase || typeof w.supabase.createClient !== "function") return;
+    try {
+      if (!realtimeClient) {
+        realtimeClient = w.supabase.createClient(REALTIME_URL, REALTIME_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+        });
+      }
+      var tokenNow = readSessionToken();
+      realtimeChannel = realtimeClient
+        .channel("pilkades:updates")
+        .on("broadcast", { event: "dataset_changed" }, function(message) {
+          var payload = message && message.payload ? message.payload : message || {};
+          var dataset = String(payload.dataset || "");
+          if (dataset !== "dpt_koreksi" && dataset !== "dpt_aktif") return;
+          if (liveRefreshTimers[dataset]) clearTimeout(liveRefreshTimers[dataset]);
+          liveRefreshTimers[dataset] = setTimeout(function() {
+            delete liveRefreshTimers[dataset];
+            refreshLiveDataset(dataset, tokenNow).catch(function(error) {
+              console.warn("Pembaruan realtime " + dataset + " gagal:", error);
+            });
+          }, 120);
+        })
+        .subscribe(function(status) {
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            console.warn("Koneksi realtime Pilkades terputus:", status);
+          }
+        });
+    } catch (error) {
+      realtimeChannel = null;
+      console.warn("Realtime koreksi DPT belum dapat diaktifkan:", error);
+    }
+  }
 
   function stableValue(value) {
     if (Array.isArray(value)) return value.map(stableValue);
@@ -267,6 +350,7 @@
     ready = true;
     initializedToken = tokenNow;
     initializedUserId = String(user && (user.id || user.petugas_id || user.username) || "");
+    startRealtime();
     if (typeof w.render === "function") w.render();
     w.dispatchEvent(new Event("pilkadesCentralStoreReady"));
     return true;
@@ -439,6 +523,7 @@
     return true;
   }
   function reset() {
+    stopRealtime();
     initializationGeneration++;
     ready = false;
     initializing = null;
