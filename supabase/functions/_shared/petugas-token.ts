@@ -28,7 +28,7 @@ export async function createPetugasToken(petugasId: string, secret: string): Pro
   const payload = base64UrlEncode(encoder.encode(JSON.stringify({
     sub: petugasId,
     iat: now,
-    exp: now + 12 * 60 * 60,
+    exp: now + 7 * 24 * 60 * 60,
   })));
   const key = await signingKey(secret);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(payload)));
