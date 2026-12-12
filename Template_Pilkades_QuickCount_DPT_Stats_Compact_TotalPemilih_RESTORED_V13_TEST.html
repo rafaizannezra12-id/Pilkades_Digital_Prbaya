@@ -2564,7 +2564,7 @@ function dptTabelHTML(records,showActions,showKppsColumns,nomorAwal=0){
     const alamat=r.klpDusun||r.dusun||'';
     const aksi=showActions?`<button class="btn soft" onclick="dptBukaKoreksi('${dptEscape(r.id)}')">Ajukan Koreksi</button>`:'';
     const searchText=[r.nik,r.nama,r.alamat,r.dusun].filter(Boolean).join(' ').toLowerCase();
-    /* MASTER_DPT_ABSENSI_COLOR_KPPS_ONLY */ const rowHtml = `<tr class="${(showKppsColumns&&r.absensi==="Hadir")?"dpt-row-hadir":""}" data-search="${dptEscape(searchText)}" style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff;":""}">
+    /* MASTER_DPT_ABSENSI_COLOR_KPPS_ONLY */ const rowHtml = `<tr class="${(showKppsColumns&&r.absensi==="Hadir")?"dpt-row-hadir":""}" data-search="${dptEscape(searchText)}" data-absensi="${showKppsColumns?(r.absensi==="Hadir"?"Hadir":"Tidak Hadir"):""}" style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff;":""}">
       <td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${dptEscape(dptLabelTps(r.tpsId))}</td><td style="${(showKppsColumns&&r.absensi==="Hadir")?"background-color:#d9ecff !important;":""}">${(Number(r._nomorTps)>0?r._nomorTps:(Number(r.urutanDpt)>0?r.urutanDpt:nomorAwal+i+1))}</td><td>${dptEscape(r.nik)}</td><td>${dptEscape(r.nama)}</td>
       <td>${dptEscape(r.tempatLahir)}</td><td>${dptEscape(dptFormatTanggal(tgl))}</td><td>${dptUsia(tgl)}</td><td>${dptEscape(alamat)}</td>
       <td>${dptEscape(r.jenisKelamin)}</td><td>${dptStatusFlag(r,'K')}</td><td>${dptStatusFlag(r,'JD')}</td><td>${dptStatusFlag(r,'BK')}</td>
@@ -3885,7 +3885,7 @@ function tampilkanDPTKpps(){
       </div>
     </div>`;
   return `
-  ${panel('Semua Daftar Hadir — '+penugasan.label,`<div class="ph"><div><div class="pt">${records.length.toLocaleString('id-ID')} pemilih</div><div class="ps">Gabungan data DPT dan DPTb · hanya dapat mengajukan koreksi</div></div>${ringkasanGender}<div class="tools"><input placeholder="Cari NIK atau nama..." oninput="filterRows(this,this.value)"></div></div>${dptTabelHTML(records,true,true)}`)}
+  ${panel('Semua Daftar Hadir — '+penugasan.label,`<div class="ph"><div><div class="pt">${records.length.toLocaleString('id-ID')} pemilih</div><div class="ps">Gabungan data DPT dan DPTb · hanya dapat mengajukan koreksi</div></div>${ringkasanGender}<div class="tools"><select aria-label="Filter status kehadiran" onchange="dptFilterKehadiranKpps(this)"><option value="">Semua Status</option><option value="Hadir">Hadir</option><option value="Tidak Hadir">Tidak Hadir</option></select><input placeholder="Cari NIK atau nama..." oninput="filterRows(this,this.value)"></div></div>${dptTabelHTML(records,true,true)}`)}
   ${panel('Pemilih Tambahan (DPTb) — '+penugasan.label,`<div class="ph"><div><div class="pt">${recordsDptb.length.toLocaleString('id-ID')} pemilih tambahan</div><div class="ps">Data tambahan yang dicatat Panitia dan tersedia untuk KPPS</div></div></div>${dptbTabel(recordsDptb,false)}`)}
   <div id="dptKoreksiForm"></div>`;
 }function petugasKPPSBukaForm(){
@@ -6868,6 +6868,17 @@ function pemeriksaanCariPemilih(nilai){
   }
   if(input)input.focus();
 }
+function dptFilterKehadiranKpps(select){
+  const panel=select?.closest('.panel');
+  const input=panel?.querySelector('.tools input');
+  if(input)filterRows(input,input.value);
+  else if(panel){
+    const tbody=panel.querySelector('.dpt-table tbody');
+    if(tbody)for(const row of tbody.rows){
+      row.style.display=(!select.value||row.dataset.absensi===select.value)?'':'none';
+    }
+  }
+}
 function filterRows(input,q){
   if(!input)return;
   const panel=input.closest('.panel');
@@ -6881,6 +6892,7 @@ function filterRows(input,q){
   const needle=String(q??'').trim().toLocaleLowerCase('id-ID');
   const tabelDpt=tbody.closest('.dpt-table');
   const pencarianNIK=tabelDpt&&/^\d+$/.test(needle);
+  const status=panel?.querySelector('.tools select[aria-label="Filter status kehadiran"]')?.value||'';
   for(const row of tbody.rows){
     let cocok=false;
     if(!needle){
@@ -6894,6 +6906,7 @@ function filterRows(input,q){
       }
       cocok=row.dataset.search.includes(needle);
     }
+    if(status&&row.dataset.absensi!==status)cocok=false;
     row.style.display=cocok?'':'none';
   }
 }/* DPT aktif dimuat dari Supabase setelah sesi petugas siap. */
