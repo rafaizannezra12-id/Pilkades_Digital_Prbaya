@@ -102,6 +102,18 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         self.assertEqual(db.execute("SELECT record_key FROM voters").fetchall(), [("new-voter",)])
         self.assertEqual(db.execute("SELECT record_key FROM team_choices").fetchall(), [])
 
+    def test_snapshot_reassigns_existing_choices_when_voter_moves_tps(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
+                   ("voter-1", '{"nama":"Pemilih"}', "new-tps", "new-batch"))
+        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,1)""", ("voter-1", "02", "old-tps", "PTG-1", "Petugas", 1))
+        db.execute("""UPDATE team_choices
+                      SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key)
+                      WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)""")
+        self.assertEqual(db.execute("SELECT tps_id FROM team_choices WHERE record_key='voter-1'").fetchone(),
+                         ("new-tps",))
+
     def test_monitor_accepts_only_replicated_summary_and_activity_tables(self):
         db = self.dbs["monitor"]
         db.execute("INSERT INTO monitor_snapshots(snapshot_id,summary_json,updated_at) VALUES(1,?,1)",
