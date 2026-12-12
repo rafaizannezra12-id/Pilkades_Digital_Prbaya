@@ -83,7 +83,10 @@ Deno.serve(async (req: Request) => {
       headers: { "content-type": "application/json", "x-team-import-signature": tpsSignature },
       body: tpsBody,
     });
-    if (!tpsImport.ok) {\n      const downstreamBody = (await tpsImport.text()).slice(0, 1000);\n      throw new Error("team_tps_import_failed_http_" + tpsImport.status + ":" + downstreamBody);\n    }
+    if (!tpsImport.ok) {
+      const downstreamBody = (await tpsImport.text()).slice(0, 1000);
+      throw new Error("team_tps_import_failed_http_" + tpsImport.status + ":" + downstreamBody);
+    }
 
     const pageSize = 250;
     let offset = 0;
