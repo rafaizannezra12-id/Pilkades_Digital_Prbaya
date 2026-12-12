@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS team_activity (
   event_id TEXT PRIMARY KEY,
   actor_id TEXT NOT NULL,
   actor_name TEXT NOT NULL,
+  actor_username TEXT NOT NULL,
   actor_region TEXT,
   action TEXT NOT NULL,
   record_key TEXT,
