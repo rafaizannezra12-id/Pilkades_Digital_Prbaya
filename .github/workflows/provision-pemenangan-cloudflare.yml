@@ -66,7 +66,7 @@ jobs:
             local db_id
             db_id="$(printf '%s' "$result" | jq -r --arg name "$db_name" '.[] | select(.name == $name) | .uuid' | head -n1)"
             if [[ -z "$db_id" || "$db_id" == "null" ]]; then
-              wrangler d1 create "$db_name"
+              wrangler d1 create "$db_name" >&2
               result="$(wrangler d1 list --json)"
               db_id="$(printf '%s' "$result" | jq -r --arg name "$db_name" '.[] | select(.name == $name) | .uuid' | head -n1)"
             fi
