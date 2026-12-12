@@ -16,9 +16,8 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     companion object {
-        const val LOGIN = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username"
-        const val DATA = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-data-sync"
-        const val KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE"
+        const val IDENTITY = BuildConfig.IDENTITY_API_URL
+        const val DATA = BuildConfig.TEAM_API_URL
         const val NAVY = 0xFF102C59.toInt()
         const val BLUE = 0xFF3978E8.toInt()
         const val BG = 0xFFF2F5FA.toInt()
@@ -59,7 +58,7 @@ class MainActivity : Activity() {
     private fun post(url:String,payload:JSONObject,bearer:String):JSONObject {
         val c=URL(url).openConnection() as HttpURLConnection
         c.requestMethod="POST"; c.connectTimeout=20000; c.readTimeout=30000; c.doOutput=true
-        c.setRequestProperty("Content-Type","application/json"); c.setRequestProperty("apikey",KEY)
+        c.setRequestProperty("Content-Type","application/json")
         if(bearer.isNotBlank()) c.setRequestProperty("Authorization","Bearer $bearer")
         c.outputStream.use{it.write(payload.toString().toByteArray(Charsets.UTF_8))}
         val stream=if(c.responseCode in 200..299)c.inputStream else c.errorStream
@@ -81,8 +80,8 @@ class MainActivity : Activity() {
             if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return@btn}
             info.text="Memverifikasi akun..."
             io.execute{try{
-                val res=post(LOGIN,JSONObject().put("action","login").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
-                token=res.getString("token");user=res.getJSONObject("petugas")
+                val res=post(IDENTITY+"/v1/login",JSONObject().put("app","team").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
+                token=res.getString("token");user=res.getJSONObject("account")
                 if(user.optString("peran").lowercase(Locale.ROOT)!="tim pemenangan") throw Exception("Aplikasi ini khusus akun Tim Pemenangan.")
                 getSharedPreferences("team_pemenangan",MODE_PRIVATE).edit().putString("token",token).apply()
                 runOnUiThread{loadData()}
@@ -90,13 +89,13 @@ class MainActivity : Activity() {
         },LinearLayout.LayoutParams(-1,dp(50)).apply{topMargin=dp(14)})
         setContentView(page)
     }
-    private fun verify(){io.execute{try{user=post(LOGIN,JSONObject().put("action","me"),token).getJSONObject("petugas");runOnUiThread{loadData()}}catch(e:Exception){token="";getSharedPreferences("team_pemenangan",MODE_PRIVATE).edit().clear().apply();runOnUiThread{login("Sesi berakhir. Silakan login kembali.")}}}}
+    private fun verify(){io.execute{try{user=post(IDENTITY+"/v1/session/check",JSONObject().put("app","team"),token).getJSONObject("account");runOnUiThread{loadData()}}catch(e:Exception){token="";getSharedPreferences("team_pemenangan",MODE_PRIVATE).edit().clear().apply();runOnUiThread{login("Sesi berakhir. Silakan login kembali.")}}}}
     private fun loadData(){
         screenMessage("Memuat DPT simulasi...")
         io.execute{try{
             val all=mutableListOf<JSONObject>(); var offset=0; var total=0
             do{
-                val p=post(DATA,JSONObject().put("action","list").put("dataset","dpt_aktif").put("limit",500).put("offset",offset),token)
+                val p=post(DATA+"/v1/team/list",JSONObject().put("dataset","dpt_aktif").put("limit",500).put("offset",offset),token)
                 val a=p.optJSONArray("records")?:JSONArray(); total=p.optInt("total",total)
                 for(i in 0 until a.length()) all.add(a.getJSONObject(i))
                 offset+=a.length()
@@ -105,7 +104,7 @@ class MainActivity : Activity() {
             val saved=mutableMapOf<String,String>();val vers=mutableMapOf<String,Long>()
             var o=0;var t=0
             do{
-                val p=post(DATA,JSONObject().put("action","list").put("dataset","team_pemenangan_data").put("limit",500).put("offset",o),token)
+                val p=post(DATA+"/v1/team/list",JSONObject().put("dataset","team_pemenangan_data").put("limit",500).put("offset",o),token)
                 val a=p.optJSONArray("records")?:JSONArray();t=p.optInt("total",t)
                 for(i in 0 until a.length()){val x=a.getJSONObject(i);saved[x.optString("record_key")]=x.optJSONObject("data")?.optString("calon","")?:"";vers[x.optString("record_key")]=x.optLong("version",1)}
                 o+=a.length();if(a.length()==0)break
@@ -194,7 +193,7 @@ class MainActivity : Activity() {
         val data=JSONObject().put("calon",candidate).put("simulasi",true).put("tpsId",tpsId)
         Toast.makeText(this,"Menyimpan pilihan...",Toast.LENGTH_SHORT).show()
         io.execute{try{
-            val result=post(DATA,JSONObject().put("action","upsert").put("dataset","team_pemenangan_data").put("records",JSONArray().put(JSONObject().put("record_key",key).put("expected_version",version).put("data",data))),token)
+            val result=post(DATA+"/v1/team/upsert",JSONObject().put("records",JSONArray().put(JSONObject().put("record_key",key).put("expected_version",version).put("data",data))),token)
             if(result.optInt("conflict_count")>0)throw Exception("Data berubah di perangkat lain. Muat ulang.")
             val saved=result.optJSONArray("saved")?.optJSONObject(0)?:throw Exception("Penyimpanan belum terverifikasi.")
             choices[key]=candidate;versions[key]=saved.optLong("version",version+1)
@@ -229,5 +228,5 @@ class MainActivity : Activity() {
             body.addView(row,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(5)})
         }
     }
-    private fun mask(raw:String):String{val d=raw.filter{it.isDigit()};return if(d.length<8)d else d.take(4)+"*".repeat(d.length-8)+d.takeLast(4)}
+    private fun mask(raw:String):String{if(raw.contains("*"))return raw;val d=raw.filter{it.isDigit()};return if(d.length<8)d else d.take(4)+"*".repeat((d.length-8).coerceAtLeast(1))+d.takeLast(4)}
 }
