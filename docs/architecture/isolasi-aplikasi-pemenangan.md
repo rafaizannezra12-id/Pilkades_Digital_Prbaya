@@ -36,7 +36,7 @@ Database Pemantau menyimpan ringkasan agregat, status seluruh TPS, dan aktivitas
 
 ## Infrastruktur sasaran
 
-Implementasi kode menggunakan Cloudflare Workers + D1 dengan tiga database terpisah: satu database identitas pusat, satu database kerja Team, dan satu database agregat Pemantau. D1 Team dan D1 Pemantau tidak saling berbagi database atau kredensial. Worker Team mengirim replikasi satu arah ke Worker Pemantau melalui outbox dan HMAC. Tidak ada resource cloud yang dibuat atau dideploy oleh perubahan kode ini; batas layanan gratis harus diverifikasi saat provisioning.
+Implementasi kode menggunakan Cloudflare Workers + D1 dengan tiga database terpisah: satu database identitas pusat, satu database kerja Team, dan satu database agregat Pemantau. D1 Team dan D1 Pemantau tidak saling berbagi database atau kredensial. Worker Team mengirim replikasi satu arah ke Worker Pemantau melalui outbox dan HMAC. Tidak ada resource cloud yang dibuat atau dideploy oleh perubahan kode ini; batas layanan gratis harus diverifikasi saat provisioning. Pada dokumentasi Cloudflare saat ini, Workers Free memberi kuota 100.000 request/hari; D1 Free mencakup sampai 10 database per akun, 500 MB per database, 5 GB total, 5 juta row read/hari, dan 100.000 row write/hari. Jika batas harian D1 tercapai, query ditolak sampai kuota reset; karena itu endpoint daftar memakai indeks TPS, impor menggunakan batch, dan ringkasan dihitung ulang hanya saat snapshot impor lalu diperbarui secara inkremental.
 
 ## Urutan implementasi dan gerbang keselamatan
 
