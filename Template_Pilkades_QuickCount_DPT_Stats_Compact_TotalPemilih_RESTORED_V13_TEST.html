@@ -1061,7 +1061,7 @@ function groupsForActiveUser(){
   if(!active) return officeGroups;
   const role=String(active.peran||'').trim().toLowerCase().replace(/\s+/g,' ');
   if(role==='admin pusat') return officeGroups;
-  if(role==='admin'||role==='admin kantor') return officeGroups.filter(([group])=>group!=='ADMINISTRASI SISTEM');
+  if(['admin','admin kantor','admin panitia','administrator panitia'].includes(role)) return officeGroups.filter(([group])=>group!=='ADMINISTRASI SISTEM');
   if(role==='calon kepala desa'||role==='pemantau') return officeGroups.filter(([group])=>group!=='MASTER DATA'&&group!=='ADMINISTRASI SISTEM');
   return officeGroups;
 }
