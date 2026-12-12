@@ -6,6 +6,7 @@ Worker API dan D1 database ini hanya untuk data kerja Team Pemenangan. Tidak mem
 
 - Snapshot DPT aktif minimal: nama, NIK tersamarkan, dusun/alamat, dan TPS.
 - Pilihan Calon 01–05 yang secara eksplisit merupakan **simulasi internal**, bukan preferensi politik pemilih.
+- Referensi TPS untuk memvalidasi penugasan akun.
 - Aktivitas kerja Team Pemenangan.
 
 Record key sumber berupa kunci acak/hash; API tidak menyalin NIK mentah. Field selain yang diizinkan dibuang saat impor.
@@ -38,4 +39,4 @@ Panggil Edge Function dengan autentikasi service-role dan header `x-team-import-
 - `POST /v1/team/upsert` — simpan pilihan simulasi dengan optimistic version check.
 - `POST /internal/import/voters` — impor snapshot bertanda tangan HMAC.
 
-Semua endpoint aplikasi memvalidasi scope `team` pada Worker Identity.
+Semua endpoint aplikasi memvalidasi scope `team` pada Worker Identity. Server membaca `wilayah` akun (format `TPS 001`) dan membatasi daftar serta penyimpanan hanya pada TPS tersebut; TPS dari payload aplikasi tidak dipakai untuk menentukan otorisasi.
