@@ -388,7 +388,7 @@ class MainActivity : Activity() {
             "tempatLahir" to EditText(this).apply { hint = "Tempat Lahir" },
             "tanggalLahir" to EditText(this).apply { hint = "Tanggal Lahir (YYYY-MM-DD)" },
             "jenisKelamin" to EditText(this).apply { hint = "Jenis Kelamin (L/P)" },
-            "statusPerkawinan" to EditText(this).apply { hint = "Status Perkawinan" },
+            "status" to EditText(this).apply { hint = "Status Perkawinan" },
             "alamat" to EditText(this).apply { hint = "Alamat" },
             "rt" to EditText(this).apply { hint = "RT" },
             "rw" to EditText(this).apply { hint = "RW" },
