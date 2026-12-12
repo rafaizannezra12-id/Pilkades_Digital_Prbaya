@@ -386,7 +386,7 @@ class MainActivity : Activity() {
             "tempatLahir" to EditText(this).apply { hint = "Tempat Lahir" },
             "tanggalLahir" to EditText(this).apply { hint = "Tanggal Lahir (YYYY-MM-DD)" },
             "jenisKelamin" to EditText(this).apply { hint = "Jenis Kelamin (L/P)" },
-            "status" to EditText(this).apply { hint = "Status Perkawinan" },
+            "statusPerkawinan" to EditText(this).apply { hint = "Status Perkawinan" },
             "alamat" to EditText(this).apply { hint = "Alamat" },
             "rt" to EditText(this).apply { hint = "RT" },
             "rw" to EditText(this).apply { hint = "RW" },
@@ -395,7 +395,7 @@ class MainActivity : Activity() {
             "alasan" to EditText(this).apply { hint = "Alasan / Dasar DPTb"; minLines = 2; gravity = Gravity.TOP }
         )
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(18), dp(12)) }
-        form.addView(text("TPS Tujuan: \${tps.optString("label", "TPS")}", 14f, NAVY, true), margin(0, 0, 0, 12))
+        form.addView(text("TPS Tujuan: ${tps.optString("label", "TPS")}", 14f, NAVY, true), margin(0, 0, 0, 12))
         fields.values.forEach { field ->
             field.setPadding(dp(12), dp(10), dp(12), dp(10))
             field.background = rounded(WHITE, 10)
