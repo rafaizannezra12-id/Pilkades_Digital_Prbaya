@@ -79,9 +79,10 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
     await env.DB.prepare(`INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at) VALUES(?,?,?,?,?,?,unixepoch())
     ON CONFLICT(record_key) DO UPDATE SET candidate=excluded.candidate,tps_id=excluded.tps_id,actor_id=excluded.actor_id,actor_name=excluded.actor_name,version=excluded.version,updated_at=unixepoch()`).bind(key,candidate,voter.tps_id,session.petugas_id,session.nama,next).run();
     const eventId=crypto.randomUUID();await env.DB.prepare("INSERT INTO team_activity(event_id,actor_id,actor_name,actor_region,action,record_key,tps_id,changed_at) VALUES(?,?,?,?,?,?,?,unixepoch())").bind(eventId,session.petugas_id,session.nama,session.wilayah,"pilihan_simulasi_diperbarui",key,voter.tps_id).run();
+    await queueMonitor(env,{type:"activity.append",activity:{event_id:eventId,actor_name:session.nama,actor_region:session.wilayah,action:"pilihan_simulasi_diperbarui",tps_id:voter.tps_id,changed_at:Math.floor(Date.now()/1000)}});
     saved.push({record_key:key,version:next,is_deleted:false});
    }
-   if(saved.length){const latest=await makeSummary(env);await queueMonitor(env,{type:"summary.snapshot",summary:latest});const recent=await env.DB.prepare("SELECT event_id,actor_name,actor_region,action,tps_id,changed_at FROM team_activity ORDER BY changed_at DESC LIMIT 20").all<Record<string,unknown>>();for(const a of recent.results)await queueMonitor(env,{type:"activity.append",activity:{...a}});await flushMonitor(env);}
+   if(saved.length){const latest=await makeSummary(env);await queueMonitor(env,{type:"summary.snapshot",summary:latest});await flushMonitor(env);}
    return reply(req,env,{saved,conflicts,saved_count:saved.length,conflict_count:conflicts.length});
   }
   return reply(req,env,{error:"not_found"},404);
