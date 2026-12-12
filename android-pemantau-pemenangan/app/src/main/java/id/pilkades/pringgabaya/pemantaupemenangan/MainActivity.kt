@@ -41,14 +41,45 @@ class MainActivity : Activity() {
     private fun bg(color:Int,r:Int=14)=android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius=dp(r).toFloat() }
     private fun button(s:String,color:Int=BLUE,action:()->Unit)=Button(this).apply { text=s; isAllCaps=false; textSize=12f; setTextColor(Color.WHITE); background=bg(color,10); setOnClickListener{action()} }
     private fun post(url:String,payload:JSONObject,bearer:String):JSONObject {
-        val c=URL(url).openConnection() as HttpURLConnection
-        c.requestMethod="POST"; c.connectTimeout=20000; c.readTimeout=30000; c.doOutput=true
-        c.setRequestProperty("Content-Type","application/json")
-        if(bearer.isNotBlank()) c.setRequestProperty("Authorization","Bearer $bearer")
-        c.outputStream.use{it.write(payload.toString().toByteArray(Charsets.UTF_8))}
-        val stream=if(c.responseCode in 200..299)c.inputStream else c.errorStream
-        val raw=stream.bufferedReader().use{it.readText()}; c.disconnect()
-        val result=JSONObject(raw); if(result.has("error")) throw Exception(result.optString("error")); return result
+        val endpoint=url.trim().trimEnd('/')
+        val parsed=try{URL(endpoint)}catch(_:Exception){throw Exception("Alamat layanan tidak valid: $endpoint")}
+        if(parsed.protocol!="https" || parsed.host.isBlank()) throw Exception("Alamat layanan harus menggunakan HTTPS dan host yang valid.")
+        val c=parsed.openConnection() as HttpURLConnection
+        try {
+            c.requestMethod="POST"
+            c.connectTimeout=45000
+            c.readTimeout=45000
+            c.instanceFollowRedirects=true
+            c.doOutput=true
+            c.setRequestProperty("User-Agent","Pilkades-Pemantau-Pemenangan-Android/1.0")
+            c.setRequestProperty("Accept","application/json")
+            c.setRequestProperty("Content-Type","application/json; charset=utf-8")
+            c.setRequestProperty("Connection","keep-alive")
+            if(bearer.isNotBlank()) c.setRequestProperty("Authorization","Bearer $bearer")
+            c.outputStream.use{it.write(payload.toString().toByteArray(Charsets.UTF_8))}
+            val status=c.responseCode
+            val stream=if(status in 200..299)c.inputStream else c.errorStream
+            val raw=stream?.bufferedReader()?.use{it.readText()}?.trim().orEmpty()
+            if(status !in 200..299) {
+                val detail=try{JSONObject(raw).optString("error").ifBlank{raw.take(180)}}catch(_:Exception){raw.take(180)}
+                throw Exception("Layanan menolak permintaan (HTTP $status): ${detail.ifBlank{"tanpa keterangan"}}")
+            }
+            if(raw.isBlank()) throw Exception("Layanan mengirim jawaban kosong (HTTP $status).")
+            val result=try{JSONObject(raw)}catch(_:Exception){throw Exception("Jawaban layanan bukan JSON yang valid (HTTP $status).")}
+            if(result.has("error")) throw Exception(result.optString("error"))
+            return result
+        } finally {
+            c.disconnect()
+        }
+    }
+    private fun networkMessage(e:Exception):String {
+        return when(e) {
+            is java.net.UnknownHostException -> "DNS tidak dapat menemukan alamat Cloudflare. Periksa DNS/jaringan Wi-Fi, lalu coba lagi."
+            is java.net.SocketTimeoutException -> "Koneksi ke Cloudflare melewati batas waktu. Coba lagi saat jaringan Wi-Fi stabil."
+            is java.net.ConnectException -> "Tidak berhasil membuka koneksi HTTPS ke Cloudflare. Periksa akses jaringan Wi-Fi."
+            is javax.net.ssl.SSLException -> "Koneksi aman HTTPS ke Cloudflare gagal: ${e.message ?: "SSL"}"
+            else -> e.message ?: "Terjadi kesalahan komunikasi dengan layanan."
+        }
     }
     private fun login(message:String="") {
         val page=LinearLayout(this).apply { orientation=1; gravity=Gravity.CENTER; setPadding(dp(26),dp(24),dp(26),dp(24)); setBackgroundColor(BG) }
@@ -98,7 +129,7 @@ class MainActivity : Activity() {
                 token=res.getString("token");user=res.getJSONObject("account")
                 getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().putString("token",token).apply()
                 runOnUiThread{loadData()}
-            }catch(e:Exception){runOnUiThread{info.text=e.message?: "Login gagal."}}}
+            }catch(e:Exception){runOnUiThread{info.text=networkMessage(e)}}}
         },LinearLayout.LayoutParams(-1,dp(50)).apply{topMargin=dp(12)})
         setContentView(page)
     }
@@ -116,7 +147,7 @@ class MainActivity : Activity() {
             summary=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_summary"),token)
             activityRows=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token).optJSONArray("records")?:JSONArray()
             runOnUiThread{showApp()}
-        }catch(e:Exception){runOnUiThread{message("Gagal memuat data: ${e.message}",true)}}}
+        }catch(e:Exception){runOnUiThread{message("Gagal memuat data: ${networkMessage(e)}",true)}}}
     }
     private fun message(s:String,error:Boolean=false){val l=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(24),dp(24),dp(24),dp(24));setBackgroundColor(BG)};l.addView(label("APLIKASI PEMANTAU PEMENANGAN",19f,NAVY,true));l.addView(ProgressBar(this));l.addView(label(s,13f,if(error)RED else MUTED));if(error)l.addView(button("Coba lagi"){loadData()});setContentView(l)}
     private fun showApp(){
