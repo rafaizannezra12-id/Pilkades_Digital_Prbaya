@@ -1,10 +1,12 @@
 interface Statement { bind(...values:unknown[]):Statement; first<T=Record<string,unknown>>():Promise<T|null>; all<T=Record<string,unknown>>():Promise<{results:T[]}>; run():Promise<unknown>; }
 interface D1 { prepare(sql:string):Statement; }
 interface ServiceBinding { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; }
-interface Env { DB:D1; IDENTITY:ServiceBinding; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string; }
+interface Env { DB:D1; IDENTITY:ServiceBinding; TEAM:ServiceBinding; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string; }
 type Session={petugas_id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null};
 class ApiFailure extends Error { constructor(readonly code:string,readonly status:number){super(code);} }
 const enc=new TextEncoder();
+const hex=(a:ArrayBuffer)=>[...new Uint8Array(a)].map(x=>x.toString(16).padStart(2,"0")).join("");
+async function sign(raw:string,secret:string){const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return hex(await crypto.subtle.sign("HMAC",k,enc.encode(raw)));}
 async function validSig(raw:string,sig:string,secret:string){if(!secret||!/^[a-f0-9]{64}$/i.test(sig))return false;const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);return crypto.subtle.verify("HMAC",k,Uint8Array.from(sig.match(/../g)!,x=>parseInt(x,16)),enc.encode(raw));}
 function cors(req:Request,env:Env){const origin=req.headers.get("Origin")||"";const allowed=(env.ALLOWED_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);const h=new Headers({"Vary":"Origin","Access-Control-Allow-Headers":"authorization,content-type,x-monitor-signature","Access-Control-Allow-Methods":"POST,OPTIONS"});if(allowed.includes(origin))h.set("Access-Control-Allow-Origin",origin);return h;}
 function reply(req:Request,env:Env,data:unknown,status=200){const h=cors(req,env);h.set("content-type","application/json; charset=utf-8");h.set("cache-control","no-store");const ray=req.headers.get("cf-ray");if(ray)h.set("x-cloudflare-ray",ray);return new Response(JSON.stringify(data),{status,headers:h});}
@@ -41,7 +43,19 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    return reply(req,env,{success:true});
   }
   const session=await readSession(req,env);if(!session)return reply(req,env,{error:"unauthorized"},401);
-  const body=await req.json() as {action?:string;limit?:number;offset?:number};
+  const body=await req.json() as {action?:string;limit?:number;offset?:number;tps_id?:string};
+  if(body.action==="monitor_tps_voters"){
+   const tpsId=String(body.tps_id||"").trim(),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
+   if(!tpsId||tpsId.length>300)return reply(req,env,{error:"invalid_tps_id"},400);
+   const internalBody=JSON.stringify({tps_id:tpsId,limit,offset});
+   const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
+   let upstream:Response;
+   try{upstream=await env.TEAM.fetch("https://team.internal/internal/monitor/voters",{method:"POST",headers:{"content-type":"application/json","x-monitor-signature":signature},body:internalBody});}
+   catch(error){console.error("monitor-team-voters-fetch-failed",error);throw new ApiFailure("team_service_unreachable",502);}
+   const raw=await upstream.text();
+   if(!upstream.ok){console.error("monitor-team-voters-rejected",{status:upstream.status,body:raw.slice(0,300)});return reply(req,env,{error:"team_voter_data_unavailable",upstream_status:upstream.status},upstream.status>=500?503:upstream.status);}
+   try{return reply(req,env,JSON.parse(raw));}catch(error){console.error("monitor-team-voters-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
+  }
   if(body.action==="monitor_summary"){
    let row:{summary_json:string;updated_at:number}|null;
    try{row=await env.DB.prepare("SELECT summary_json,updated_at FROM monitor_snapshots WHERE snapshot_id=1").first<{summary_json:string;updated_at:number}>();}
