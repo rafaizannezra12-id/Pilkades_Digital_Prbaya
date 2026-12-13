@@ -36,7 +36,21 @@ async function flushMonitor(env:Env){
 }
 async function publishSnapshot(env:Env){const summary=await makeSummary(env);await env.DB.prepare("INSERT INTO team_summary(snapshot_id,summary_json,updated_at) VALUES(1,?,unixepoch()) ON CONFLICT(snapshot_id) DO UPDATE SET summary_json=excluded.summary_json,updated_at=unixepoch()").bind(JSON.stringify(summary)).run();await queueMonitor(env,{type:"summary.snapshot",summary});await flushMonitor(env);}
 async function updateCachedSummary(env:Env,session:Session,tpsId:string,oldCandidate:string|null,newCandidate:string,isNew:boolean,previousActorId:string|null){const row=await env.DB.prepare("SELECT summary_json FROM team_summary WHERE snapshot_id=1").first<{summary_json:string}>();if(!row)throw new Error("summary_snapshot_not_ready");const s=JSON.parse(row.summary_json) as Record<string,any>;if(isNew){s.sudah_didata=Number(s.sudah_didata||0)+1;s.belum_didata=Math.max(0,Number(s.total_pemilih||0)-s.sudah_didata);}if(oldCandidate!==newCandidate){const old=s.calon.find((x:any)=>x.calon===oldCandidate);if(old)old.jumlah=Math.max(0,Number(old.jumlah||0)-1);const next=s.calon.find((x:any)=>x.calon===newCandidate);if(next)next.jumlah=Number(next.jumlah||0)+1;}const selected=Number(s.sudah_didata||0),total=Number(s.total_pemilih||0);s.progres=total?Number((selected/total*100).toFixed(1)):0;s.belum_memilih=Math.max(0,total-selected);for(const x of s.calon)x.persentase=selected?Number((Number(x.jumlah||0)/selected*100).toFixed(1)):0;const t=s.tps.find((x:any)=>x.id===tpsId);if(t&&isNew){t.sudah_didata=Number(t.sudah_didata||0)+1;t.belum_didata=Math.max(0,Number(t.total_pemilih||0)-t.sudah_didata);t.progres=t.total_pemilih?Number((t.sudah_didata/t.total_pemilih*100).toFixed(1)):0;}s.tps_selesai=s.tps.filter((x:any)=>x.progres===100).length;const actor=s.petugas.find((x:any)=>x.id===session.id);const now=new Date().toISOString();if(actor){actor.jumlah_perubahan=Number(actor.jumlah_perubahan||0)+1;actor.sudah_didata=Number(actor.sudah_didata||0)+((isNew||previousActorId!==session.id)?1:0);actor.terakhir_aktivitas=now;}else{s.petugas.push({id:session.id,nama:session.nama,username:session.username,wilayah:session.wilayah,sudah_didata:isNew?1:0,jumlah_perubahan:1,terakhir_aktivitas:now});}s.updated_at=now;await env.DB.prepare("UPDATE team_summary SET summary_json=?,updated_at=unixepoch() WHERE snapshot_id=1").bind(JSON.stringify(s)).run();return s;}
-export default {async fetch(req:Request,env:Env):Promise<Response>{
+export default {
+ async scheduled(_controller:unknown,env:Env):Promise<void>{
+  try{
+   const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();
+   if(Number(state?.ready||0)!==1)return;
+   const existing=await env.DB.prepare("SELECT summary_json FROM team_summary WHERE snapshot_id=1").first<{summary_json:string}>();
+   if(!existing){
+    await publishSnapshot(env);
+    return;
+   }
+   await queueMonitor(env,{type:"summary.snapshot",summary:JSON.parse(existing.summary_json)});
+   await flushMonitor(env);
+  }catch(error){console.error("team-monitor-scheduled-snapshot-failed",error);}
+ },
+ async fetch(req:Request,env:Env):Promise<Response>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors(req,env)});
  if(req.method!=="POST")return reply(req,env,{error:"method_not_allowed"},405);
  const path=new URL(req.url).pathname;
