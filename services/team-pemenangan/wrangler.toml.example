@@ -2,6 +2,9 @@ name = "pilkades-team-pemenangan-api"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
+[triggers]
+crons = ["*/1 * * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "pilkades-team-pemenangan"
