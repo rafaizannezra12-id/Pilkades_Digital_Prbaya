@@ -17,12 +17,13 @@ internal object AppHttp {
     private val googleBootstrap = InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8))
 
     private val dohClient = OkHttpClient.Builder()
-        .dns(Dns { hostname ->
-            when (hostname.lowercase()) {
-                "cloudflare-dns.com" -> listOf(cloudflareBootstrap)
-                "dns.google" -> listOf(googleBootstrap)
-                else -> Dns.SYSTEM.lookup(hostname)
-            }
+        .dns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> =
+                when (hostname.lowercase()) {
+                    "cloudflare-dns.com" -> listOf(cloudflareBootstrap)
+                    "dns.google" -> listOf(googleBootstrap)
+                    else -> Dns.SYSTEM.lookup(hostname)
+                }
         })
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -30,7 +31,9 @@ internal object AppHttp {
         .build()
 
     private val apiClient = OkHttpClient.Builder()
-        .dns(Dns { hostname -> resolve(hostname) })
+        .dns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> = resolve(hostname)
+        })
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(40, TimeUnit.SECONDS)
