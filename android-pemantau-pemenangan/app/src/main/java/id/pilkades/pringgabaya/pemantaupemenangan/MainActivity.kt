@@ -92,7 +92,7 @@ class MainActivity : Activity() {
             .build()
     }
     private var token = ""; private var user = JSONObject(); private var tab = "home"
-    private var summary = JSONObject(); private var activityRows = JSONArray()
+    private var summary = JSONObject(); private var activityRows = JSONArray(); private var activityLoadError = ""
     private lateinit var body: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -199,12 +199,25 @@ class MainActivity : Activity() {
     private fun verify(){io.execute{try{user=post(IDENTITY+"/v1/session/check",JSONObject().put("app","monitor"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
     private fun clearSession(){val oldToken=token;if(oldToken.isNotBlank())io.execute{try{post(IDENTITY+"/v1/logout",JSONObject(),oldToken)}catch(_:Exception){}};token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
     private fun loadData(){
-        message("Memuat data pemantauan...")
-        io.execute{try{
-            summary=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_summary"),token)
-            activityRows=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token).optJSONArray("records")?:JSONArray()
-            runOnUiThread{showApp()}
-        }catch(e:Exception){runOnUiThread{message("Gagal memuat data: ${networkMessage(e)}",true)}}}
+        message("Memuat ringkasan pemantauan...")
+        io.execute{
+            try{
+                // Ringkasan adalah data utama dashboard. Tampilkan segera setelah berhasil,
+                // jangan sembunyikan hanya karena endpoint riwayat sedang bermasalah.
+                summary=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_summary"),token)
+                activityLoadError=""
+                runOnUiThread{showApp()}
+                try{
+                    val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token)
+                    activityRows=response.optJSONArray("records")?:JSONArray()
+                }catch(activityError:Exception){
+                    activityLoadError=networkMessage(activityError)
+                }
+                runOnUiThread{if(tab=="riwayat")render()}
+            }catch(e:Exception){
+                runOnUiThread{message("Gagal memuat ringkasan: ${networkMessage(e)}",true)}
+            }
+        }
     }
     private fun message(s:String,error:Boolean=false){val l=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(24),dp(24),dp(24),dp(24));setBackgroundColor(BG)};l.addView(label("APLIKASI PEMANTAU PEMENANGAN",19f,NAVY,true));l.addView(ProgressBar(this));l.addView(label(s,13f,if(error)RED else MUTED));if(error)l.addView(button("Coba lagi"){loadData()});setContentView(l)}
     private fun showApp(){
@@ -247,6 +260,9 @@ class MainActivity : Activity() {
     }
     private fun riwayat(){
         body.addView(label("Riwayat Aktivitas",21f,NAVY,true))
+        if(activityLoadError.isNotBlank()){
+            body.addView(label("Ringkasan utama berhasil dimuat, tetapi riwayat aktivitas gagal diperbarui: $activityLoadError",11f,RED))
+        }
         for(i in 0 until activityRows.length()){val x=activityRows.optJSONObject(i)?:continue;val actor=x.optJSONObject("actor")?:JSONObject();val c=card();c.addView(label(actor.optString("nama","Petugas"),14f,NAVY,true));c.addView(label("${actor.optString("wilayah","")} • ${x.optString("action")}",11f,BLUE,true));c.addView(label("${x.optString("jumlah_data","1")} data • ${formatDate(x.optString("changed_at"))}",11f,MUTED));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
         if(activityRows.length()==0)body.addView(label("Belum ada riwayat aktivitas pendataan.",12f,MUTED))
         body.addView(button("Muat ulang riwayat"){loadData()})
