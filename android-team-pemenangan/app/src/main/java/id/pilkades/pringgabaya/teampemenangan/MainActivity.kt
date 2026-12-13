@@ -196,9 +196,9 @@ class MainActivity : Activity() {
     private fun saveChoice(row:JSONObject,candidate:String){
         val key=row.optString("record_key");if(key.isBlank())return
         val old=choices[key];val version=versions[key]?:0L
-        val tpsId=(row.optJSONObject("data")?:JSONObject()).optString("tpsId","").trim()
-        if(tpsId.isBlank()){Toast.makeText(this,"Data pemilih belum memiliki penugasan TPS yang valid.",Toast.LENGTH_LONG).show();return}
-        val data=JSONObject().put("calon",candidate).put("simulasi",true).put("tpsId",tpsId)
+        // TPS is resolved securely by the server using record_key.
+
+        val data=JSONObject().put("calon",candidate).put("simulasi",true)
         Toast.makeText(this,"Menyimpan pilihan...",Toast.LENGTH_SHORT).show()
         io.execute{try{
             val result=post(DATA+"/v1/team/upsert",JSONObject().put("records",JSONArray().put(JSONObject().put("record_key",key).put("expected_version",version).put("data",data))),token)
