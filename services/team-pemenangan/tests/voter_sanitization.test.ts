@@ -14,6 +14,7 @@ Deno.test("stores only minimal voter fields and masked NIK", () => {
     nik: "5201010101011234",
     dusun: "Dusun A",
     alamat: "Jalan Contoh",
+    jenisKelamin: "L",
     tpsId: "TPS-ID-001",
     tpsNumber: 1,
     tanggal_lahir: "1990-01-01",
@@ -23,6 +24,7 @@ Deno.test("stores only minimal voter fields and masked NIK", () => {
   assertEquals(row.nama, "Contoh Pemilih");
   assertEquals(row.nik, "5201********1234");
   assertEquals(row.tpsId, "TPS-ID-001");
+  assertEquals(row.jenisKelamin, "L");
   assertEquals("tanggal_lahir" in row, false);
   assertEquals("nomor_telepon" in row, false);
   assertEquals("rahasia_lain" in row, false);
