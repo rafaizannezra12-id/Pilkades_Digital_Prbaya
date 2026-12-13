@@ -550,13 +550,13 @@ class MainActivity : Activity() {
         for(i in 0 until tps.length()){
             val tpsRow=tps.optJSONObject(i)?:continue
             val counts=tpsRow.optJSONObject("calon_counts")?:JSONObject()
-            val values=candidates.map{(code,_,_)->counts.optInt(code).toString()}
+            val values=candidates.map{(code,_,_)->counts.optInt(code).takeIf{it>0}?.toString()?:""}
             addDataRow(tpsRow.optString("label","TPS "+(i+1)),values)
         }
         val totalValues=candidates.map{(code,_,_)->
             var found=0
             for(i in 0 until totals.length()){val item=totals.optJSONObject(i)?:continue;if(item.optString("calon")==code){found=item.optInt("jumlah");break}}
-            found.toString()
+            found.takeIf{it>0}?.toString()?:""
         }
         addDataRow("TOTAL",totalValues,true)
         body.addView(table,LinearLayout.LayoutParams(-1,-2))
