@@ -9,8 +9,11 @@ database_id = "REPLACE_WITH_MONITOR_D1_DATABASE_ID"
 migrations_dir = "migrations"
 
 [vars]
-IDENTITY_WORKER_URL = "https://REPLACE_WITH_IDENTITY_WORKER.workers.dev"
 ALLOWED_ORIGINS = ""
+
+[[services]]
+binding = "IDENTITY"
+service = "pilkades-pemenangan-identity"
 
 [observability.logs]
 enabled = true
