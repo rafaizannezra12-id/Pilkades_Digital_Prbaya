@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private val versions = mutableMapOf<String,Long>()
     private var filter = "Semua Calon"
     private var query = ""
+    private var page = 0
     private var tab = "home"
     private lateinit var body: LinearLayout
     private lateinit var header: LinearLayout
@@ -121,7 +122,10 @@ class MainActivity : Activity() {
         header.addView(label("APLIKASI TEAM PEMENANGAN",18f,Color.WHITE,true))
         header.addView(label(user.optString("nama","Tim Pemenangan"),12f,0xFFE0E9F8.toInt()))
         header.addView(label("PENUGASAN: ${user.optString("wilayah","Belum ditetapkan")}",11f,0xFFB9D2FF.toInt(),true))
-        header.addView(btn("Keluar",RED){logout()},LinearLayout.LayoutParams(-1,dp(42)).apply{topMargin=dp(10)})
+        val actions=LinearLayout(this).apply{orientation=0}
+        actions.addView(btn("Tutup aplikasi",0xFF52647D.toInt()){finishAffinity()},LinearLayout.LayoutParams(0,dp(42),1f))
+        actions.addView(btn("Keluar",RED){logout()},LinearLayout.LayoutParams(0,dp(42),1f).apply{leftMargin=dp(8)})
+        header.addView(actions,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         root.addView(header)
         val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(14),dp(14),dp(14))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -155,12 +159,12 @@ class MainActivity : Activity() {
         body.addView(label("Pendataan Pemilih",22f,NAVY,true))
         body.addView(label("${voters.size} data pemilih dari DPT pusat (simulasi)",12f,MUTED))
         val search=EditText(this).apply{hint="Cari nama atau NIK";setSingleLine();setText(query);background=bg(Color.WHITE);setPadding(dp(12),dp(8),dp(12),dp(8))}
-        search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){query=s?.toString().orEmpty();renderRows()};override fun afterTextChanged(e:android.text.Editable?) {}})
+        search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){query=s?.toString().orEmpty();page=0;renderRows()};override fun afterTextChanged(e:android.text.Editable?) {}})
         body.addView(search,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(10)})
         val spinner=Spinner(this)
         val opts=listOf("Semua Calon","Calon 01","Calon 02","Calon 03","Calon 04","Calon 05","Belum memilih")
         spinner.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,opts.map{f->if(f=="Semua Calon")f else if(f=="Belum memilih")"$f (${choices.values.count{it.isBlank()}})" else "$f (${choices.values.count{it==f.takeLast(2)}})"})
-        spinner.setSelection(opts.indexOf(filter).coerceAtLeast(0));spinner.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{override fun onNothingSelected(p:AdapterView<*>?){};override fun onItemSelected(p:AdapterView<*>?,v:View?,pos:Int,id:Long){if(filter!=opts[pos]){filter=opts[pos];renderRows()}}}
+        spinner.setSelection(opts.indexOf(filter).coerceAtLeast(0));spinner.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{override fun onNothingSelected(p:AdapterView<*>?){};override fun onItemSelected(p:AdapterView<*>?,v:View?,pos:Int,id:Long){if(filter!=opts[pos]){filter=opts[pos];page=0;renderRows()}}}
         body.addView(spinner,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
         val count=label("",14f,NAVY,true);count.tag="count";body.addView(count)
         val rows=LinearLayout(this).apply{orientation=1;tag="voterRows"};body.addView(rows)
@@ -170,11 +174,13 @@ class MainActivity : Activity() {
         val rows=body.findViewWithTag<LinearLayout>("voterRows")?:return;rows.removeAllViews()
         val q=query.trim().lowercase(Locale.ROOT);val digits=q.filter{it.isDigit()}
         val shown=voters.filter{r->val d=r.optJSONObject("data")?:JSONObject();val name=d.optString("nama").lowercase(Locale.ROOT);val nik=d.optString("nik").filter{it.isDigit()};val ch=choices[r.optString("record_key")].orEmpty();(q.isBlank()||name.contains(q)||(digits.isNotBlank()&&nik.contains(digits)))&&(filter=="Semua Calon"||(filter=="Belum memilih"&&ch.isBlank())||(filter.startsWith("Calon")&&ch==filter.takeLast(2)))}
-        (body.findViewWithTag<TextView>("count"))?.text="Menampilkan ${shown.size} pemilih"
+        val visibleCount=minOf(shown.size,(page+1)*50)
+        (body.findViewWithTag<TextView>("count"))?.text="Menampilkan ${visibleCount} dari ${shown.size} pemilih"
         if(shown.isEmpty()){rows.addView(label("Data tidak ditemukan.",13f,MUTED));return}
-        shown.take(300).forEach{row->
+        shown.take(visibleCount).forEach{row->
             val d=row.optJSONObject("data")?:JSONObject();val key=row.optString("record_key")
-            val item=card();item.addView(label(d.optString("nama","Tanpa nama"),15f,NAVY,true))
+            val serial=(voters.indexOf(row)+1).coerceAtLeast(1)
+            val item=card();item.addView(label("${String.format(Locale.ROOT,"%03d",serial)} • ${d.optString("nama","Tanpa nama")}",15f,NAVY,true))
             item.addView(label("${mask(d.optString("nik"))} • ${d.optString("dusun",d.optString("alamat",""))}",11f,MUTED))
             val line=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER}
             for(i in 1..5){val code=String.format(Locale.ROOT,"%02d",i);val selected=choices[key]==code
@@ -185,14 +191,14 @@ class MainActivity : Activity() {
             item.addView(line,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
             rows.addView(item,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
         }
-        if(shown.size>300)rows.addView(label("Persempit pencarian untuk melihat hasil lainnya.",11f,MUTED))
+        if(visibleCount<shown.size)rows.addView(btn("Muat 50 data berikutnya",NAVY){page++;renderRows()})
     }
     private fun saveChoice(row:JSONObject,candidate:String){
         val key=row.optString("record_key");if(key.isBlank())return
         val old=choices[key];val version=versions[key]?:0L
-        val tpsId=(row.optJSONObject("data")?:JSONObject()).optString("tpsId","").trim()
-        if(tpsId.isBlank()){Toast.makeText(this,"Data pemilih belum memiliki penugasan TPS yang valid.",Toast.LENGTH_LONG).show();return}
-        val data=JSONObject().put("calon",candidate).put("simulasi",true).put("tpsId",tpsId)
+        // TPS is resolved securely by the server using record_key.
+
+        val data=JSONObject().put("calon",candidate).put("simulasi",true)
         Toast.makeText(this,"Menyimpan pilihan...",Toast.LENGTH_SHORT).show()
         io.execute{try{
             val result=post(DATA+"/v1/team/upsert",JSONObject().put("records",JSONArray().put(JSONObject().put("record_key",key).put("expected_version",version).put("data",data))),token)
