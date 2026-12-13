@@ -139,16 +139,21 @@ export default {
   }
   if(path==="/internal/monitor/voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
-   const body=JSON.parse(raw) as {tps_id?:string;limit?:number;offset?:number;status?:string};
-   const tpsId=String(body.tps_id||"").trim(),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0)),status=String(body.status||"semua");
+   const body=JSON.parse(raw) as {tps_id?:string;limit?:number;offset?:number;status?:string;search?:string};
+   const tpsId=String(body.tps_id||"").trim(),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0)),status=String(body.status||"semua"),search=String(body.search||"").trim().slice(0,80);
    if(!tpsId||tpsId.length>300||!["semua","terdata","belum_terdata"].includes(status))return reply(req,env,{error:"invalid_tps_or_status"},400);
    const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();
    if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
    const tps=await env.DB.prepare("SELECT tps_id,tps_number,tps_label FROM tps_reference WHERE tps_id=?").bind(tpsId).first<{tps_id:string;tps_number:number;tps_label:string}>();
    if(!tps)return reply(req,env,{error:"tps_not_found"},404);
    const filterSql=status==="terdata"?" AND c.record_key IS NOT NULL":status==="belum_terdata"?" AND c.record_key IS NULL":"";
-   const count=await env.DB.prepare("SELECT count(*) total FROM voters v LEFT JOIN team_choices c ON c.record_key=v.record_key WHERE v.tps_id=?"+filterSql).bind(tpsId).first<{total:number}>();
-   const rows=await env.DB.prepare("WITH ranked AS (SELECT record_key,data_json,row_number() OVER (ORDER BY record_key) nomor_urut FROM voters WHERE tps_id=?) SELECT ranked.data_json,ranked.nomor_urut,CASE WHEN c.record_key IS NULL THEN 0 ELSE 1 END AS terdata FROM ranked LEFT JOIN team_choices c ON c.record_key=ranked.record_key WHERE 1=1"+filterSql.replaceAll("c.record_key","c.record_key")+" ORDER BY ranked.nomor_urut LIMIT ? OFFSET ?").bind(tpsId,limit,offset).all<{data_json:string;nomor_urut:number;terdata:number}>();
+   const searchPattern=search?"%"+search.replace(/[%_]/g," ")+"%":"";
+   const searchCountSql=search?" AND v.data_json LIKE ?":"";
+   const searchRowsSql=search?" AND ranked.data_json LIKE ?":"";
+   const countQuery=env.DB.prepare("SELECT count(*) total FROM voters v LEFT JOIN team_choices c ON c.record_key=v.record_key WHERE v.tps_id=?"+filterSql+searchCountSql);
+   const count=await (search?countQuery.bind(tpsId,searchPattern):countQuery.bind(tpsId)).first<{total:number}>();
+   const rowsQuery=env.DB.prepare("WITH ranked AS (SELECT record_key,data_json,row_number() OVER (ORDER BY record_key) nomor_urut FROM voters WHERE tps_id=?) SELECT ranked.data_json,ranked.nomor_urut,CASE WHEN c.record_key IS NULL THEN 0 ELSE 1 END AS terdata FROM ranked LEFT JOIN team_choices c ON c.record_key=ranked.record_key WHERE 1=1"+filterSql+searchRowsSql+" ORDER BY ranked.nomor_urut LIMIT ? OFFSET ?");
+   const rows=await (search?rowsQuery.bind(tpsId,searchPattern,limit,offset):rowsQuery.bind(tpsId,limit,offset)).all<{data_json:string;nomor_urut:number;terdata:number}>();
    const records=rows.results.map(row=>({nomor_urut:Number(row.nomor_urut),status:Number(row.terdata)===1?"terdata":"belum_terdata",data:JSON.parse(row.data_json)}));
    return reply(req,env,{tps:{id:tps.tps_id,nomor:tps.tps_number,label:tps.tps_label},status,total:Number(count?.total||0),limit,offset,records});
   }
