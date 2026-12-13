@@ -89,7 +89,7 @@ jobs:
 
       - name: Deploy Monitor Worker only
         working-directory: services/monitor-pemenangan
-        run: wrangler deploy --keep-vars
+        run: wrangler deploy
 
       - name: Deployment summary
         if: success()
