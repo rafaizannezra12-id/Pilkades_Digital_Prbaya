@@ -13,7 +13,14 @@ async function readSession(req:Request,env:Env):Promise<Session|null>{
  try{r=await fetch(env.IDENTITY_WORKER_URL.replace(/\/$/,"")+"/v1/session/check",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({app:"monitor"})});}
  catch(error){console.error("monitor-identity-fetch-failed",error);throw new ApiFailure("identity_service_unreachable",502);}
  if(r.status===401||r.status===403)return null;
- if(!r.ok){console.error("monitor-identity-upstream-status",r.status);throw new ApiFailure("identity_service_rejected_request",502);}
+ if(!r.ok){
+  let diagnosticBody="";
+  try{diagnosticBody=(await r.clone().text()).slice(0,400);}catch{}
+  let targetOrigin="unavailable";
+  try{targetOrigin=new URL(env.IDENTITY_WORKER_URL).origin;}catch{}
+  console.error("monitor-identity-upstream-response",{status:r.status,statusText:r.statusText,targetOrigin,path:"/v1/session/check",body:diagnosticBody});
+  throw new ApiFailure("identity_service_rejected_request",502);
+ }
  let j:{valid?:boolean;account?:Session};
  try{j=await r.json() as {valid?:boolean;account?:Session};}catch(error){console.error("monitor-identity-invalid-response",error);throw new ApiFailure("identity_service_invalid_response",502);}
  return j.valid&&j.account?j.account:null;
