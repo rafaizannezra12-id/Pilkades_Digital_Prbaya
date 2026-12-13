@@ -364,7 +364,7 @@ class MainActivity : Activity() {
         }
     }
     private fun openTeam(team:JSONObject){
-        selectedPetugas=team;teamVoterRows=JSONArray();teamVoterTotal=0;teamVoterOffset=0;teamSearch="";teamSearchDraft="";teamFromDate="";teamToDate=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(Date());teamError="";tab="team_detail";render();loadTeamVoters(true)
+        selectedPetugas=team;teamVoterRows=JSONArray();teamVoterTotal=0;teamVoterOffset=0;teamSearch="";teamSearchDraft="";teamFromDate="2000-01-01";teamToDate=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(Date());teamError="";tab="team_detail";render();loadTeamVoters(true)
     }
     private fun loadTeamVoters(reset:Boolean){
         if(teamLoading)return
@@ -479,7 +479,6 @@ class MainActivity : Activity() {
         if(count==0)body.addView(label("Tidak ada aktivitas pendataan pada tanggal yang dipilih.",11f,MUTED))
         body.addView(label("Filter tanggal berlaku pada aktivitas yang dimuat (maksimal 100 aktivitas terbaru). Ringkasan total di atas adalah akumulasi keseluruhan.",10f,MUTED))
         body.addView(button("Buka Rekap Hasil"){tab="riwayat";render()})
-        body.addView(button("Muat Ulang Data"){loadData()})
     }
     private fun formatDate(raw:String):String{if(raw.isBlank())return "Belum ada";return try{val d=raw.replace("Z","+0000");SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ",Locale.ROOT).parse(d)?.let{SimpleDateFormat("dd/MM/yyyy HH:mm",Locale("id","ID")).format(it)}?:raw}catch(_:Exception){raw}}
 }
