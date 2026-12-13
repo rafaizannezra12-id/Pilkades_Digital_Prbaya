@@ -1,4 +1,6 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+
+dependencies { implementation("com.squareup.okhttp3:okhttp:4.12.0") }
 val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev").get()
 val appApiUrl = providers.gradleProperty("TEAM_API_URL").orElse("https://pilkades-team-pemenangan-api.rafaizannezra12.workers.dev").get()
 android {
