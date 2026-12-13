@@ -16,5 +16,9 @@ IDENTITY_WORKER_URL = "https://REPLACE_WITH_IDENTITY_WORKER.workers.dev"
 ALLOWED_ORIGINS = ""
 
 [[services]]
+binding = "IDENTITY"
+service = "pilkades-pemenangan-identity"
+
+[[services]]
 binding = "MONITOR"
 service = "pilkades-monitor-pemenangan-api"
