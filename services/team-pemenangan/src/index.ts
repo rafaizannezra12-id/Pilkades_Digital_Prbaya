@@ -81,7 +81,10 @@ export default {
     return;
    }
    const cached=JSON.parse(existing.summary_json) as Record<string,any>;
-   if(!Array.isArray(cached.tps)||cached.tps.some((x:any)=>!x.calon_counts)){
+   const hasTpsCounts=Array.isArray(cached.tps)&&cached.tps.every((x:any)=>x&&x.calon_counts&&typeof x.calon_counts==="object");
+   const tpsCandidateTotal=hasTpsCounts?cached.tps.reduce((sum:number,x:any)=>sum+Object.values(x.calon_counts).reduce((n:number,value:any)=>n+Math.max(0,Number(value)||0),0),0): -1;
+   const globalCandidateTotal=Array.isArray(cached.calon)?cached.calon.reduce((sum:number,x:any)=>sum+Math.max(0,Number(x?.jumlah)||0),0): -1;
+   if(!hasTpsCounts||tpsCandidateTotal!==globalCandidateTotal||globalCandidateTotal!==Number(cached.sudah_didata||0)){
     await publishSnapshot(env);
     return;
    }
