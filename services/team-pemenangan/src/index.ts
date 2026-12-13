@@ -158,6 +158,20 @@ export default {
    }
    return reply(req,env,{success:true,received:count,complete:!!body.complete,expected_count:expectedCount,staged_count:stagedCount});
   }
+  if(path==="/internal/import/voter-gender"){
+   const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-team-import-signature")||"",env.TEAM_IMPORT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
+   const body=JSON.parse(raw) as {records?:Array<{record_key?:string;jenisKelamin?:string}>;complete?:boolean};
+   if(!Array.isArray(body.records)||body.records.length<1||body.records.length>250)return reply(req,env,{error:"invalid_gender_batch"},400);
+   const seen=new Set<string>();
+   const records=body.records.map(item=>{const key=String(item.record_key||"").trim();const gender=String(item.jenisKelamin||"").trim().toUpperCase();if(!key||key.length>300||seen.has(key)||!["L","P",""].includes(gender))throw new Error("invalid_or_duplicate_gender_record");seen.add(key);return {key,gender};});
+   const placeholders=records.map(()=>"?").join(",");
+   const found=await env.DB.prepare("SELECT record_key FROM voters WHERE record_key IN ("+placeholders+")").bind(...records.map(x=>x.key)).all<{record_key:string}>();
+   if(found.results.length!==records.length)return reply(req,env,{error:"gender_refresh_record_mismatch",expected:records.length,matched:found.results.length},409);
+   const statements=records.map(x=>env.DB.prepare("UPDATE voters SET data_json=json_set(data_json,'$.jenisKelamin',?),updated_at=unixepoch() WHERE record_key=?").bind(x.gender,x.key));
+   for(let i=0;i<statements.length;i+=50)await env.DB.batch(statements.slice(i,i+50));
+   if(body.complete)await publishSnapshot(env);
+   return reply(req,env,{success:true,updated:records.length,complete:!!body.complete});
+  }
   if(path==="/internal/monitor/voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {tps_id?:string;limit?:number;offset?:number;status?:string;search?:string};
