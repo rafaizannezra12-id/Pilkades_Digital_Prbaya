@@ -164,9 +164,14 @@ export default {
    if(!Array.isArray(body.records)||body.records.length<1||body.records.length>250)return reply(req,env,{error:"invalid_gender_batch"},400);
    const seen=new Set<string>();
    const records=body.records.map(item=>{const key=String(item.record_key||"").trim();const gender=String(item.jenisKelamin||"").trim().toUpperCase();if(!key||key.length>300||seen.has(key)||!["L","P",""].includes(gender))throw new Error("invalid_or_duplicate_gender_record");seen.add(key);return {key,gender};});
-   const placeholders=records.map(()=>"?").join(",");
-   const found=await env.DB.prepare("SELECT record_key FROM voters WHERE record_key IN ("+placeholders+")").bind(...records.map(x=>x.key)).all<{record_key:string}>();
-   if(found.results.length!==records.length)return reply(req,env,{error:"gender_refresh_record_mismatch",expected:records.length,matched:found.results.length},409);
+   const matched=new Set<string>();
+   for(let i=0;i<records.length;i+=50){
+    const page=records.slice(i,i+50);
+    const placeholders=page.map(()=>"?").join(",");
+    const found=await env.DB.prepare("SELECT record_key FROM voters WHERE record_key IN ("+placeholders+")").bind(...page.map(x=>x.key)).all<{record_key:string}>();
+    for(const row of found.results)matched.add(row.record_key);
+   }
+   if(matched.size!==records.length)return reply(req,env,{error:"gender_refresh_record_mismatch",expected:records.length,matched:matched.size},409);
    const statements=records.map(x=>env.DB.prepare("UPDATE voters SET data_json=json_set(data_json,'$.jenisKelamin',?),updated_at=unixepoch() WHERE record_key=?").bind(x.gender,x.key));
    for(let i=0;i<statements.length;i+=50)await env.DB.batch(statements.slice(i,i+50));
    if(body.complete)await publishSnapshot(env);
