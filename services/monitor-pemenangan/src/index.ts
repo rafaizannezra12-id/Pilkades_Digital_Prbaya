@@ -1,6 +1,7 @@
 interface Statement { bind(...values:unknown[]):Statement; first<T=Record<string,unknown>>():Promise<T|null>; all<T=Record<string,unknown>>():Promise<{results:T[]}>; run():Promise<unknown>; }
 interface D1 { prepare(sql:string):Statement; }
-interface Env { DB:D1; IDENTITY_WORKER_URL:string; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string; }
+interface ServiceBinding { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; }
+interface Env { DB:D1; IDENTITY:ServiceBinding; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string; }
 type Session={petugas_id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null};
 class ApiFailure extends Error { constructor(readonly code:string,readonly status:number){super(code);} }
 const enc=new TextEncoder();
@@ -10,15 +11,13 @@ function reply(req:Request,env:Env,data:unknown,status=200){const h=cors(req,env
 async function readSession(req:Request,env:Env):Promise<Session|null>{
  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();if(!token)return null;
  let r:Response;
- try{r=await fetch(env.IDENTITY_WORKER_URL.replace(/\/$/,"")+"/v1/session/check",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({app:"monitor"})});}
+ try{r=await env.IDENTITY.fetch("https://identity.internal/v1/session/check",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({app:"monitor"})});}
  catch(error){console.error("monitor-identity-fetch-failed",error);throw new ApiFailure("identity_service_unreachable",502);}
  if(r.status===401||r.status===403)return null;
  if(!r.ok){
   let diagnosticBody="";
   try{diagnosticBody=(await r.clone().text()).slice(0,400);}catch{}
-  let targetOrigin="unavailable";
-  try{targetOrigin=new URL(env.IDENTITY_WORKER_URL).origin;}catch{}
-  console.error("monitor-identity-upstream-response",{status:r.status,statusText:r.statusText,targetOrigin,path:"/v1/session/check",body:diagnosticBody});
+  console.error("monitor-identity-upstream-response",{status:r.status,statusText:r.statusText,upstream:"service-binding:pilkades-pemenangan-identity",path:"/v1/session/check",body:diagnosticBody});
   throw new ApiFailure("identity_service_rejected_request",502);
  }
  let j:{valid?:boolean;account?:Session};
