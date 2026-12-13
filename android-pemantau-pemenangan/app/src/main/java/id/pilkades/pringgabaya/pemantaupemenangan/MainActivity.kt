@@ -93,7 +93,7 @@ class MainActivity : Activity() {
     }
     private var token = ""; private var user = JSONObject(); private var tab = "home"
     private var summary = JSONObject(); private var activityRows = JSONArray(); private var activityLoadError = ""
-    private var selectedTps = JSONObject(); private var voterRows = JSONArray(); private var voterOffset = 0; private var voterTotal = 0; private var voterFilter = "semua"; private var voterLoading = false; private var voterError = ""
+    private var selectedTps = JSONObject(); private var voterRows = JSONArray(); private var voterOffset = 0; private var voterTotal = 0; private var voterFilter = "semua"; private var voterSearch = ""; private var voterSearchDraft = ""; private var voterLoading = false; private var voterError = ""
     private lateinit var body: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -251,8 +251,17 @@ class MainActivity : Activity() {
     }
     private fun tps(){
         body.addView(label("Pemantauan TPS",21f,NAVY,true))
-        body.addView(label("Pilih TPS untuk melihat semua pemilih, yang sudah terdata, dan yang belum terdata.",11f,MUTED))
+        body.addView(label("Pilih TPS melalui dropdown atau ketuk kartu TPS.",11f,MUTED))
         val a=summary.optJSONArray("tps")?:JSONArray()
+        val tpsOptions=mutableListOf("Pilih TPS...")
+        for(i in 0 until a.length())tpsOptions.add(a.optJSONObject(i)?.optString("label")?:"")
+        val tpsPicker=Spinner(this)
+        tpsPicker.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,tpsOptions)
+        tpsPicker.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+            override fun onNothingSelected(parent:AdapterView<*>?){}
+            override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){if(position>0&&position<=a.length())openTps(a.optJSONObject(position-1)?:return)}
+        }
+        body.addView(tpsPicker,LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
         for(i in 0 until a.length()){
             val x=a.optJSONObject(i)?:continue
             val c=card()
@@ -265,7 +274,7 @@ class MainActivity : Activity() {
         }
     }
     private fun openTps(tps:JSONObject){
-        selectedTps=tps;voterRows=JSONArray();voterOffset=0;voterTotal=0;voterFilter="semua";voterError="";tab="tps_detail";render();loadTpsVoters(true)
+        selectedTps=tps;voterRows=JSONArray();voterOffset=0;voterTotal=0;voterFilter="semua";voterSearch="";voterSearchDraft="";voterError="";tab="tps_detail";render();loadTpsVoters(true)
     }
     private fun loadTpsVoters(reset:Boolean){
         if(voterLoading)return
@@ -275,7 +284,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_tps_voters").put("tps_id",selectedTps.optString("id")).put("limit",100).put("offset",offset).put("status",voterFilter),token)
+                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_tps_voters").put("tps_id",selectedTps.optString("id")).put("limit",100).put("offset",offset).put("status",voterFilter).put("search",voterSearch),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="tps_detail" && selectedTps.optString("id")==response.optJSONObject("tps")?.optString("id")){
@@ -296,11 +305,23 @@ class MainActivity : Activity() {
         val done=selectedTps.optInt("sudah_didata")
         val pending=selectedTps.optInt("belum_didata")
         body.addView(label("Semua: $all  •  Sudah terdata: $done  •  Belum terdata: $pending",12f,INK,true))
-        val filters=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
-        listOf("semua" to "Semua Pemilih","terdata" to "Sudah Terdata","belum_terdata" to "Belum Terdata").forEach{(key,title)->
-            filters.addView(button(title,if(voterFilter==key)NAVY else BLUE){voterFilter=key;loadTpsVoters(true)},LinearLayout.LayoutParams(0,dp(44),1f).apply{setMargins(dp(2),dp(5),dp(2),dp(8))})
+        body.addView(label("Filter status pemilih",11f,MUTED,true))
+        val statusPicker=Spinner(this)
+        statusPicker.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,listOf("Semua Pemilih","Sudah Terdata","Belum Terdata"))
+        statusPicker.setSelection(when(voterFilter){"terdata"->1;"belum_terdata"->2;else->0},false)
+        statusPicker.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+            override fun onNothingSelected(parent:AdapterView<*>?){}
+            override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){
+                val next=listOf("semua","terdata","belum_terdata").getOrElse(position){"semua"}
+                if(next!=voterFilter){voterFilter=next;loadTpsVoters(true)}
+            }
         }
-        body.addView(filters)
+        body.addView(statusPicker,LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
+        body.addView(label("Cari nama atau NIK",11f,MUTED,true))
+        val searchInput=EditText(this).apply{hint="Masukkan nama atau NIK";setSingleLine(true);textSize=14f;setText(voterSearchDraft);background=bg(Color.WHITE);setPadding(dp(12),dp(8),dp(12),dp(8))}
+        body.addView(searchInput,LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(6)})
+        body.addView(button("Cari pemilih"){voterSearchDraft=searchInput.text.toString().trim();voterSearch=voterSearchDraft;loadTpsVoters(true)},LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
+        if(voterSearch.isNotBlank())body.addView(button("Hapus pencarian",MUTED){voterSearch="";voterSearchDraft="";loadTpsVoters(true)},LinearLayout.LayoutParams(-1,dp(40)).apply{bottomMargin=dp(8)})
         if(voterError.isNotBlank())body.addView(label("Gagal memuat daftar: $voterError",11f,RED))
         var shown=0
         for(i in 0 until voterRows.length()){
