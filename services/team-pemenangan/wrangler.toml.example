@@ -13,5 +13,8 @@ migrations_dir = "migrations"
 
 [vars]
 IDENTITY_WORKER_URL = "https://REPLACE_WITH_IDENTITY_WORKER.workers.dev"
-MONITOR_WORKER_URL = "https://REPLACE_WITH_MONITOR_WORKER.workers.dev"
 ALLOWED_ORIGINS = ""
+
+[[services]]
+binding = "MONITOR"
+service = "pilkades-monitor-pemenangan-api"

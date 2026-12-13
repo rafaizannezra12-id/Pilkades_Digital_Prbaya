@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_deploy:
-        description: "Choose yes to apply the Team D1 migration and deploy the updated Team Worker."
+        description: "Choose yes to deploy the Team Worker with internal Monitor service binding."
         required: true
         type: choice
         options:
@@ -69,7 +69,7 @@ jobs:
             exit 1
           fi
           echo "id=$DB_ID" >> "$GITHUB_OUTPUT"
-      - name: Apply additive snapshot-guard migration
+      - name: Check existing Team D1 migrations
         working-directory: services/team-pemenangan
         env:
           DB_ID: ${{ steps.db.outputs.id }}
@@ -87,7 +87,6 @@ jobs:
           cp wrangler.toml.example wrangler.toml
           sed -i "s/REPLACE_WITH_TEAM_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
           sed -i "s#https://REPLACE_WITH_IDENTITY_WORKER.workers.dev#https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev#g" wrangler.toml
-          sed -i "s#https://REPLACE_WITH_MONITOR_WORKER.workers.dev#https://pilkades-monitor-pemenangan-api.rafaizannezra12.workers.dev#g" wrangler.toml
           wrangler deploy
           printf '%s' "$TEAM_IMPORT_SECRET" | wrangler secret put TEAM_IMPORT_SECRET
           printf '%s' "$MONITOR_EVENT_SECRET" | wrangler secret put MONITOR_EVENT_SECRET
@@ -96,8 +95,8 @@ jobs:
         run: |
           {
             echo "## Team Pemenangan snapshot guard deployment"
-            echo "- Existing Team D1 migration applied."
+            echo "- Existing Team D1 database retained; no new data import."
             echo "- Team Worker updated."
             echo "- No DPT/TPS data import was run."
-            echo "- Identity and Monitor Workers were not changed."
+            echo "- Team-to-Monitor traffic now uses an internal Cloudflare service binding."
           } >> "$GITHUB_STEP_SUMMARY"
