@@ -275,7 +275,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_tps_voters").put("tps_id",selectedTps.optString("id")).put("limit",100).put("offset",offset),token)
+                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_tps_voters").put("tps_id",selectedTps.optString("id")).put("limit",100).put("offset",offset).put("status",voterFilter),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="tps_detail" && selectedTps.optString("id")==response.optJSONObject("tps")?.optString("id")){
@@ -298,7 +298,7 @@ class MainActivity : Activity() {
         body.addView(label("Semua: $all  •  Sudah terdata: $done  •  Belum terdata: $pending",12f,INK,true))
         val filters=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
         listOf("semua" to "Semua Pemilih","terdata" to "Sudah Terdata","belum_terdata" to "Belum Terdata").forEach{(key,title)->
-            filters.addView(button(title,if(voterFilter==key)NAVY else BLUE){voterFilter=key;render()},LinearLayout.LayoutParams(0,dp(44),1f).apply{setMargins(dp(2),dp(5),dp(2),dp(8))})
+            filters.addView(button(title,if(voterFilter==key)NAVY else BLUE){voterFilter=key;loadTpsVoters(true)},LinearLayout.LayoutParams(0,dp(44),1f).apply{setMargins(dp(2),dp(5),dp(2),dp(8))})
         }
         body.addView(filters)
         if(voterError.isNotBlank())body.addView(label("Gagal memuat daftar: $voterError",11f,RED))
