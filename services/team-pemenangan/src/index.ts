@@ -177,6 +177,21 @@ export default {
    if(body.complete)await publishSnapshot(env);
    return reply(req,env,{success:true,updated:records.length,complete:!!body.complete});
   }
+  if(path==="/internal/monitor/team-voters"){
+   const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
+   const body=JSON.parse(raw) as {actor_id?:string;limit?:number;offset?:number;search?:string;from_date?:string;to_date?:string};
+   const actorId=String(body.actor_id||"").trim(),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
+   const search=String(body.search||"").trim().slice(0,80),fromDate=String(body.from_date||""),toDate=String(body.to_date||"");
+   if(!actorId||actorId.length>300||!/^\\d{4}-\\d{2}-\\d{2}$/.test(fromDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
+   const where=" FROM team_choices c JOIN voters v ON v.record_key=c.record_key WHERE c.actor_id=? AND date(c.updated_at,'unixepoch') BETWEEN ? AND ?";
+   const pattern=search?"%"+search.replace(/[%_]/g," ")+"%":"";
+   const searchSql=search?" AND v.data_json LIKE ?":"";
+   const countQuery=env.DB.prepare("SELECT count(*) total"+where+searchSql);
+   const count=await (search?countQuery.bind(actorId,fromDate,toDate,pattern):countQuery.bind(actorId,fromDate,toDate)).first<{total:number}>();
+   const rowsQuery=env.DB.prepare("SELECT c.updated_at,v.data_json FROM team_choices c JOIN voters v ON v.record_key=c.record_key WHERE c.actor_id=? AND date(c.updated_at,'unixepoch') BETWEEN ? AND ?"+searchSql+" ORDER BY c.updated_at DESC,v.record_key LIMIT ? OFFSET ?");
+   const rows=await (search?rowsQuery.bind(actorId,fromDate,toDate,pattern,limit,offset):rowsQuery.bind(actorId,fromDate,toDate,limit,offset)).all<{updated_at:number;data_json:string}>();
+   return reply(req,env,{actor_id:actorId,total:Number(count?.total||0),limit,offset,records:rows.results.map((row,index)=>({nomor_urut:offset+index+1,data:JSON.parse(row.data_json),changed_at:new Date(Number(row.updated_at)*1000).toISOString()}))});
+  }
   if(path==="/internal/monitor/voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {tps_id?:string;limit?:number;offset?:number;status?:string;search?:string};
