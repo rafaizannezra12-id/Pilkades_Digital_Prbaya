@@ -1,0 +1,94 @@
+name: Refresh Team Pemenangan Gender Metadata
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_refresh:
+        description: "Ketik REFRESH-GENDER-11187-DPT untuk memperbarui metadata jenis kelamin tanpa mengganti snapshot"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pemenangan-team-production-import
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Perbarui metadata L/P pada data DPT aktif
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: supabase-production
+    timeout-minutes: 20
+    steps:
+      - name: Validate explicit confirmation and credentials
+        env:
+          CONFIRM_REFRESH: ${{ inputs.confirm_refresh }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRM_REFRESH" == "REFRESH-GENDER-11187-DPT" ]] || { echo "::error::Konfirmasi tidak cocok; pembaruan dibatalkan."; exit 1; }
+          [[ "$SUPABASE_PROJECT_ID" == "ynvxmbxkxqsrwtnrdyhp" ]] || { echo "::error::Project Supabase tidak sesuai."; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Secret SUPABASE_SERVICE_ROLE_KEY belum tersedia."; exit 1; }
+          echo "Konfirmasi dan konfigurasi project valid."
+
+      - name: Refresh gender metadata in bounded batches
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXPECTED=11187
+          PAGE_SIZE=250
+          offset=0
+          total=0
+          pages=0
+          while (( offset < EXPECTED )); do
+            payload="$(jq -cn --argjson offset "$offset" --argjson count "$EXPECTED" \
+              '{action:"gender_page",offset:$offset,expected_count:$count}')"
+            response="$(mktemp)"
+            status="$(curl --silent --show-error --max-time 60 --output "$response" --write-out '%{http_code}' \
+              --request POST --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+              --header "Content-Type: application/json" --data "$payload" \
+              "https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pemenangan-team-data-dispatch")"
+            if [[ "$status" != "200" ]]; then
+              echo "::error::Pembaruan metadata gagal pada offset $offset (HTTP $status)."
+              jq -c '{error:(.error // "gender_refresh_failed")}' "$response" || true
+              exit 1
+            fi
+            success="$(jq -r '.success // false' "$response")"
+            sent="$(jq -r '.records_sent // 0' "$response")"
+            updated="$(jq -r '.downstream.updated // 0' "$response")"
+            next="$(jq -r '.next_offset // -1' "$response")"
+            complete="$(jq -r '.complete // false' "$response")"
+            [[ "$success" == "true" && "$sent" -gt 0 && "$updated" -eq "$sent" && "$next" -eq $((offset + sent)) ]] || {
+              echo "::error::Validasi batch tidak cocok pada offset $offset."
+              jq -c '{success,records_sent,next_offset,complete,downstream,error}' "$response"
+              exit 1
+            }
+            total=$((total + updated))
+            pages=$((pages + 1))
+            offset="$next"
+            echo "Batch $pages selesai: $total / $EXPECTED"
+            rm -f "$response"
+            if [[ "$complete" == "true" ]]; then
+              [[ "$offset" -eq "$EXPECTED" ]] || { echo "::error::Finalisasi muncul sebelum seluruh data diperbarui."; exit 1; }
+              break
+            fi
+          done
+          [[ "$total" -eq "$EXPECTED" && "$offset" -eq "$EXPECTED" ]] || {
+            echo "::error::Pembaruan belum mencapai seluruh data DPT."
+            exit 1
+          }
+          {
+            echo "## Refresh metadata jenis kelamin Team Pemenangan"
+            echo "- Baris DPT diperbarui: $total / $EXPECTED"
+            echo "- Batch: $pages (maksimal 250 baris per batch)"
+            echo "- Hanya kolom metadata jenis kelamin di voters.data_json yang diperbarui."
+            echo "- voters, team_choices, tps_reference, staging, dan import lock tidak diganti atau dihapus."
+            echo "- Snapshot Monitor diterbitkan ulang setelah batch terakhir."
+          } >> "$GITHUB_STEP_SUMMARY"
