@@ -233,7 +233,8 @@ class MainActivity : Activity() {
         val logout=button("Keluar",RED){clearSession();user=JSONObject();summary=JSONObject();activityRows=JSONArray();login("Anda telah keluar.")};logout.textSize=10f;logout.setPadding(dp(7),0,dp(7),0);headerActions.addView(logout,LinearLayout.LayoutParams(-2,dp(34)))
         header.addView(headerActions)
         root.addView(header)
-        val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(dp(13),dp(13),dp(13),dp(13))};scroll.addView(body)
+        val scroll=ScrollView(this);scroll.isFillViewport=true;body=LinearLayout(this).apply{orientation=1;setPadding(if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13))};scroll.addView(body)
+        if(tab=="riwayat")scroll.setOnTouchListener{_,_->true}
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val nav=LinearLayout(this).apply{setBackgroundColor(Color.WHITE);gravity=Gravity.CENTER}
         listOf("home" to "Beranda","tps" to "TPS","petugas" to "Petugas","riwayat" to "Rekap Hasil","hasil" to "Hasil Pendataan").forEach{(k,t)->
@@ -430,26 +431,68 @@ class MainActivity : Activity() {
         body.addView(label("Menampilkan ${teamVoterRows.length()} dari $teamVoterTotal pemilih.",10f,MUTED))
     }
     private fun riwayat(){
-        body.addView(label("Rekap Hasil Pendataan",21f,NAVY,true))
-        body.addView(label("Satu baris untuk setiap TPS • angka pendataan berdasarkan data tersimpan.",11f,MUTED))
-        val horizontal=HorizontalScrollView(this)
-        val table=LinearLayout(this).apply{orientation=1;setPadding(dp(6),dp(8),dp(6),dp(8));background=bg(Color.WHITE)}
-        fun row(values:List<String>,bold:Boolean=false){
-            val line=LinearLayout(this).apply{orientation=0}
-            values.forEachIndexed{index,value->val cell=TextView(this).apply{text=value;textSize=10f;setTextColor(if(bold)NAVY else INK);if(bold)setTypeface(typeface,Typeface.BOLD);gravity=Gravity.CENTER;setPadding(dp(7),dp(9),dp(7),dp(9));minWidth=dp(if(index==0)88 else 58)};line.addView(cell)}
-            table.addView(line)
+        body.addView(label("Rekap Hasil Pendataan",18f,NAVY,true))
+        body.addView(label("Rekap seluruh TPS • tanpa gulir halaman.",9f,MUTED))
+        val table=LinearLayout(this).apply{
+            orientation=1
+            setPadding(dp(3),dp(4),dp(3),dp(4))
+            background=bg(Color.WHITE,10)
         }
-        row(listOf("Nomor TPS","Pemilih L","P","Tot","Terdata L","P","Tot"),true)
+        fun cell(value:String,weight:Float,bold:Boolean=false,color:Int=if(bold) NAVY else INK):TextView =
+            TextView(this).apply{
+                text=value
+                textSize=8f
+                setTextColor(color)
+                if(bold)setTypeface(typeface,Typeface.BOLD)
+                gravity=Gravity.CENTER
+                setPadding(dp(1),dp(3),dp(1),dp(3))
+                includeFontPadding=false
+                layoutParams=LinearLayout.LayoutParams(0,-2,weight)
+            }
+        fun groupedHeader(){
+            val line=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+            line.addView(cell("NO TPS",1.15f,true))
+            line.addView(cell("DPS/DPT",3f,true))
+            line.addView(cell("HASIL PENDATAAN",3f,true))
+            line.addView(cell("%",1f,true))
+            table.addView(line)
+            val sub=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+            sub.addView(cell("",1.15f,true))
+            listOf("L","P","Tot","L","P","Tot").forEach{sub.addView(cell(it,1f,true))}
+            sub.addView(cell("",1f,true))
+            table.addView(sub)
+            val divider=View(this).apply{setBackgroundColor(0xFFDCE4EF.toInt())}
+            table.addView(divider,LinearLayout.LayoutParams(-1,dp(1)))
+        }
+        fun dataRow(values:List<String>,bold:Boolean=false){
+            val line=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+            val weights=listOf(1.15f,1f,1f,1f,1f,1f,1f,1f)
+            values.forEachIndexed{index,value->line.addView(cell(value,weights[index],bold))}
+            table.addView(line,LinearLayout.LayoutParams(-1,-2))
+        }
+        groupedHeader()
         val tps=summary.optJSONArray("tps")?:JSONArray()
         var allL=0;var allP=0;var doneL=0;var doneP=0
         for(i in 0 until tps.length()){
             val x=tps.optJSONObject(i)?:continue
-            val l=x.optInt("pemilih_l");val p=x.optInt("pemilih_p");val dl=x.optInt("terdata_l");val dp=x.optInt("terdata_p")
-            allL+=l;allP+=p;doneL+=dl;doneP+=dp
-            row(listOf(x.optString("label"),l.toString(),p.toString(),(l+p).toString(),dl.toString(),dp.toString(),(dl+dp).toString()))
+            val l=x.optInt("pemilih_l")
+            val p=x.optInt("pemilih_p")
+            val dl=x.optInt("terdata_l")
+            val dpDone=x.optInt("terdata_p")
+            allL+=l;allP+=p;doneL+=dl;doneP+=dpDone
+            val hasResult=(dl+dpDone)>0
+            val totalVoters=l+p
+            val percent=if(hasResult&&totalVoters>0) "%.1f%%".format(Locale.ROOT,(dl+dpDone)*100.0/totalVoters) else ""
+            dataRow(
+                if(hasResult) listOf(x.optString("label"),l.toString(),p.toString(),totalVoters.toString(),dl.toString(),dpDone.toString(),(dl+dpDone).toString(),percent)
+                else listOf(x.optString("label"),"","","","","","","")
+            )
         }
-        row(listOf("TOTAL",allL.toString(),allP.toString(),(allL+allP).toString(),doneL.toString(),doneP.toString(),(doneL+doneP).toString()),true)
-        horizontal.addView(table);body.addView(horizontal,LinearLayout.LayoutParams(-1,-2))
+        val separator=View(this).apply{setBackgroundColor(0xFFDCE4EF.toInt())}
+        table.addView(separator,LinearLayout.LayoutParams(-1,dp(1)))
+        val totalPercent=if(allL+allP>0) "%.1f%%".format(Locale.ROOT,doneL*100.0/(allL+allP)) else ""
+        dataRow(listOf("TOTAL",allL.toString(),allP.toString(),(allL+allP).toString(),doneL.toString(),doneP.toString(),(doneL+doneP).toString(),totalPercent),true)
+        body.addView(table,LinearLayout.LayoutParams(-1,-2))
     }
     private fun hasil(){
         body.addView(label("Hasil Pendataan",21f,NAVY,true))
