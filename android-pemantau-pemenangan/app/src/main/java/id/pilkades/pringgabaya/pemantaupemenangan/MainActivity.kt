@@ -1,6 +1,7 @@
 package id.pilkades.pringgabaya.pemantaupemenangan
 
 import android.app.Activity
+import android.app.DatePickerDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -382,8 +383,29 @@ class MainActivity : Activity() {
         addCard("SUDAH TERDATA",summary.optInt("sudah_didata").toString(),"L: ${summary.optInt("terdata_laki")} • P: ${summary.optInt("terdata_perempuan")}")
         addCard("BELUM TERDATA",summary.optInt("belum_didata").toString())
         addCard("TOTAL PEMILIH",summary.optInt("total_pemilih").toString())
-        body.addView(label("Rincian per TPS dapat dilihat pada menu Rekap Hasil.",11f,MUTED))
+        body.addView(label("Aktivitas pendataan berdasarkan tanggal",13f,NAVY,true))
+        body.addView(button(if(activityDate.isBlank())"Pilih Tanggal" else "Tanggal: $activityDate"){ 
+            val cal=java.util.Calendar.getInstance()
+            DatePickerDialog(this,{_,year,month,day->activityDate=String.format(Locale.ROOT,"%04d-%02d-%02d",year,month+1,day);render()},cal.get(java.util.Calendar.YEAR),cal.get(java.util.Calendar.MONTH),cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
+        })
+        if(activityDate.isNotBlank())body.addView(button("Hapus Filter Tanggal",MUTED){activityDate="";render()})
+        var count=0
+        for(i in 0 until activityRows.length()){
+            val x=activityRows.optJSONObject(i)?:continue
+            val stamp=x.optString("changed_at")
+            if(activityDate.isNotBlank()&&!stamp.startsWith(activityDate))continue
+            count++
+            val actor=x.optJSONObject("actor")?:JSONObject()
+            val c=card()
+            c.addView(label(actor.optString("nama","Petugas"),13f,NAVY,true))
+            c.addView(label("${actor.optString("wilayah")} • ${x.optString("action")}",10f,BLUE,true))
+            c.addView(label(formatDate(stamp),10f,MUTED))
+            body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+        }
+        if(count==0)body.addView(label("Tidak ada aktivitas pendataan pada tanggal yang dipilih.",11f,MUTED))
+        body.addView(label("Filter tanggal berlaku pada aktivitas yang dimuat (maksimal 100 aktivitas terbaru). Ringkasan total di atas adalah akumulasi keseluruhan.",10f,MUTED))
         body.addView(button("Buka Rekap Hasil"){tab="riwayat";render()})
+        body.addView(button("Muat Ulang Data"){loadData()})
     }
     private fun formatDate(raw:String):String{if(raw.isBlank())return "Belum ada";return try{val d=raw.replace("Z","+0000");SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ",Locale.ROOT).parse(d)?.let{SimpleDateFormat("dd/MM/yyyy HH:mm",Locale("id","ID")).format(it)}?:raw}catch(_:Exception){raw}}
 }
