@@ -15,3 +15,11 @@ ALLOWED_ORIGINS = ""
 
 [triggers]
 crons = ["*/1 * * * *"]
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = false
