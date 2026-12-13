@@ -93,6 +93,7 @@ class MainActivity : Activity() {
     }
     private var token = ""; private var user = JSONObject(); private var tab = "home"
     private var summary = JSONObject(); private var activityRows = JSONArray(); private var activityLoadError = ""
+    private var selectedTps = JSONObject(); private var voterRows = JSONArray(); private var voterOffset = 0; private var voterTotal = 0; private var voterFilter = "semua"; private var voterLoading = false; private var voterError = ""
     private lateinit var body: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -238,7 +239,7 @@ class MainActivity : Activity() {
     }
     private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(13),dp(11),dp(13),dp(11));background=bg(Color.WHITE);elevation=dp(1).toFloat()}
     private fun addCard(title:String,value:String,sub:String=""){val c=card();c.addView(label(title,10f,MUTED,true));c.addView(label(value,25f,NAVY,true));if(sub.isNotBlank())c.addView(label(sub,10f,MUTED));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
-    private fun render(){body.removeAllViews();when(tab){"home"->home();"tps"->tps();"petugas"->petugas();"riwayat"->riwayat();else->hasil()}}
+    private fun render(){body.removeAllViews();when(tab){"home"->home();"tps"->tps();"tps_detail"->tpsDetail();"petugas"->petugas();"riwayat"->riwayat();else->hasil()}}
     private fun home(){
         body.addView(label("Beranda Pemantauan",21f,NAVY,true));body.addView(label("Ringkasan pekerjaan Team Pemenangan • seluruh TPS",11f,MUTED))
         addCard("TOTAL PEMILIH",summary.optInt("total_pemilih").toString())
@@ -250,8 +251,76 @@ class MainActivity : Activity() {
     }
     private fun tps(){
         body.addView(label("Pemantauan TPS",21f,NAVY,true))
+        body.addView(label("Pilih TPS untuk melihat semua pemilih, yang sudah terdata, dan yang belum terdata.",11f,MUTED))
         val a=summary.optJSONArray("tps")?:JSONArray()
-        for(i in 0 until a.length()){val x=a.optJSONObject(i)?:continue;val c=card();c.addView(label(x.optString("label"),15f,NAVY,true));c.addView(label("${x.optInt("sudah_didata")} dari ${x.optInt("total_pemilih")} pemilih • ${x.optInt("belum_didata")} belum didata",11f,MUTED));c.addView(label("%.1f%% selesai".format(Locale.ROOT,x.optDouble("progres")),13f,GREEN,true));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
+        for(i in 0 until a.length()){
+            val x=a.optJSONObject(i)?:continue
+            val c=card()
+            c.addView(label(x.optString("label"),15f,NAVY,true))
+            c.addView(label("${x.optInt("sudah_didata")} dari ${x.optInt("total_pemilih")} pemilih • ${x.optInt("belum_didata")} belum terdata",11f,MUTED))
+            c.addView(label("%.1f%% selesai".format(Locale.ROOT,x.optDouble("progres")),13f,GREEN,true))
+            c.addView(label("Ketuk untuk membuka daftar pemilih →",10f,BLUE,true))
+            c.setOnClickListener{openTps(x)}
+            body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+        }
+    }
+    private fun openTps(tps:JSONObject){
+        selectedTps=tps;voterRows=JSONArray();voterOffset=0;voterTotal=0;voterFilter="semua";voterError="";tab="tps_detail";render();loadTpsVoters(true)
+    }
+    private fun loadTpsVoters(reset:Boolean){
+        if(voterLoading)return
+        voterLoading=true;voterError=""
+        val offset=if(reset)0 else voterOffset
+        if(reset){voterRows=JSONArray();voterOffset=0}
+        render()
+        io.execute{
+            try{
+                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_tps_voters").put("tps_id",selectedTps.optString("id")).put("limit",100).put("offset",offset),token)
+                val incoming=response.optJSONArray("records")?:JSONArray()
+                runOnUiThread{
+                    if(tab=="tps_detail" && selectedTps.optString("id")==response.optJSONObject("tps")?.optString("id")){
+                        if(reset)voterRows=JSONArray()
+                        for(i in 0 until incoming.length())voterRows.put(incoming.optJSONObject(i))
+                        voterTotal=response.optInt("total");voterOffset=offset+incoming.length()
+                    }
+                    voterLoading=false;render()
+                }
+            }catch(e:Exception){runOnUiThread{voterLoading=false;voterError=networkMessage(e);render()}}
+        }
+    }
+    private fun tpsDetail(){
+        body.addView(button("← Kembali ke daftar TPS",NAVY){tab="tps";render()})
+        body.addView(label(selectedTps.optString("label","Detail TPS"),21f,NAVY,true))
+        body.addView(label("Nomor urut dimulai kembali dari 001 pada setiap TPS. NIK disamarkan.",11f,MUTED))
+        val all=selectedTps.optInt("total_pemilih")
+        val done=selectedTps.optInt("sudah_didata")
+        val pending=selectedTps.optInt("belum_didata")
+        body.addView(label("Semua: $all  •  Sudah terdata: $done  •  Belum terdata: $pending",12f,INK,true))
+        val filters=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
+        listOf("semua" to "Semua Pemilih","terdata" to "Sudah Terdata","belum_terdata" to "Belum Terdata").forEach{(key,title)->
+            filters.addView(button(title,if(voterFilter==key)NAVY else BLUE){voterFilter=key;render()},LinearLayout.LayoutParams(0,dp(44),1f).apply{setMargins(dp(2),dp(5),dp(2),dp(8))})
+        }
+        body.addView(filters)
+        if(voterError.isNotBlank())body.addView(label("Gagal memuat daftar: $voterError",11f,RED))
+        var shown=0
+        for(i in 0 until voterRows.length()){
+            val x=voterRows.optJSONObject(i)?:continue
+            val status=x.optString("status")
+            if(voterFilter!="semua"&&status!=voterFilter)continue
+            shown++
+            val d=x.optJSONObject("data")?:JSONObject()
+            val c=card()
+            c.addView(label(x.optInt("nomor_urut").toString().padStart(3,'0')+". "+d.optString("nama","Tanpa nama"),14f,NAVY,true))
+            c.addView(label("NIK: ${d.optString("nik","—")}",10f,MUTED))
+            c.addView(label(listOf(d.optString("dusun"),d.optString("alamat")).filter{it.isNotBlank()}.joinToString(" • "),10f,INK))
+            c.addView(label(if(status=="terdata")"SUDAH TERDATA" else "BELUM TERDATA",10f,if(status=="terdata")GREEN else RED,true))
+            body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+        }
+        if(shown==0&&!voterLoading&&voterError.isBlank())body.addView(label(if(voterRows.length()==0)"Memuat data pemilih..." else "Tidak ada pemilih pada kategori ini di halaman yang dimuat.",11f,MUTED))
+        if(voterLoading)body.addView(ProgressBar(this))
+        if(voterOffset<voterTotal&&!voterLoading)body.addView(button("Muat pemilih berikutnya (${voterOffset+1}–${minOf(voterOffset+100,voterTotal)})"){loadTpsVoters(false)})
+        if(voterRows.length()>0)body.addView(label("Menampilkan ${voterRows.length()} dari $voterTotal pemilih.",10f,MUTED))
+        body.addView(button("Muat ulang daftar"){loadTpsVoters(true)})
     }
     private fun petugas(){
         body.addView(label("Aktivitas Petugas",21f,NAVY,true))
