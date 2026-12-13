@@ -31,6 +31,7 @@ export function minimalVoter(
     nik: maskNik(source.nik),
     dusun: source.dusun ?? "",
     alamat: source.alamat ?? "",
+    jenisKelamin: source.jenisKelamin ?? source.jenis_kelamin ?? source.jk ?? "",
     tpsId,
     tpsNumber: tps?.number ?? 0,
     tpsLabel: tps?.label ?? "",
