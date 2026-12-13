@@ -10,9 +10,10 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 /**
- * Resolves application API hosts through public DNS-over-HTTPS.
- * Bootstrap IPs are used only for the two DoH providers; the original
- * hostname remains in the HTTPS URL, preserving TLS SNI and certificate checks.
+ * Resolves API hosts through public DNS-over-HTTPS only.
+ * The API hostname remains in the HTTPS URL, preserving TLS SNI and certificate checks.
+ * System DNS is deliberately not used as a fallback for API hosts because it may
+ * return an intercepted or stale address and silently recreate the connection failure.
  */
 internal object AppHttp {
     private val cloudflareBootstrap = InetAddress.getByAddress(byteArrayOf(1, 1, 1, 1))
@@ -51,9 +52,12 @@ internal object AppHttp {
             .header("Accept", "application/dns-json")
             .build()
         dohClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw UnknownHostException("DNS-over-HTTPS $provider returned HTTP ${response.code}")
+            if (!response.isSuccessful) {
+                throw UnknownHostException("Resolver $provider: HTTP ${response.code}")
+            }
             val json = org.json.JSONObject(response.body?.string().orEmpty())
-            if (json.optInt("Status", 0) != 0) throw UnknownHostException("DNS lookup failed for $hostname")
+            val status = json.optInt("Status", 0)
+            if (status != 0) throw UnknownHostException("Resolver $provider: DNS status $status")
             val answers = json.optJSONArray("Answer") ?: return emptyList()
             val expectedType = if (type == "A") 1 else 28
             val result = mutableListOf<InetAddress>()
@@ -70,20 +74,23 @@ internal object AppHttp {
     private fun resolve(hostname: String): List<InetAddress> {
         if (hostname.equals("cloudflare-dns.com", true)) return listOf(cloudflareBootstrap)
         if (hostname.equals("dns.google", true)) return listOf(googleBootstrap)
-        var lastError: Exception? = null
-        for ((provider, bootstrap) in listOf("cloudflare" to cloudflareBootstrap, "google" to googleBootstrap)) {
+
+        val addresses = linkedSetOf<InetAddress>()
+        val failures = mutableListOf<String>()
+        for (provider in listOf("cloudflare", "google")) {
             try {
-                val ipv4 = query(provider, hostname, "A")
-                if (ipv4.isNotEmpty()) return ipv4
-                val ipv6 = query(provider, hostname, "AAAA")
-                if (ipv6.isNotEmpty()) return ipv6
-            } catch (e: Exception) { lastError = e }
+                addresses.addAll(query(provider, hostname, "A"))
+                addresses.addAll(query(provider, hostname, "AAAA"))
+            } catch (e: Exception) {
+                failures.add("$provider: ${e.message ?: e.javaClass.simpleName}")
+            }
         }
-        try {
-            val system = Dns.SYSTEM.lookup(hostname)
-            if (system.isNotEmpty()) return system
-        } catch (e: Exception) { lastError = e }
-        throw UnknownHostException("Tidak dapat menemukan alamat server $hostname melalui DNS. ${lastError?.message.orEmpty()}")
+        if (addresses.isNotEmpty()) return addresses.toList()
+
+        val detail = failures.joinToString("; ").ifBlank { "kedua resolver tidak memberikan alamat IP" }
+        throw UnknownHostException(
+            "DNS aman gagal untuk $hostname. $detail. DNS bawaan perangkat tidak digunakan."
+        )
     }
 
     fun post(url: String, payload: org.json.JSONObject, bearer: String): org.json.JSONObject {
