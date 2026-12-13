@@ -3,6 +3,8 @@ package id.pilkades.pringgabaya.pemantaupemenangan
 import android.app.Activity
 import android.app.DatePickerDialog
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
@@ -93,6 +95,7 @@ class MainActivity : Activity() {
             .build()
     }
     private var token = ""; private var user = JSONObject(); private var tab = "home"
+    private val candidatePhotoCache = mutableMapOf<String,Bitmap>()
     private var summary = JSONObject(); private var activityRows = JSONArray(); private var activityLoadError = ""; private var activityDate = ""
     private var selectedTps = JSONObject(); private var selectedPetugas = JSONObject(); private var teamVoterRows = JSONArray(); private var teamVoterTotal = 0; private var teamVoterOffset = 0; private var teamSearch = ""; private var teamSearchDraft = ""; private var teamFromDate = ""; private var teamToDate = ""; private var teamLoading = false; private var teamError = ""; private var voterRows = JSONArray(); private var voterOffset = 0; private var voterTotal = 0; private var voterFilter = "semua"; private var voterSearch = ""; private var voterSearchDraft = ""; private var voterLoading = false; private var voterError = ""
     private lateinit var body: LinearLayout
@@ -234,10 +237,10 @@ class MainActivity : Activity() {
         header.addView(headerActions)
         root.addView(header)
         val scroll=ScrollView(this);scroll.isFillViewport=true;body=LinearLayout(this).apply{orientation=1;setPadding(if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13))};scroll.addView(body)
-        if(tab=="riwayat")scroll.setOnTouchListener{_,_->true}
+        if(tab=="riwayat" || tab=="hasil")scroll.setOnTouchListener{_,_->true}
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val nav=LinearLayout(this).apply{setBackgroundColor(Color.WHITE);gravity=Gravity.CENTER}
-        listOf("home" to "Beranda","tps" to "TPS","petugas" to "Petugas","riwayat" to "Rekap Hasil","hasil" to "Hasil Pendataan").forEach{(k,t)->
+        listOf("home" to "Beranda","tps" to "TPS","petugas" to "Petugas","riwayat" to "Rekap Hasil","hasil" to "Hasil").forEach{(k,t)->
             nav.addView(TextView(this).apply{text=t;gravity=Gravity.CENTER;textSize=10f;setTextColor(if(tab==k)Color.WHITE else MUTED);setBackgroundColor(if(tab==k)BLUE else Color.TRANSPARENT);setPadding(dp(2),dp(10),dp(2),dp(10));setOnClickListener{tab=k;render()}},LinearLayout.LayoutParams(0,dp(52),1f))
         }
         root.addView(nav);setContentView(root);render()
@@ -494,34 +497,70 @@ class MainActivity : Activity() {
         dataRow(listOf("TOTAL",allL.toString(),allP.toString(),(allL+allP).toString(),doneL.toString(),doneP.toString(),(doneL+doneP).toString(),totalPercent),true)
         body.addView(table,LinearLayout.LayoutParams(-1,-2))
     }
-    private fun hasil(){
-        body.addView(label("Hasil Pendataan",21f,NAVY,true))
-        body.addView(label("Ringkasan jumlah pemilih yang sudah dan belum didata.",11f,MUTED))
-        addCard("SUDAH TERDATA",summary.optInt("sudah_didata").toString(),"L: ${summary.optInt("terdata_laki")} • P: ${summary.optInt("terdata_perempuan")}")
-        addCard("BELUM TERDATA",summary.optInt("belum_didata").toString())
-        addCard("TOTAL PEMILIH",summary.optInt("total_pemilih").toString())
-        body.addView(label("Aktivitas pendataan berdasarkan tanggal",13f,NAVY,true))
-        body.addView(button(if(activityDate.isBlank())"Pilih Tanggal" else "Tanggal: $activityDate"){ 
-            val cal=java.util.Calendar.getInstance()
-            DatePickerDialog(this,{_,year,month,day->activityDate=String.format(Locale.ROOT,"%04d-%02d-%02d",year,month+1,day);render()},cal.get(java.util.Calendar.YEAR),cal.get(java.util.Calendar.MONTH),cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
-        })
-        if(activityDate.isNotBlank())body.addView(button("Hapus Filter Tanggal",MUTED){activityDate="";render()})
-        var count=0
-        for(i in 0 until activityRows.length()){
-            val x=activityRows.optJSONObject(i)?:continue
-            val stamp=x.optString("changed_at")
-            if(activityDate.isNotBlank()&&!stamp.startsWith(activityDate))continue
-            count++
-            val actor=x.optJSONObject("actor")?:JSONObject()
-            val c=card()
-            c.addView(label(actor.optString("nama","Petugas"),13f,NAVY,true))
-            c.addView(label("${actor.optString("wilayah")} • ${x.optString("action")}",10f,BLUE,true))
-            c.addView(label(formatDate(stamp),10f,MUTED))
-            body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+    private fun candidatePhoto(url:String,view:ImageView){
+        view.tag=url
+        candidatePhotoCache[url]?.let{view.setImageBitmap(it);return}
+        view.setImageResource(android.R.drawable.ic_menu_gallery)
+        io.execute{
+            val bitmap=try{
+                val request=Request.Builder().url(url).get().build()
+                httpClient.newCall(request).execute().use{response->
+                    if(response.isSuccessful)response.body?.byteStream()?.use{BitmapFactory.decodeStream(it)} else null
+                }
+            }catch(_:Exception){null}
+            if(bitmap!=null)runOnUiThread{
+                candidatePhotoCache[url]=bitmap
+                if(view.tag==url)view.setImageBitmap(bitmap)
+            }
         }
-        if(count==0)body.addView(label("Tidak ada aktivitas pendataan pada tanggal yang dipilih.",11f,MUTED))
-        body.addView(label("Filter tanggal berlaku pada aktivitas yang dimuat (maksimal 100 aktivitas terbaru). Ringkasan total di atas adalah akumulasi keseluruhan.",10f,MUTED))
-        body.addView(button("Buka Rekap Hasil"){tab="riwayat";render()})
+    }
+    private fun hasil(){
+        body.addView(label("Hasil Perolehan Dukungan",18f,NAVY,true))
+        body.addView(label("Perolehan setiap calon berdasarkan seluruh TPS.",9f,MUTED))
+        val candidates=listOf(
+            Triple("01","MUSTAKIM","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-1.jpg"),
+            Triple("02","SUTIMAN, SH","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-2.jpg"),
+            Triple("03","GUPRAN, A.Md.Kep","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-3.jpg"),
+            Triple("04","LL HERMAN SUGANDI, ST.SH","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-4.jpg"),
+            Triple("05","LALU SUDI, S.Pd","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-5.jpg")
+        )
+        val table=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;background=bg(Color.WHITE,8);setPadding(dp(2),dp(3),dp(2),dp(3))}
+        val header=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+        header.addView(TextView(this).apply{text="TPS";textSize=9f;setTypeface(typeface,Typeface.BOLD);setTextColor(NAVY);gravity=Gravity.CENTER},LinearLayout.LayoutParams(0,dp(92),1.05f))
+        candidates.forEach{(code,name,photo)->
+            val column=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(1),0,dp(1),0)}
+            column.addView(TextView(this).apply{text=code;textSize=9f;setTypeface(typeface,Typeface.BOLD);setTextColor(NAVY);gravity=Gravity.CENTER})
+            val image=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;background=bg(BG,6)}
+            column.addView(image,LinearLayout.LayoutParams(dp(42),dp(42)).apply{topMargin=dp(2);bottomMargin=dp(2)})
+            candidatePhoto(photo,image)
+            column.addView(TextView(this).apply{text=name;textSize=7.5f;setTextColor(INK);gravity=Gravity.CENTER;maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setTypeface(typeface,Typeface.BOLD)},LinearLayout.LayoutParams(-1,dp(30)))
+            header.addView(column,LinearLayout.LayoutParams(0,dp(92),1f))
+        }
+        table.addView(header)
+        table.addView(View(this).apply{setBackgroundColor(0xFFE3E9F2.toInt())},LinearLayout.LayoutParams(-1,dp(1)))
+        val tps=summary.optJSONArray("tps")?:JSONArray()
+        val totals=summary.optJSONArray("calon")?:JSONArray()
+        fun addDataRow(labelText:String,values:List<String>,total:Boolean=false){
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setBackgroundColor(if(total)0xFFEAF0FA.toInt() else Color.WHITE);minimumHeight=dp(25)}
+            row.addView(TextView(this).apply{text=labelText;textSize=8.5f;setTextColor(if(total)NAVY else INK);setTypeface(typeface,if(total)Typeface.BOLD else Typeface.NORMAL);gravity=Gravity.CENTER;setPadding(dp(1),dp(2),dp(1),dp(2));maxLines=1},LinearLayout.LayoutParams(0,-2,1.05f))
+            values.forEach{value->row.addView(TextView(this).apply{text=value;textSize=9f;setTextColor(if(total)NAVY else INK);setTypeface(typeface,if(total)Typeface.BOLD else Typeface.NORMAL);gravity=Gravity.CENTER;setPadding(0,dp(2),0,dp(2));maxLines=1},LinearLayout.LayoutParams(0,-2,1f))}
+            table.addView(row)
+            table.addView(View(this).apply{setBackgroundColor(0xFFE9EDF4.toInt())},LinearLayout.LayoutParams(-1,dp(1)))
+        }
+        for(i in 0 until tps.length()){
+            val tpsRow=tps.optJSONObject(i)?:continue
+            val counts=tpsRow.optJSONObject("calon_counts")?:JSONObject()
+            val values=candidates.map{(code,_,_)->counts.optInt(code).toString()}
+            addDataRow(tpsRow.optString("label","TPS "+(i+1)),values)
+        }
+        val totalValues=candidates.map{(code,_,_)->
+            var found=0
+            for(i in 0 until totals.length()){val item=totals.optJSONObject(i)?:continue;if(item.optString("calon")==code){found=item.optInt("jumlah");break}}
+            found.toString()
+        }
+        addDataRow("TOTAL",totalValues,true)
+        body.addView(table,LinearLayout.LayoutParams(-1,-2))
+        if(tps.length()==0)body.addView(label("Data TPS belum tersedia.",10f,MUTED))
     }
     private fun formatDate(raw:String):String{if(raw.isBlank())return "Belum ada";return try{val d=raw.replace("Z","+0000");SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ",Locale.ROOT).parse(d)?.let{SimpleDateFormat("dd/MM/yyyy HH:mm:ss",Locale("id","ID")).format(it)}?:raw}catch(_:Exception){raw}}
 }
