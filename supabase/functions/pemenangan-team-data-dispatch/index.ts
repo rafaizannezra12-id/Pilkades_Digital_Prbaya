@@ -92,6 +92,54 @@ Deno.serve(async (req: Request) => {
     };
     const action = input.action;
 
+    if (action === "gender_page") {
+      const offset = input.offset;
+      const expectedCount = input.expected_count;
+      if (!Number.isSafeInteger(offset) || (offset as number) < 0 ||
+          !Number.isSafeInteger(expectedCount) || (expectedCount as number) < 1) {
+        return json({ error: "invalid_gender_page_request" }, 400);
+      }
+      const currentCount = await getExpectedCount(supabaseUrl, serviceKey);
+      if (currentCount !== expectedCount) throw new Error("parent_dpt_count_changed_during_gender_refresh");
+      const query = new URLSearchParams({
+        select: "record_key,data",
+        dataset_key: "eq.dpt_aktif",
+        is_deleted: "eq.false",
+        order: "record_key.asc",
+        limit: String(PAGE_SIZE),
+        offset: String(offset),
+      });
+      const source = await parentRequest(supabaseUrl + "/rest/v1/pilkades_operational_data?" + query, serviceKey);
+      if (!source.ok) throw new Error("parent_dpt_gender_export_failed_http_" + source.status);
+      const rows = await source.json() as Array<{ record_key: string; data: Record<string, unknown> }>;
+      if (!rows.length || (offset as number) >= expectedCount) throw new Error("parent_dpt_gender_page_empty_or_out_of_range");
+      const records = rows.map((row) => {
+        if (!row.record_key) throw new Error("parent_dpt_gender_record_key_missing");
+        const raw = String(row.data?.jenisKelamin ?? row.data?.jenis_kelamin ?? row.data?.jk ?? "").trim().toUpperCase();
+        const jenisKelamin = ["L", "LAKI-LAKI", "LAKI LAKI"].includes(raw) ? "L"
+          : ["P", "PEREMPUAN"].includes(raw) ? "P" : "";
+        return { record_key: row.record_key, jenisKelamin };
+      });
+      if ((offset as number) + records.length > expectedCount) throw new Error("parent_dpt_gender_page_exceeds_expected_count");
+      const complete = (offset as number) + records.length === expectedCount;
+      const body = JSON.stringify({ records, complete });
+      const delivered = await fetch(teamWorkerUrl + "/internal/import/voter-gender", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-team-import-signature": await sign(body, importSecret) },
+        body,
+      });
+      if (!delivered.ok) {
+        const detail = (await delivered.text()).slice(0, 1000);
+        throw new Error("team_voter_gender_update_failed_http_" + delivered.status + ":" + detail);
+      }
+      const downstream = await delivered.json().catch(() => ({})) as Record<string, unknown>;
+      return json({
+        success: true, action: "gender_page", offset, records_sent: records.length,
+        next_offset: (offset as number) + records.length, expected_records: expectedCount,
+        complete, downstream,
+      });
+    }
+
     if (action === "initialize") {
       const [{ records: tpsRecords }, expectedVoterCount] = await Promise.all([
         loadTps(supabaseUrl, serviceKey),
