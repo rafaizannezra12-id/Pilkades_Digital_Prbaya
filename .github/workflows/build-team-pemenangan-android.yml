@@ -44,8 +44,11 @@ jobs:
           echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
-      - name: Build debug APK
-        run: gradle --no-daemon -p android-team-pemenangan assembleDebug
+      - name: Build debug APK with production service endpoints
+        run: |
+          gradle --no-daemon -p android-team-pemenangan assembleDebug \
+            -PIDENTITY_API_URL=https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev \
+            -PTEAM_API_URL=https://pilkades-team-pemenangan-api.rafaizannezra12.workers.dev
       - name: Prepare APK
         run: |
           mkdir -p dist
