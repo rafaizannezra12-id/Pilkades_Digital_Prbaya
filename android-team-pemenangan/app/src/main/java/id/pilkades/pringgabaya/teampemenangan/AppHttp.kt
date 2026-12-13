@@ -2,6 +2,8 @@ package id.pilkades.pringgabaya.teampemenangan
 
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
 import java.net.InetAddress
 import java.net.UnknownHostException
@@ -40,7 +42,7 @@ internal object AppHttp {
         .retryOnConnectionFailure(true)
         .build()
 
-    private fun query(provider: String, hostname: String, type: String, bootstrap: InetAddress): List<InetAddress> {
+    private fun query(provider: String, hostname: String, type: String): List<InetAddress> {
         val url = when (provider) {
             "cloudflare" -> "https://cloudflare-dns.com/dns-query?name=$hostname&type=$type"
             else -> "https://dns.google/resolve?name=$hostname&type=$type"
@@ -71,9 +73,9 @@ internal object AppHttp {
         var lastError: Exception? = null
         for ((provider, bootstrap) in listOf("cloudflare" to cloudflareBootstrap, "google" to googleBootstrap)) {
             try {
-                val ipv4 = query(provider, hostname, "A", bootstrap)
+                val ipv4 = query(provider, hostname, "A")
                 if (ipv4.isNotEmpty()) return ipv4
-                val ipv6 = query(provider, hostname, "AAAA", bootstrap)
+                val ipv6 = query(provider, hostname, "AAAA")
                 if (ipv6.isNotEmpty()) return ipv6
             } catch (e: Exception) { lastError = e }
         }
@@ -85,10 +87,7 @@ internal object AppHttp {
     }
 
     fun post(url: String, payload: org.json.JSONObject, bearer: String): org.json.JSONObject {
-        val body = okhttp3.RequestBody.create(
-            okhttp3.MediaType.parse("application/json; charset=utf-8"),
-            payload.toString()
-        )
+        val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
         val requestBuilder = Request.Builder().url(url).post(body)
             .header("Accept", "application/json")
         if (bearer.isNotBlank()) requestBuilder.header("Authorization", "Bearer $bearer")
