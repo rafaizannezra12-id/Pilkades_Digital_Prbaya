@@ -53,6 +53,23 @@ Deno.serve(async (req: Request) => {
         return reply({ error: "Akun ini nonaktif. Hubungi Admin Panitia." }, 403);
       }
 
+      // Temporary, non-secret boundary diagnostic for the affected account only.
+      // The decrypted value stays in memory and is never returned or written to logs.
+      if (username === "koord01") {
+        const { data: storedPassword, error: storedPasswordError } = await db.rpc("ambil_password_petugas_terenkripsi", {
+          p_petugas_id: petugas.id,
+        });
+        console.log("LOGIN_DIAG input_boundary", {
+          petugasId: petugas.id,
+          inputLength: password.length,
+          inputUtf8Bytes: new TextEncoder().encode(password).length,
+          storedPasswordAvailable: typeof storedPassword === "string",
+          storedPasswordLength: typeof storedPassword === "string" ? storedPassword.length : null,
+          exactMatch: typeof storedPassword === "string" ? password === storedPassword : null,
+          lookupError: storedPasswordError?.message ?? null,
+        });
+      }
+
       const { data: cocok, error: verifyError } = await db.rpc("verifikasi_password_petugas", {
         p_petugas_id: petugas.id, p_password: password,
       });
