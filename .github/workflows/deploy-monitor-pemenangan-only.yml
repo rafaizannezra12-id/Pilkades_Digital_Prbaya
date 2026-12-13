@@ -88,7 +88,7 @@ jobs:
             echo "::error::Masih ada placeholder pada konfigurasi Monitor Worker."
             exit 1
           fi
-          echo "Konfigurasi memakai D1 Monitor yang sudah ada dan Service Binding ke Identity Worker yang sudah ada."
+          echo "Konfigurasi memakai D1 Monitor yang sudah ada dan Service Binding ke Identity serta Team Worker yang sudah ada."
           cat wrangler.toml
 
       - name: Deploy Monitor Worker only
@@ -107,6 +107,7 @@ jobs:
             echo "- Target: pilkades-monitor-pemenangan-api"
             echo "- D1: database pilkades-monitor-pemenangan yang sudah ada"
             echo "- Identity upstream: Worker Identity yang sudah ada"
+            echo "- Team upstream: Worker Team Pemenangan yang sudah ada (read-only internal endpoint)"
             echo "- Tidak membuat/mengubah database atau menjalankan migrasi."
             echo "- Tidak men-deploy Team Worker atau Identity Worker."
             echo "- Tidak mengubah APK maupun data produksi."
