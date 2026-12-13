@@ -56,18 +56,8 @@ class MainActivity : Activity() {
         text=s; isAllCaps=false; textSize=12f; setTextColor(Color.WHITE); background=bg(color,10); setOnClickListener{action()}
     }
     private fun params(h:Int=-2)=LinearLayout.LayoutParams(-1,if(h==-2)-2 else dp(h))
-    private fun post(url:String,payload:JSONObject,bearer:String):JSONObject {
-        val c=URL(url).openConnection() as HttpURLConnection
-        c.requestMethod="POST"; c.connectTimeout=20000; c.readTimeout=30000; c.doOutput=true
-        c.setRequestProperty("Content-Type","application/json")
-        if(bearer.isNotBlank()) c.setRequestProperty("Authorization","Bearer $bearer")
-        c.outputStream.use{it.write(payload.toString().toByteArray(Charsets.UTF_8))}
-        val stream=if(c.responseCode in 200..299)c.inputStream else c.errorStream
-        val raw=stream.bufferedReader().use{it.readText()}; c.disconnect()
-        val result=JSONObject(raw)
-        if(result.has("error")) throw Exception(result.optString("error"))
-        return result
-    }
+    private fun post(url:String,payload:JSONObject,bearer:String):JSONObject = AppHttp.post(url,payload,bearer)
+
     private fun login(message:String="") {
         val page=LinearLayout(this).apply { orientation=1; gravity=Gravity.CENTER; setPadding(dp(26),dp(24),dp(26),dp(24)); setBackgroundColor(BG) }
         page.addView(label("PILKADES DIGITAL",12f,BLUE,true))
