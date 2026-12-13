@@ -94,7 +94,7 @@ class MainActivity : Activity() {
     }
     private var token = ""; private var user = JSONObject(); private var tab = "home"
     private var summary = JSONObject(); private var activityRows = JSONArray(); private var activityLoadError = ""; private var activityDate = ""
-    private var selectedTps = JSONObject(); private var voterRows = JSONArray(); private var voterOffset = 0; private var voterTotal = 0; private var voterFilter = "semua"; private var voterSearch = ""; private var voterSearchDraft = ""; private var voterLoading = false; private var voterError = ""
+    private var selectedTps = JSONObject(); private var selectedPetugas = JSONObject(); private var teamVoterRows = JSONArray(); private var teamVoterTotal = 0; private var teamVoterOffset = 0; private var teamSearch = ""; private var teamSearchDraft = ""; private var teamFromDate = ""; private var teamToDate = ""; private var teamLoading = false; private var teamError = ""; private var voterRows = JSONArray(); private var voterOffset = 0; private var voterTotal = 0; private var voterFilter = "semua"; private var voterSearch = ""; private var voterSearchDraft = ""; private var voterLoading = false; private var voterError = ""
     private lateinit var body: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -243,7 +243,7 @@ class MainActivity : Activity() {
     }
     private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(13),dp(11),dp(13),dp(11));background=bg(Color.WHITE);elevation=dp(1).toFloat()}
     private fun addCard(title:String,value:String,sub:String=""){val c=card();c.addView(label(title,10f,MUTED,true));c.addView(label(value,25f,NAVY,true));if(sub.isNotBlank())c.addView(label(sub,10f,MUTED));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
-    private fun render(){body.removeAllViews();when(tab){"home"->home();"tps"->tps();"tps_detail"->tpsDetail();"petugas"->petugas();"riwayat"->riwayat();else->hasil()}}
+    private fun render(){body.removeAllViews();when(tab){"home"->home();"tps"->tps();"tps_detail"->tpsDetail();"petugas"->petugas();"team_detail"->teamDetail();"riwayat"->riwayat();else->hasil()}}
     private fun home(){
         body.addView(label("Beranda Pemantauan",21f,NAVY,true));body.addView(label("Ringkasan pekerjaan Team Pemenangan • seluruh TPS",11f,MUTED))
         addCard("TOTAL PEMILIH",summary.optInt("total_pemilih").toString(),"L: ${summary.optInt("total_laki")} • P: ${summary.optInt("total_perempuan")}")
@@ -346,13 +346,88 @@ class MainActivity : Activity() {
         if(voterLoading)body.addView(ProgressBar(this))
         if(voterOffset<voterTotal&&!voterLoading)body.addView(button("Muat pemilih berikutnya (${voterOffset+1}–${minOf(voterOffset+100,voterTotal)})"){loadTpsVoters(false)})
         if(voterRows.length()>0)body.addView(label("Menampilkan ${voterRows.length()} dari $voterTotal pemilih.",10f,MUTED))
-        body.addView(button("Muat ulang daftar"){loadTpsVoters(true)})
     }
     private fun petugas(){
-        body.addView(label("Aktivitas Petugas",21f,NAVY,true))
-        body.addView(label("Ketuk panel Team Pemantau untuk membuka hasil pendataan.",11f,MUTED))
+        body.addView(label("Team Pemenangan",21f,NAVY,true))
+        body.addView(label("Pilih panel team untuk melihat daftar pemilih hasil pendataannya.",11f,MUTED))
         val a=summary.optJSONArray("petugas")?:JSONArray()
-        for(i in 0 until a.length()){val x=a.optJSONObject(i)?:continue;val c=card();c.addView(label(x.optString("nama"),14f,NAVY,true));c.addView(label("@${x.optString("username")} • ${x.optString("wilayah")}",10f,MUTED));c.addView(label("${x.optInt("sudah_didata")} data dikerjakan • ${x.optInt("jumlah_perubahan")} aktivitas",12f,INK));c.addView(label("Terakhir: ${formatDate(x.optString("terakhir_aktivitas"))}",10f,MUTED));c.addView(label("Buka Hasil Pendataan →",10f,BLUE,true));c.setOnClickListener{tab="hasil";render()};body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
+        for(i in 0 until a.length()){
+            val x=a.optJSONObject(i)?:continue
+            val c=card()
+            c.addView(label("TEAM "+(i+1).toString().padStart(2,'0'),14f,NAVY,true))
+            c.addView(label(x.optString("nama"),13f,INK,true))
+            c.addView(label("@${x.optString("username")} • ${x.optString("wilayah")}",10f,MUTED))
+            c.addView(label("${x.optInt("sudah_didata")} pemilih terdata",12f,GREEN,true))
+            c.addView(label("Ketuk untuk membuka hasil pendataan →",10f,BLUE,true))
+            c.setOnClickListener{openTeam(x)}
+            body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+        }
+    }
+    private fun openTeam(team:JSONObject){
+        selectedPetugas=team;teamVoterRows=JSONArray();teamVoterTotal=0;teamVoterOffset=0;teamSearch="";teamSearchDraft="";teamFromDate="";teamToDate=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(Date());teamError="";tab="team_detail";render();loadTeamVoters(true)
+    }
+    private fun loadTeamVoters(reset:Boolean){
+        if(teamLoading)return
+        teamLoading=true;teamError=""
+        val offset=if(reset)0 else teamVoterOffset
+        if(reset){teamVoterRows=JSONArray();teamVoterOffset=0}
+        render()
+        io.execute{
+            try{
+                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_team_voters").put("actor_id",selectedPetugas.optString("id")).put("limit",100).put("offset",offset).put("search",teamSearch).put("from_date",teamFromDate).put("to_date",teamToDate),token)
+                val incoming=response.optJSONArray("records")?:JSONArray()
+                runOnUiThread{
+                    if(tab=="team_detail"&&selectedPetugas.optString("id")==response.optString("actor_id")){
+                        if(reset)teamVoterRows=JSONArray()
+                        for(i in 0 until incoming.length())teamVoterRows.put(incoming.optJSONObject(i))
+                        teamVoterTotal=response.optInt("total");teamVoterOffset=offset+incoming.length()
+                    }
+                    teamLoading=false;render()
+                }
+            }catch(e:Exception){runOnUiThread{teamLoading=false;teamError=networkMessage(e);render()}}
+        }
+    }
+    private fun teamDetail(){
+        body.addView(button("← Kembali ke daftar Team",NAVY){tab="petugas";render()})
+        body.addView(label("Hasil Pendataan — TEAM",21f,NAVY,true))
+        body.addView(label("${selectedPetugas.optString("nama")} • ${selectedPetugas.optString("wilayah")}",11f,MUTED))
+        val count=card()
+        count.addView(label("SUDAH TERDATA",10f,MUTED,true))
+        count.addView(label(teamVoterTotal.toString(),23f,GREEN,true))
+        count.addView(label("Pemilih hasil pendataan team ini sesuai filter",10f,MUTED))
+        body.addView(count,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
+        body.addView(label("Cari nama atau NIK pemilih",11f,NAVY,true))
+        val searchInput=EditText(this).apply{hint="Masukkan nama atau NIK";setSingleLine(true);textSize=14f;setText(teamSearchDraft);background=bg(Color.WHITE);setPadding(dp(12),dp(8),dp(12),dp(8))}
+        body.addView(searchInput,LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(6)})
+        body.addView(button("Cari pemilih"){teamSearchDraft=searchInput.text.toString().trim();teamSearch=teamSearchDraft;loadTeamVoters(true)},LinearLayout.LayoutParams(-1,dp(42)).apply{bottomMargin=dp(8)})
+        if(teamSearch.isNotBlank())body.addView(button("Hapus pencarian",MUTED){teamSearch="";teamSearchDraft="";loadTeamVoters(true)},LinearLayout.LayoutParams(-1,dp(38)).apply{bottomMargin=dp(8)})
+        body.addView(label("Filter rentang tanggal pendataan",11f,NAVY,true))
+        val dateRow=LinearLayout(this).apply{orientation=0}
+        fun dateButton(caption:String,value:String,onPick:(String)->Unit):Button{
+            return button(if(value.isBlank())caption else "$caption: $value",NAVY){
+                val initial=try{SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).parse(value)}catch(_:Exception){Date()}
+                val cal=java.util.Calendar.getInstance().apply{time=initial?:Date()}
+                DatePickerDialog(this,{_,year,month,day->onPick(String.format(Locale.ROOT,"%04d-%02d-%02d",year,month+1,day))},cal.get(java.util.Calendar.YEAR),cal.get(java.util.Calendar.MONTH),cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
+            }
+        }
+        dateRow.addView(dateButton("Dari",teamFromDate){teamFromDate=it;if(teamToDate<it)teamToDate=it;loadTeamVoters(true)},LinearLayout.LayoutParams(0,dp(44),1f).apply{rightMargin=dp(4)})
+        dateRow.addView(dateButton("Sampai",teamToDate){teamToDate=it;if(teamFromDate>it)teamFromDate=it;loadTeamVoters(true)},LinearLayout.LayoutParams(0,dp(44),1f).apply{leftMargin=dp(4)})
+        body.addView(dateRow)
+        body.addView(button("Terapkan Filter Tanggal"){loadTeamVoters(true)},LinearLayout.LayoutParams(-1,dp(40)).apply{topMargin=dp(6);bottomMargin=dp(8)})
+        if(teamError.isNotBlank())body.addView(label("Gagal memuat hasil pendataan: $teamError",11f,RED))
+        for(i in 0 until teamVoterRows.length()){
+            val x=teamVoterRows.optJSONObject(i)?:continue
+            val d=x.optJSONObject("data")?:JSONObject()
+            val c=card()
+            c.addView(label("${x.optInt("nomor_urut").toString().padStart(3,'0')}. ${d.optString("nama","Tanpa nama")}",14f,NAVY,true))
+            c.addView(label("NIK: ${d.optString("nik","—")}",10f,MUTED))
+            c.addView(label("Tanggal dan waktu pendataan: ${formatDate(x.optString("changed_at"))}",10f,INK))
+            body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+        }
+        if(teamVoterRows.length()==0&&!teamLoading&&teamError.isBlank())body.addView(label("Tidak ada hasil pendataan team pada filter yang dipilih.",11f,MUTED))
+        if(teamLoading)body.addView(ProgressBar(this))
+        if(teamVoterOffset<teamVoterTotal&&!teamLoading)body.addView(button("Muat data berikutnya"){loadTeamVoters(false)})
+        body.addView(label("Menampilkan ${teamVoterRows.length()} dari $teamVoterTotal pemilih.",10f,MUTED))
     }
     private fun riwayat(){
         body.addView(label("Rekap Hasil Pendataan",21f,NAVY,true))
@@ -375,7 +450,6 @@ class MainActivity : Activity() {
         }
         row(listOf("TOTAL",allL.toString(),allP.toString(),(allL+allP).toString(),doneL.toString(),doneP.toString(),(doneL+doneP).toString()),true)
         horizontal.addView(table);body.addView(horizontal,LinearLayout.LayoutParams(-1,-2))
-        body.addView(button("Muat Ulang Data"){loadData()})
     }
     private fun hasil(){
         body.addView(label("Hasil Pendataan",21f,NAVY,true))
