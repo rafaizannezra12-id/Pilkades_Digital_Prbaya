@@ -25,3 +25,7 @@ persist = true
 enabled = false
 head_sampling_rate = 1
 persist = true
+
+[[services]]
+binding = "TEAM"
+service = "pilkades-team-pemenangan-api"
