@@ -526,24 +526,24 @@ class MainActivity : Activity() {
         )
         val table=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;background=bg(Color.WHITE,8);setPadding(dp(2),dp(3),dp(2),dp(3))}
         val header=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
-        header.addView(TextView(this).apply{text="TPS";textSize=9f;setTypeface(typeface,Typeface.BOLD);setTextColor(NAVY);gravity=Gravity.CENTER},LinearLayout.LayoutParams(0,dp(92),1.05f))
+        header.addView(TextView(this).apply{text="TPS";textSize=9f;setTypeface(typeface,Typeface.BOLD);setTextColor(NAVY);gravity=Gravity.CENTER},LinearLayout.LayoutParams(0,dp(76),1.05f))
         candidates.forEach{(code,name,photo)->
             val column=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(1),0,dp(1),0)}
             column.addView(TextView(this).apply{text=code;textSize=9f;setTypeface(typeface,Typeface.BOLD);setTextColor(NAVY);gravity=Gravity.CENTER})
             val image=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;background=bg(BG,6)}
-            column.addView(image,LinearLayout.LayoutParams(dp(42),dp(42)).apply{topMargin=dp(2);bottomMargin=dp(2)})
+            column.addView(image,LinearLayout.LayoutParams(dp(34),dp(34)).apply{topMargin=dp(2);bottomMargin=dp(2)})
             candidatePhoto(photo,image)
-            column.addView(TextView(this).apply{text=name;textSize=7.5f;setTextColor(INK);gravity=Gravity.CENTER;maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setTypeface(typeface,Typeface.BOLD)},LinearLayout.LayoutParams(-1,dp(30)))
-            header.addView(column,LinearLayout.LayoutParams(0,dp(92),1f))
+            column.addView(TextView(this).apply{text=name;textSize=7.5f;setTextColor(INK);gravity=Gravity.CENTER;maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setTypeface(typeface,Typeface.BOLD)},LinearLayout.LayoutParams(-1,dp(24)))
+            header.addView(column,LinearLayout.LayoutParams(0,dp(76),1f))
         }
         table.addView(header)
         table.addView(View(this).apply{setBackgroundColor(0xFFE3E9F2.toInt())},LinearLayout.LayoutParams(-1,dp(1)))
         val tps=summary.optJSONArray("tps")?:JSONArray()
         val totals=summary.optJSONArray("calon")?:JSONArray()
         fun addDataRow(labelText:String,values:List<String>,total:Boolean=false){
-            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setBackgroundColor(if(total)0xFFEAF0FA.toInt() else Color.WHITE);minimumHeight=dp(25)}
-            row.addView(TextView(this).apply{text=labelText;textSize=8.5f;setTextColor(if(total)NAVY else INK);setTypeface(typeface,if(total)Typeface.BOLD else Typeface.NORMAL);gravity=Gravity.CENTER;setPadding(dp(1),dp(2),dp(1),dp(2));maxLines=1},LinearLayout.LayoutParams(0,-2,1.05f))
-            values.forEach{value->row.addView(TextView(this).apply{text=value;textSize=9f;setTextColor(if(total)NAVY else INK);setTypeface(typeface,if(total)Typeface.BOLD else Typeface.NORMAL);gravity=Gravity.CENTER;setPadding(0,dp(2),0,dp(2));maxLines=1},LinearLayout.LayoutParams(0,-2,1f))}
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setBackgroundColor(if(total)0xFFEAF0FA.toInt() else Color.WHITE);minimumHeight=dp(21)}
+            row.addView(TextView(this).apply{text=labelText;textSize=8.5f;setTextColor(if(total)NAVY else INK);setTypeface(typeface,if(total)Typeface.BOLD else Typeface.NORMAL);gravity=Gravity.CENTER;setPadding(dp(1),dp(1),dp(1),dp(1));maxLines=1},LinearLayout.LayoutParams(0,-2,1.05f))
+            values.forEach{value->row.addView(TextView(this).apply{text=value;textSize=9f;setTextColor(if(total)NAVY else INK);setTypeface(typeface,if(total)Typeface.BOLD else Typeface.NORMAL);gravity=Gravity.CENTER;setPadding(0,dp(1),0,dp(1));maxLines=1},LinearLayout.LayoutParams(0,-2,1f))}
             table.addView(row)
             table.addView(View(this).apply{setBackgroundColor(0xFFE9EDF4.toInt())},LinearLayout.LayoutParams(-1,dp(1)))
         }
