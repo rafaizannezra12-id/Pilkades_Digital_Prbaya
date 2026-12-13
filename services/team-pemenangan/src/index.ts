@@ -3,7 +3,7 @@ interface Statement { bind(...values: unknown[]): Statement; first<T=Record<stri
 interface D1 { prepare(sql:string): Statement; batch<T=unknown>(statements:Statement[]):Promise<T[]>; }
 interface ServiceBinding { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; }
 interface Env {
-  DB:D1; IDENTITY_WORKER_URL:string; MONITOR:ServiceBinding;
+  DB:D1; IDENTITY:ServiceBinding; MONITOR:ServiceBinding;
   TEAM_IMPORT_SECRET:string; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string;
 }
 type Session={id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null};
@@ -13,7 +13,20 @@ async function sign(raw:string,secret:string){const k=await crypto.subtle.import
 async function validSig(raw:string,sig:string,secret:string){if(!secret||!/^[a-f0-9]{64}$/i.test(sig))return false;const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);return crypto.subtle.verify("HMAC",k,Uint8Array.from(sig.match(/../g)!,x=>parseInt(x,16)),enc.encode(raw));}
 function cors(req:Request,env:Env){const origin=req.headers.get("Origin")||"";const allowed=(env.ALLOWED_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);const h=new Headers({"Vary":"Origin","Access-Control-Allow-Headers":"authorization,content-type,x-team-import-signature","Access-Control-Allow-Methods":"POST,OPTIONS"});if(allowed.includes(origin))h.set("Access-Control-Allow-Origin",origin);return h;}
 function reply(req:Request,env:Env,data:unknown,status=200){const h=cors(req,env);h.set("content-type","application/json; charset=utf-8");h.set("cache-control","no-store");return new Response(JSON.stringify(data),{status,headers:h});}
-async function readSession(req:Request,env:Env):Promise<Session|null>{const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();if(!token)return null;const r=await fetch(env.IDENTITY_WORKER_URL.replace(/\/$/,"")+"/v1/session/check",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({app:"team"})});if(!r.ok)return null;const j=await r.json() as {valid?:boolean;account?:Session};return j.valid&&j.account?j.account:null;}
+async function readSession(req:Request,env:Env):Promise<Session|null>{
+ const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();
+ if(!token)return null;
+ const r=await env.IDENTITY.fetch("https://identity.internal/v1/session/check",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({app:"team"})});
+ if(!r.ok){
+  const detail=(await r.clone().text()).slice(0,200);
+  console.error("team-identity-session-rejected",{status:r.status,body:detail});
+  if(r.status===401||r.status===403)return null;
+  throw new Error("identity_service_unavailable");
+ }
+ const j=await r.json() as {valid?:boolean;account?:Session};
+ if(!j.valid||!j.account){console.error("team-identity-session-invalid",{valid:j.valid===true,hasAccount:!!j.account});return null;}
+ return j.account;
+}
 export function maskNik(raw:string){if(raw.includes("*"))return raw;const d=raw.replace(/\D/g,"");if(d.length<8)return "";return d.slice(0,4)+"*".repeat(Math.max(1,d.length-8))+d.slice(-4);}
 export function safeVoter(input:Record<string,unknown>){const tps=String(input.tpsId??input.tps_id??"").trim();const number=Number(input.tpsNumber??input.tps_number);if(!tps||!Number.isInteger(number)||number<1)throw new Error("tps_assignment_required");return {nama:String(input.nama??"").slice(0,160),nik:maskNik(String(input.nik??"")),dusun:String(input.dusun??"").slice(0,120),alamat:String(input.alamat??"").slice(0,240),tpsId:tps,tpsNumber:number,tpsLabel:String(input.tpsLabel??input.tps_label??("TPS "+String(number).padStart(3,"0"))).slice(0,80)};}
 async function assignedTps(env:Env,session:Session){const match=String(session.wilayah||"").trim().match(/^TPS\s*0*(\d+)$/i);const number=match?Number(match[1]):0;if(!Number.isSafeInteger(number)||number<1)return null;return env.DB.prepare("SELECT tps_id,tps_number,tps_label FROM tps_reference WHERE tps_number=?").bind(number).first<{tps_id:string;tps_number:number;tps_label:string}>();}
