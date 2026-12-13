@@ -43,11 +43,11 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    return reply(req,env,{success:true});
   }
   const session=await readSession(req,env);if(!session)return reply(req,env,{error:"unauthorized"},401);
-  const body=await req.json() as {action?:string;limit?:number;offset?:number;tps_id?:string};
+  const body=await req.json() as {action?:string;limit?:number;offset?:number;tps_id?:string;status?:string};
   if(body.action==="monitor_tps_voters"){
-   const tpsId=String(body.tps_id||"").trim(),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
-   if(!tpsId||tpsId.length>300)return reply(req,env,{error:"invalid_tps_id"},400);
-   const internalBody=JSON.stringify({tps_id:tpsId,limit,offset});
+   const tpsId=String(body.tps_id||"").trim(),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0)),status=String(body.status||"semua");
+   if(!tpsId||tpsId.length>300||!["semua","terdata","belum_terdata"].includes(status))return reply(req,env,{error:"invalid_tps_or_status"},400);
+   const internalBody=JSON.stringify({tps_id:tpsId,limit,offset,status});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
    let upstream:Response;
    try{upstream=await env.TEAM.fetch("https://team.internal/internal/monitor/voters",{method:"POST",headers:{"content-type":"application/json","x-monitor-signature":signature},body:internalBody});}
