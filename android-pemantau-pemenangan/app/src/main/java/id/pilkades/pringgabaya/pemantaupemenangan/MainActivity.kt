@@ -480,5 +480,5 @@ class MainActivity : Activity() {
         body.addView(label("Filter tanggal berlaku pada aktivitas yang dimuat (maksimal 100 aktivitas terbaru). Ringkasan total di atas adalah akumulasi keseluruhan.",10f,MUTED))
         body.addView(button("Buka Rekap Hasil"){tab="riwayat";render()})
     }
-    private fun formatDate(raw:String):String{if(raw.isBlank())return "Belum ada";return try{val d=raw.replace("Z","+0000");SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ",Locale.ROOT).parse(d)?.let{SimpleDateFormat("dd/MM/yyyy HH:mm",Locale("id","ID")).format(it)}?:raw}catch(_:Exception){raw}}
+    private fun formatDate(raw:String):String{if(raw.isBlank())return "Belum ada";return try{val d=raw.replace("Z","+0000");SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ",Locale.ROOT).parse(d)?.let{SimpleDateFormat("dd/MM/yyyy HH:mm:ss",Locale("id","ID")).format(it)}?:raw}catch(_:Exception){raw}}
 }
