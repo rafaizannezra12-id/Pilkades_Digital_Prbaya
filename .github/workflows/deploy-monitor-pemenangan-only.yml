@@ -79,12 +79,11 @@ jobs:
           cd services/monitor-pemenangan
           cp wrangler.toml.example wrangler.toml
           sed -i "s/REPLACE_WITH_MONITOR_D1_DATABASE_ID/$MONITOR_D1_ID/g" wrangler.toml
-          sed -i "s#https://REPLACE_WITH_IDENTITY_WORKER.workers.dev#https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev#g" wrangler.toml
           if grep -Eq 'REPLACE_WITH|https://REPLACE' wrangler.toml; then
             echo "::error::Masih ada placeholder pada konfigurasi Monitor Worker."
             exit 1
           fi
-          echo "Konfigurasi hanya menunjuk ke D1 Monitor dan Identity Worker yang sudah ada."
+          echo "Konfigurasi memakai D1 Monitor yang sudah ada dan Service Binding ke Identity Worker yang sudah ada."
           cat wrangler.toml
 
       - name: Deploy Monitor Worker only
