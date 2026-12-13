@@ -1,5 +1,3 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-
 const cors = {
   "Access-Control-Allow-Origin": "null",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -11,6 +9,21 @@ function response(data: unknown, status = 200) {
     status,
     headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
+}
+
+
+async function callRpc<T>(url: string, apiKey: string, name: string, args: Record<string, unknown>) {
+  const response = await fetch(url.replace(/\/$/, "") + "/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: { apikey: apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  const payload = response.ok ? await response.json().catch(() => null) : null;
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    return { data: null as T | null, error: new Error(name + " returned HTTP " + response.status + (detail ? ": " + detail.slice(0, 300) : "")) };
+  }
+  return { data: payload as T, error: null };
 }
 
 const encoder = new TextEncoder();
@@ -36,18 +49,14 @@ Deno.serve(async (req: Request) => {
     return response({ error: "Server configuration incomplete" }, 500);
   }
 
-  // This function is deployed without gateway JWT verification because the
-  // Identity Worker invokes it on a schedule. Require the service-role bearer
-  // explicitly so arbitrary public callers cannot claim the private outbox.
-  if (req.headers.get("authorization") !== "Bearer " + serviceKey) {
+  // This function is deployed without gateway JWT verification. Authenticate
+  // the caller with the secret API key in apikey; sb_secret keys are not JWTs.
+  if (req.headers.get("apikey") !== serviceKey) {
     return response({ error: "Unauthorized" }, 401);
   }
 
   try {
-    const db = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: events, error } = await db.rpc("pemenangan_identity_claim_events", { p_limit: 25 });
+    const { data: events, error } = await callRpc<Array<Record<string, unknown>>>(url, serviceKey, "pemenangan_identity_claim_events", { p_limit: 25 });
     if (error) throw new Error("Outbox claim failed: " + error.message);
 
     let delivered = 0;
@@ -82,14 +91,14 @@ Deno.serve(async (req: Request) => {
           body,
         });
         if (!upstream.ok) throw new Error("Identity endpoint returned HTTP " + upstream.status);
-        const ack = await db.rpc("pemenangan_identity_ack_event", {
+        const ack = await callRpc<unknown>(url, serviceKey, "pemenangan_identity_ack_event", {
           p_event_id: event.event_id, p_error: null,
         });
         if (ack.error) throw new Error("Outbox ack failed: " + ack.error.message);
         delivered++;
       } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown dispatch error";
-        await db.rpc("pemenangan_identity_ack_event", {
+        await callRpc<unknown>(url, serviceKey, "pemenangan_identity_ack_event", {
           p_event_id: event.event_id, p_error: message,
         });
         failed++;
