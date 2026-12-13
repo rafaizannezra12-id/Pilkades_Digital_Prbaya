@@ -182,7 +182,7 @@ export default {
    const body=JSON.parse(raw) as {actor_id?:string;limit?:number;offset?:number;search?:string;from_date?:string;to_date?:string};
    const actorId=String(body.actor_id||"").trim(),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
    const search=String(body.search||"").trim().slice(0,80),fromDate=String(body.from_date||""),toDate=String(body.to_date||"");
-   if(!actorId||actorId.length>300||!/^\\d{4}-\\d{2}-\\d{2}$/.test(fromDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
+   if(!actorId||actorId.length>300||!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)||!/^\d{4}-\d{2}-\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
    const where=" FROM team_choices c JOIN voters v ON v.record_key=c.record_key WHERE c.actor_id=? AND date(c.updated_at,'unixepoch','+7 hours') BETWEEN ? AND ?";
    const pattern=search?"%"+search.replace(/[%_]/g," ")+"%":"";
    const searchSql=search?" AND v.data_json LIKE ?":"";
