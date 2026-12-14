@@ -136,7 +136,9 @@ begin
   end if;
 
   if p_password is not null and p_password <> '' then
-    perform public.atur_password_petugas(p_petugas_id,p_password);
+    if public.atur_password_petugas(p_petugas_id,p_password) is distinct from true then
+      raise exception 'team_account_password_update_failed';
+    end if;
   end if;
 
   return jsonb_build_object(
