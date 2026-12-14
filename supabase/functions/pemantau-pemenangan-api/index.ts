@@ -36,13 +36,6 @@ async function loadScope(db:any,caller:any){
   if(a.jenis_penugasan!==expected||a.tps_id!==null||!code(String(a.calon_id)))throw new Error("candidate_assignment_invalid");
   return {admin:false,candidateIds:[String(a.calon_id)],candidateId:String(a.calon_id),role};
 }
-async function loadMaster(db:any){
-  const [tpsRows,candidateRows]=await Promise.all([
-    allRows(db,"pilkades_operational_data","record_key,data",{eq:(()=>{})} as any).catch(()=>[]),
-    Promise.resolve([]),
-  ]);
-  return {tpsRows,candidateRows};
-}
 async function dptRows(db:any){
   return await allRows(db,"pilkades_operational_data","record_key,data",
     (q:any)=>q.eq("dataset_key","dpt_aktif").eq("is_deleted",false));
@@ -97,13 +90,14 @@ async function summary(db:any,scope:any){
       sudah_didata:stats?.ids.size||0,jumlah_perubahan:stats?.changes||0,
       terakhir_aktivitas:stats?.last||null,calon:code(String(a.calon_id))};
   }).filter(Boolean).sort((a:any,b:any)=>b.sudah_didata-a.sudah_didata);
-  const total=dpt.length,done=new Set(teams.map((r:any)=>String(r.voter_record_key))).size;
+  const doneKeys=new Set(teams.map((r:any)=>String(r.voter_record_key)));
+  const total=dpt.length,done=doneKeys.size;
   const gender=dpt.map((r:any)=>String(obj(r.data).jenisKelamin||"").toUpperCase());
   return {total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),
     progres:total?Number((done*100/total).toFixed(1)):0,total_laki:gender.filter((x:string)=>x==="L").length,
     total_perempuan:gender.filter((x:string)=>x==="P").length,
-    terdata_laki:dpt.filter((r:any)=>teams.some((x:any)=>String(x.voter_record_key)===String(r.record_key))&&String(obj(r.data).jenisKelamin).toUpperCase()==="L").length,
-    terdata_perempuan:dpt.filter((r:any)=>teams.some((x:any)=>String(x.voter_record_key)===String(r.record_key))&&String(obj(r.data).jenisKelamin).toUpperCase()==="P").length,
+    terdata_laki:dpt.filter((r:any)=>doneKeys.has(String(r.record_key))&&String(obj(r.data).jenisKelamin).toUpperCase()==="L").length,
+    terdata_perempuan:dpt.filter((r:any)=>doneKeys.has(String(r.record_key))&&String(obj(r.data).jenisKelamin).toUpperCase()==="P").length,
     tps_terdata:tpsRows.filter((x:any)=>x.sudah_didata>0).length,tps_selesai:tpsRows.filter((x:any)=>x.progres===100).length,
     jumlah_tps:tpsRows.length,tps:tpsRows,calon:Object.keys(candidateTotals).map(c=>({calon:c,jumlah:candidateTotals[c],persentase:done?Number((candidateTotals[c]*100/done).toFixed(1)):0})),
     belum_memilih:Math.max(0,total-done),petugas:petugasRows};
