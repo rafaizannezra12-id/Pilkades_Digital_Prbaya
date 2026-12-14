@@ -192,42 +192,16 @@ Deno.serve(async (req: Request) => {
           const tpsId = String(a.tps_id || "").trim();
           if (!calonId || !tpsId || !password) return reply({ error: "Calon, TPS, dan password wajib dipilih untuk akun Team Pemenangan baru." }, 400);
           if (password.length < 6) return reply({ error: "Password minimal 6 karakter." }, 400);
-          const { data: calonRow, error: calonError } = await db.from("pilkades_operational_data")
-            .select("record_key").eq("dataset_key", "data_calon").eq("record_key", calonId).eq("is_deleted", false).maybeSingle();
-          const { data: tpsRow, error: tpsError } = await db.from("pilkades_operational_data")
-            .select("record_key,data").eq("dataset_key", "daftar_tps").eq("record_key", tpsId).eq("is_deleted", false).maybeSingle();
-          if (calonError || tpsError || !calonRow || !tpsRow) return reply({ error: "Calon atau TPS yang dipilih tidak ditemukan pada data pusat." }, 400);
-          const tpsLabel = String(tpsRow.data?.nomor || tpsRow.data?.label || "");
-          if (!/^TPS\s*0*\d+$/i.test(tpsLabel)) return reply({ error: "Nomor TPS pada master tidak valid." }, 400);
-          const { data: allocated, error: allocateError } = await db.rpc("pilkades_allocate_team_username", { p_calon_id: calonId });
-          if (allocateError || typeof allocated !== "string" || !/^team0[1-5]-[1-9][0-9]*$/.test(allocated)) {
-            console.error("Allocate Team username:", allocateError?.message || "invalid result");
-            return reply({ error: "Username Team Pemenangan gagal dibuat otomatis." }, 500);
-          }
-          const newId = "PTG-" + crypto.randomUUID().slice(0, 8).toUpperCase();
-          const record = { id: newId, nama, username: allocated, peran: "Tim Pemenangan", mode: "team-pemenangan", wilayah: tpsLabel, kontak, status, diperbarui_pada: new Date().toISOString() };
-          const { data: saved, error: insertError } = await db.from("petugas").insert(record)
-            .select("id,nama,username,peran,mode,wilayah,kontak,status").single();
-          if (insertError || !saved) return reply({ error: "Gagal membuat akun Team Pemenangan." }, 500);
-          const { data: passwordSet, error: passwordError } = await db.rpc("atur_password_petugas", { p_petugas_id: saved.id, p_password: password });
-          if (passwordError || passwordSet !== true) {
-            await db.from("petugas").delete().eq("id", saved.id);
-            return reply({ error: "Password akun gagal disimpan; akun dibatalkan." }, 500);
-          }
-          const { error: assignmentInsertError } = await db.from("pilkades_petugas_penugasan_calon").insert({
-            petugas_id: saved.id, calon_id: calonId, tps_id: tpsId,
-            jenis_penugasan: "team_pemenangan", status,
-            dibuat_oleh: caller.id
+          const { data: saved, error: createError } = await db.rpc("pilkades_admin_create_team_account", {
+            p_actor_id: caller.id, p_nama: nama, p_calon_id: calonId, p_tps_id: tpsId,
+            p_kontak: kontak, p_password: password, p_status: status
           });
-          if (assignmentInsertError) {
-            await db.from("petugas_kredensial").delete().eq("petugas_id", saved.id);
-            await db.from("petugas").delete().eq("id", saved.id);
-            console.error("Create Team assignment:", assignmentInsertError.message);
-            return reply({ error: "Akun dibuat tetapi penugasan gagal; akun dibatalkan. Nomor username tetap tidak digunakan ulang." }, 500);
+          if (createError || !saved) {
+            console.error("Create Team account:", createError?.message || "empty result");
+            return reply({ error: "Akun Team Pemenangan gagal dibuat: " + (createError?.message || "kesalahan database") }, 500);
           }
-          return reply({ petugas: { ...saved, calon_id: calonId, tps_id: tpsId, jenis_penugasan: "team_pemenangan" } });
+          return reply({ petugas: saved });
         }
-
         const { data: existing, error: existingError } = await db.from("petugas")
           .select("id,username,peran,mode").eq("id", id).maybeSingle();
         if (existingError || !existing) return reply({ error: "Akun Team Pemenangan tidak ditemukan." }, 404);
@@ -251,32 +225,17 @@ Deno.serve(async (req: Request) => {
         const calonId = String(a.calon_id || "").trim();
         const tpsId = String(a.tps_id || "").trim();
         if (!calonId || !tpsId) return reply({ error: "Calon dan TPS wajib dipilih." }, 400);
-        const { data: calonRow } = await db.from("pilkades_operational_data")
-          .select("record_key").eq("dataset_key", "data_calon").eq("record_key", calonId).eq("is_deleted", false).maybeSingle();
-        const { data: tpsRow } = await db.from("pilkades_operational_data")
-          .select("record_key,data").eq("dataset_key", "daftar_tps").eq("record_key", tpsId).eq("is_deleted", false).maybeSingle();
-        if (!calonRow || !tpsRow) return reply({ error: "Calon atau TPS yang dipilih tidak ditemukan." }, 400);
-        const tpsLabel = String(tpsRow.data?.nomor || tpsRow.data?.label || "");
-        if (!/^TPS\s*0*\d+$/i.test(tpsLabel)) return reply({ error: "Nomor TPS pada master tidak valid." }, 400);
-        const { data: saved, error: updateError } = await db.from("petugas").update({
-          nama, peran: "Tim Pemenangan", mode: "team-pemenangan", wilayah: tpsLabel, kontak, status,
-          diperbarui_pada: new Date().toISOString()
-        }).eq("id", id).select("id,nama,username,peran,mode,wilayah,kontak,status").maybeSingle();
-        if (updateError || !saved) return reply({ error: "Gagal memperbarui akun Team Pemenangan." }, 500);
-        if (activeAssignment.calon_id !== calonId || activeAssignment.tps_id !== tpsId) {
-          await db.from("pilkades_petugas_penugasan_calon").update({ status: "Nonaktif", berakhir_pada: new Date().toISOString() }).eq("id", activeAssignment.id);
-          const { error: newAssignmentError } = await db.from("pilkades_petugas_penugasan_calon").insert({
-            petugas_id: id, calon_id: calonId, tps_id: tpsId,
-            jenis_penugasan: "team_pemenangan", status,
-            dibuat_oleh: caller.id
-          });
-          if (newAssignmentError) return reply({ error: "Profil diperbarui tetapi penugasan baru gagal disimpan." }, 500);
+        if (password && password.length < 6) return reply({ error: "Password minimal 6 karakter." }, 400);
+        const { data: saved, error: updateAssignmentError } = await db.rpc("pilkades_admin_update_team_assignment", {
+          p_actor_id: caller.id, p_petugas_id: id, p_nama: nama, p_calon_id: calonId,
+          p_tps_id: tpsId, p_kontak: kontak, p_password: password || null, p_status: status
+        });
+        if (updateAssignmentError || !saved) {
+          console.error("Update Team assignment:", updateAssignmentError?.message || "empty result");
+          return reply({ error: "Penugasan akun Team Pemenangan gagal diperbarui: " + (updateAssignmentError?.message || "kesalahan database") }, 500);
         }
-        if (password) {
-          const { data: ok, error: passError } = await db.rpc("atur_password_petugas", { p_petugas_id: id, p_password: password });
-          if (passError || ok !== true) return reply({ error: "Profil tersimpan, tetapi password gagal diperbarui." }, 500);
-        }
-        return reply({ petugas: { ...saved, calon_id: calonId, tps_id: tpsId, jenis_penugasan: "team_pemenangan" } });
+        return reply({ petugas: saved });
+
       }
 
       const username = requestedUsername;
