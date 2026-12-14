@@ -15,7 +15,7 @@ create or replace function public.pilkades_login_attempt_status(p_bucket_key tex
 returns integer
 language sql
 security definer
-set search_path = public
+set search_path = pg_catalog, public, extensions, vault
 as $$
   select coalesce(greatest(0,ceil(extract(epoch from (blocked_until - now())))::integer),0)
     from public.pilkades_login_attempts
@@ -26,7 +26,7 @@ create or replace function public.pilkades_login_attempt_fail(p_bucket_key text)
 returns integer
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public, extensions, vault
 as $$
 declare
   v_retry integer;
@@ -62,7 +62,7 @@ create or replace function public.pilkades_login_attempt_clear(p_bucket_key text
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public, extensions, vault
 as $$
 begin
   delete from public.pilkades_login_attempts where bucket_key = p_bucket_key;
