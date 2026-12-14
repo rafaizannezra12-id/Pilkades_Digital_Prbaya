@@ -18,6 +18,11 @@ on conflict (id) do nothing;
 
   if not exists (
     select 1 from public.pilkades_petugas_penugasan_calon
+    where petugas_id='CALON-01' and calon_id=v_calon_1
+      and jenis_penugasan='pemantau_calon' and tps_id is null and status='Aktif'
+  ) then raise exception 'calon01 harus terpetakan ke Calon 01 secara read-only seluruh TPS'; end if;
+  if not exists (
+    select 1 from public.pilkades_petugas_penugasan_calon
     where petugas_id='COORD-01' and calon_id=v_calon_1
       and jenis_penugasan='koordinator_team_pemenangan' and tps_id is null and status='Aktif'
   ) then raise exception 'koord01 harus terpetakan ke Calon 01 secara read-only seluruh TPS'; end if;
