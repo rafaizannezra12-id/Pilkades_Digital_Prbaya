@@ -138,7 +138,8 @@ jobs:
             supabase/migrations/20261215193000_add_team_account_assignment_rpcs.sql \
             supabase/migrations/20261215200000_reserve_team_usernames.sql \
             supabase/migrations/20261215203000_add_team_login_rate_limit.sql \
-            supabase/migrations/20261215210000_assign_existing_team_coordinators.sql
+            supabase/migrations/20261215210000_assign_existing_team_coordinators.sql \
+            supabase/migrations/20261215213000_assign_existing_candidate_account.sql
           do
             psql -v ON_ERROR_STOP=1 -f "$migration"
           done
