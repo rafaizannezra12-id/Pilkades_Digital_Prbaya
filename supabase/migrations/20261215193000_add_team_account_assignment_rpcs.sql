@@ -47,7 +47,9 @@ begin
     coalesce(v_tps->>'nomor',v_tps->>'label'),nullif(btrim(p_kontak),''),v_status,now())
   returning * into v_saved;
 
-  perform public.atur_password_petugas(v_id,p_password);
+  if public.atur_password_petugas(v_id,p_password) is distinct from true then
+    raise exception 'team_account_password_setup_failed';
+  end if;
   insert into public.pilkades_petugas_penugasan_calon
     (petugas_id,calon_id,tps_id,jenis_penugasan,status,dibuat_oleh)
   values(v_id,p_calon_id,p_tps_id,'team_pemenangan',v_status,p_actor_id);
@@ -128,7 +130,9 @@ begin
   end if;
 
   if p_password is not null and p_password <> '' then
-    perform public.atur_password_petugas(p_petugas_id,p_password);
+    if public.atur_password_petugas(p_petugas_id,p_password) is distinct from true then
+      raise exception 'team_account_password_update_failed';
+    end if;
   end if;
 
   return jsonb_build_object(
