@@ -6,6 +6,7 @@ on:
     paths:
       - "supabase/functions/login-username/**"
       - "supabase/functions/pemenangan-team-api/**"
+      - "supabase/functions/pemantau-pemenangan-api/**"
       - "supabase/functions/kelola-akun-petugas/**"
       - "supabase/functions/pilkades-data-sync/**"
       - "supabase/functions/pilkades-media-storage/**"
@@ -29,6 +30,11 @@ on:
         default: false
       deploy_team_function:
         description: "Deploy Supabase Team Pemenangan API after applying database migrations"
+        required: true
+        type: boolean
+        default: false
+      deploy_monitor_function:
+        description: "Deploy Supabase read-only Monitor API after applying database migrations"
         required: true
         type: boolean
         default: false
@@ -130,6 +136,12 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: supabase functions deploy pemenangan-team-api --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+      - name: Deploy read-only Monitor API (manual opt-in after migrations)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply_migrations && inputs.deploy_monitor_function }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pemantau-pemenangan-api --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
       - name: Deploy account management function (explicit opt-in)
         if: ${{ inputs.deploy_account_function }}
         env:
