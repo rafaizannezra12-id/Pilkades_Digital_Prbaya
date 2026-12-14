@@ -25,16 +25,12 @@ async function readSession(req:Request,env:Env):Promise<Session|null>{
  }
  const j=await r.json() as {valid?:boolean;account?:Session};
  if(!j.valid||!j.account){console.error("team-identity-session-invalid",{valid:j.valid===true,hasAccount:!!j.account});return null;}
- // Operational Team data now uses the candidate-scoped Supabase API.
- // Do not allow any Team account to keep using the old shared D1 workspace.
- if(String(j.account.peran||"").trim().toLowerCase()==="tim pemenangan" ||
-    String(j.account.mode||"").trim().toLowerCase()==="team-pemenangan") return null;
  return j.account;
 }
 export function maskNik(raw:string){if(raw.includes("*"))return raw;const d=raw.replace(/\D/g,"");if(d.length<8)return "";return d.slice(0,4)+"*".repeat(Math.max(1,d.length-8))+d.slice(-4);}
 export function safeVoter(input:Record<string,unknown>){const tps=String(input.tpsId??input.tps_id??"").trim();const number=Number(input.tpsNumber??input.tps_number);if(!tps||!Number.isInteger(number)||number<1)throw new Error("tps_assignment_required");const rawGender=String(input.jenisKelamin??input.jenis_kelamin??input.jk??"").trim().toUpperCase();const jenisKelamin=["L","LAKI-LAKI","LAKI LAKI"].includes(rawGender)?"L":["P","PEREMPUAN"].includes(rawGender)?"P":"";return {nama:String(input.nama??"").slice(0,160),nik:maskNik(String(input.nik??"")),dusun:String(input.dusun??"").slice(0,120),alamat:String(input.alamat??"").slice(0,240),jenisKelamin,tpsId:tps,tpsNumber:number,tpsLabel:String(input.tpsLabel??input.tps_label??("TPS "+String(number).padStart(3,"0"))).slice(0,80)};}
 async function supabaseRequest(env:Env,path:string,init:RequestInit={}):Promise<Response>{
- const base=env.SUPABASE_URL.replace(/\\/$/,"");
+ const base=env.SUPABASE_URL.replace(/\/$/,"");
  const headers=new Headers(init.headers||{});
  headers.set("apikey",env.SUPABASE_SERVICE_ROLE_KEY);
  headers.set("authorization","Bearer "+env.SUPABASE_SERVICE_ROLE_KEY);
@@ -60,7 +56,7 @@ async function assignedTeamScope(env:Env,session:Session):Promise<TeamScope|null
  });
  if(tpsRows.length!==1)return null;
  const data=tpsRows[0].data||{};
- const match=String(data.nomor??data.nama??"").match(/(\\d+)/);
+ const match=String(data.nomor??data.nama??"").match(/(\d+)/);
  const number=match?Number(match[1]):0;
  if(!Number.isSafeInteger(number)||number<1)return null;
  return {calon_id:assignments[0].calon_id,tps_id:assignments[0].tps_id,tps_number:number,tps_label:String(data.label??data.nama??("TPS "+String(number).padStart(3,"0")))};
