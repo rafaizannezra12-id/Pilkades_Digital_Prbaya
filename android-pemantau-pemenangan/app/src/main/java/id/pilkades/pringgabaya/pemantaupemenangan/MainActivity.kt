@@ -216,7 +216,7 @@ class MainActivity : Activity() {
                 activityLoadError=""
                 runOnUiThread{showApp()}
                 try{
-                    val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token)
+                    val response=post(DATA,JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token)
                     activityRows=response.optJSONArray("records")?:JSONArray()
                 }catch(activityError:Exception){
                     activityLoadError=networkMessage(activityError)
@@ -296,7 +296,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_tps_voters").put("tps_id",selectedTps.optString("id")).put("limit",100).put("offset",offset).put("status",voterFilter).put("search",voterSearch),token)
+                val response=post(DATA,JSONObject().put("action","monitor_tps_voters").put("tps_id",selectedTps.optString("id")).put("limit",100).put("offset",offset).put("status",voterFilter).put("search",voterSearch),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="tps_detail" && selectedTps.optString("id")==response.optJSONObject("tps")?.optString("id")){
@@ -381,7 +381,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_team_voters").put("actor_id",selectedPetugas.optString("id")).put("limit",100).put("offset",offset).put("search",teamSearch).put("from_date",teamFromDate).put("to_date",teamToDate),token)
+                val response=post(DATA,JSONObject().put("action","monitor_team_voters").put("actor_id",selectedPetugas.optString("id")).put("limit",100).put("offset",offset).put("search",teamSearch).put("from_date",teamFromDate).put("to_date",teamToDate),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="team_detail"&&selectedPetugas.optString("id")==response.optString("actor_id")){
@@ -509,7 +509,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_candidate_voters").put("candidate",reviewCandidate).put("limit",100).put("offset",offset),token)
+                val response=post(DATA,JSONObject().put("action","monitor_candidate_voters").put("candidate",reviewCandidate).put("limit",100).put("offset",offset),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="review"&&reviewCandidate==response.optString("candidate","semua")){
@@ -527,8 +527,12 @@ class MainActivity : Activity() {
         body.addView(label("Hasil Pendataan",21f,NAVY,true))
         body.addView(label("Daftar pemilih berdasarkan calon yang dipilih.",11f,MUTED))
         body.addView(label("Filter Calon",11f,NAVY,true))
-        val options=listOf("Semua Calon","01 — MUSTAKIM","02 — SUTIMAN, SH","03 — GUPRAN, A.Md.Kep","04 — LL HERMAN SUGANDI, ST.SH","05 — LALU SUDI, S.Pd")
-        val values=listOf("semua","01","02","03","04","05")
+        val allOptions=listOf("Semua Calon","01 — MUSTAKIM","02 — SUTIMAN, SH","03 — GUPRAN, A.Md.Kep","04 — LL HERMAN SUGANDI, ST.SH","05 — LALU SUDI, S.Pd")
+        val allValues=listOf("semua","01","02","03","04","05")
+        val assignedCode=user.optString("calon_kode")
+        val options=if(assignedCode.isBlank())allOptions else allOptions.filterIndexed{index,_->index==allValues.indexOf(assignedCode)}
+        val values=if(assignedCode.isBlank())allValues else listOf(assignedCode)
+        if(assignedCode.isNotBlank()&&reviewCandidate!=assignedCode)reviewCandidate=assignedCode
         val picker=Spinner(this)
         picker.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,options)
         picker.setSelection(values.indexOf(reviewCandidate).coerceAtLeast(0),false)
