@@ -2,6 +2,12 @@ name: Build Android Team Pemenangan APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_apk:
+        description: "Publikasikan APK ke Pages setelah API Supabase siap"
+        required: true
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "android-team-pemenangan/**"
@@ -60,8 +66,8 @@ jobs:
           path: dist/Aplikasi-Team-Pemenangan.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Publish APK to Pages on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Publish APK to Pages (manual opt-in after backend deployment)
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_apk
         shell: bash
         run: |
           git fetch origin main
