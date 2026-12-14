@@ -186,6 +186,18 @@ export default {
    if(body.complete)await publishSnapshot(env);
    return reply(req,env,{success:true,updated:records.length,complete:!!body.complete});
   }
+  if(path==="/internal/monitor/candidate-voters"){
+   const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
+   const body=JSON.parse(raw) as {candidate?:string;limit?:number;offset?:number};
+   const candidate=String(body.candidate||"semua"),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
+   if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
+   const where=candidate==="semua"?"":" WHERE c.candidate=?";
+   const countQuery=env.DB.prepare("SELECT count(*) total FROM team_choices c JOIN voters v ON v.record_key=c.record_key"+where);
+   const count=await (candidate==="semua"?countQuery.bind():countQuery.bind(candidate)).first<{total:number}>();
+   const rowsQuery=env.DB.prepare("SELECT c.candidate,v.data_json,c.updated_at,r.tps_label FROM team_choices c JOIN voters v ON v.record_key=c.record_key LEFT JOIN tps_reference r ON r.tps_id=c.tps_id"+where+" ORDER BY c.updated_at DESC,v.record_key LIMIT ? OFFSET ?");
+   const rows=await (candidate==="semua"?rowsQuery.bind(limit,offset):rowsQuery.bind(candidate,limit,offset)).all<{candidate:string;data_json:string;updated_at:number;tps_label:string|null}>();
+   return reply(req,env,{candidate,total:Number(count?.total||0),limit,offset,records:rows.results.map((row,index)=>({nomor_urut:offset+index+1,candidate:row.candidate,tps:row.tps_label||"",data:JSON.parse(row.data_json),changed_at:new Date(Number(row.updated_at)*1000).toISOString()}))});
+  }
   if(path==="/internal/monitor/team-voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {actor_id?:string;limit?:number;offset?:number;search?:string;from_date?:string;to_date?:string};
