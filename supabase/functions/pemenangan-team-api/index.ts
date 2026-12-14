@@ -171,7 +171,7 @@ Deno.serve(async (req: Request) => {
         p_expected_version: expected,
       });
       if (error) {
-        if (/active_candidate_tps_assignment_required|voter_outside_assigned_tps/i.test(error.message)) {
+        if (/active_candidate_tps_assignment_required|voter_outside_assigned_tps|record_outside_active_assignment/i.test(error.message)) {
           return reply({ error: "Pemilih atau data berada di luar penugasan akun." }, 403);
         }
         console.error("team upsert", error.message);
