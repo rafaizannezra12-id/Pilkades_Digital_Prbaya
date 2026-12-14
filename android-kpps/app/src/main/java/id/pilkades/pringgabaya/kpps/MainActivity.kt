@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private var content: LinearLayout? = null
     private var searchText = ""
     private var attendanceFilter = "Semua"
+    private var attendanceDisplayLimit = 250
     private var loading = false
     private var loadedTotal = 0
     private var searchBox: EditText? = null
@@ -523,6 +524,7 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     searchText = s?.toString().orEmpty()
+                    attendanceDisplayLimit = 250
                     renderAttendanceRows(panel)
                 }
                 override fun afterTextChanged(s: android.text.Editable?) {}
@@ -531,33 +533,34 @@ class MainActivity : Activity() {
         searchBox = search
         panel.addView(search, marginFull(0, 0, 0, 10, 52))
 
-        val filterLabel = text("Filter status kehadiran", 11f, MUTED, true)
-        panel.addView(filterLabel, margin(0, 0, 0, 4))
-        val filter = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_item,
-                listOf("Semua", "Hadir", "Tidak Hadir")
-            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-            setSelection(listOf("Semua", "Hadir", "Tidak Hadir").indexOf(attendanceFilter).coerceAtLeast(0))
-            setPadding(dp(12), dp(4), dp(12), dp(4))
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    val selected = parent?.getItemAtPosition(position)?.toString() ?: "Semua"
+        val filterButton = button("FILTER: $attendanceFilter  ▾", NAVY) {
+            val options = arrayOf("Semua", "Hadir", "Tidak Hadir")
+            val selectedIndex = options.indexOf(attendanceFilter).coerceAtLeast(0)
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Filter status kehadiran")
+                .setSingleChoiceItems(options, selectedIndex) { dialog, which ->
+                    val selected = options[which]
                     if (attendanceFilter != selected) {
                         attendanceFilter = selected
+                        attendanceDisplayLimit = 250
+                        panel.findViewWithTag<Button>("attendance_filter_button")?.text = "FILTER: $attendanceFilter  ▾"
                         renderAttendanceRows(panel)
                     }
+                    dialog.dismiss()
                 }
-            }
-        }
-        panel.addView(filter, marginFull(0, 0, 0, 8, 48))
+                .setNegativeButton("Batal", null)
+                .show()
+        }.apply { tag = "attendance_filter_button" }
+        panel.addView(filterButton, marginFull(0, 0, 0, 8, 48))
         panel.addView(text("Jumlah hasil filter: 0", 12f, NAVY, true).apply {
             tag = "filter_count"
         }, margin(0, 0, 0, 4))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "rows" }
         panel.addView(list, margin(0, 4, 0, 0))
+        panel.addView(button("Muat 250 pemilih berikutnya", BLUE) {
+            attendanceDisplayLimit += 250
+            renderAttendanceRows(panel)
+        }.apply { tag = "attendance_load_more" }, marginFull(0, 10, 0, 0, 48))
         renderAttendanceRows(panel)
     }
 
@@ -584,12 +587,21 @@ class MainActivity : Activity() {
                 data(right).optString("nama").trim()
             )
         }
-        panel.findViewWithTag<TextView>("filter_count")?.text = "Jumlah hasil filter: ${filtered.size}"
+        panel.findViewWithTag<TextView>("filter_count")?.text =
+            "Jumlah hasil filter: ${filtered.size} pemilih"
+        val loadMore = panel.findViewWithTag<Button>("attendance_load_more")
+        val remaining = (filtered.size - attendanceDisplayLimit).coerceAtLeast(0)
+        loadMore?.visibility = if (remaining > 0) View.VISIBLE else View.GONE
+        loadMore?.text = if (remaining > 0) {
+            "Muat 250 pemilih berikutnya • sisa $remaining"
+        } else {
+            "Semua hasil sudah ditampilkan"
+        }
         if (filtered.isEmpty()) {
             list.addView(text("Tidak ada pemilih yang sesuai dengan filter.", 14f, MUTED))
             return
         }
-        filtered.take(250).forEach { row ->
+        filtered.take(attendanceDisplayLimit).forEach { row ->
             val d = data(row)
             val name = d.optString("nama", "Tanpa nama")
             val nik = maskedNik(d.optString("nik"))
