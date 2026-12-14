@@ -3,7 +3,7 @@
 
 create table if not exists public.pilkades_team_username_registry (
   username text primary key,
-  calon_id uuid not null,
+  calon_id uuid not null references public.pilkades_team_candidate_counters(calon_id),
   nomor_urut bigint not null check (nomor_urut >= 1),
   petugas_id text,
   dibuat_pada timestamptz not null default now(),
