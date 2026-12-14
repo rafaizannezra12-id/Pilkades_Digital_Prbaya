@@ -883,21 +883,13 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(34)))
         row.addView(identity, LinearLayout.LayoutParams(0, dp(90), 20f))
 
-        // Area pagar selalu 48 dp: tiga lajur tetap, masing-masing setinggi 16 dp.
-        // Setiap lajur memuat 12 kolom x 5 tanda = maksimal 60 suara.
-        val tallyGrid = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(WHITE, 3)
-        }
-        val rowTotals = (0 until 3).map { lineIndex ->
-            (totalVotes - lineIndex * 60).coerceIn(0, 60)
-        }
-        for (lineIndex in 0 until 3) {
+        // Lima baris utama (80 dp) tetap sejajar dengan foto calon 48 dp.
+        // Setiap baris berisi 12 kolom x 5 tanda = maksimal 60 suara.
+        fun makeTallyLine(lineVotes: Int): LinearLayout {
             val tallyLine = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 weightSum = 12f
             }
-            val lineVotes = rowTotals[lineIndex]
             for (column in 0 until 12) {
                 val inCell = (lineVotes - column * 5).coerceIn(0, 5)
                 val cell = FrameLayout(this).apply {
@@ -909,12 +901,19 @@ class MainActivity : Activity() {
                 cell.addView(ResultTallyCellView(this, inCell), FrameLayout.LayoutParams(-1, -1))
                 tallyLine.addView(cell, LinearLayout.LayoutParams(0, dp(16), 1f))
             }
-            tallyGrid.addView(tallyLine, LinearLayout.LayoutParams(-1, dp(16)))
+            return tallyLine
         }
-        row.addView(tallyGrid, LinearLayout.LayoutParams(0, dp(48), 56f).apply {
+        val rowTotals = (0 until 5).map { lineIndex ->
+            (totalVotes - lineIndex * 60).coerceIn(0, 60)
+        }
+        val tallyGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(WHITE, 3)
+        }
+        rowTotals.forEach { tallyGrid.addView(makeTallyLine(it), LinearLayout.LayoutParams(-1, dp(16))) }
+        row.addView(tallyGrid, LinearLayout.LayoutParams(0, dp(80), 56f).apply {
             gravity = Gravity.CENTER_VERTICAL
         })
-
         val subtotalColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(WHITE, 3)
@@ -925,16 +924,30 @@ class MainActivity : Activity() {
                 background = rounded(WHITE, 2)
             }, LinearLayout.LayoutParams(-1, dp(16)))
         }
-        row.addView(subtotalColumn, LinearLayout.LayoutParams(0, dp(48), 12f).apply {
+        row.addView(subtotalColumn, LinearLayout.LayoutParams(0, dp(80), 12f).apply {
             gravity = Gravity.CENTER_VERTICAL
         })
         row.addView(text(totalVotes.toString(), 12f, NAVY, true).apply {
             gravity = Gravity.CENTER
             background = rounded(WHITE, 3)
-        }, LinearLayout.LayoutParams(0, dp(48), 12f).apply {
+        }, LinearLayout.LayoutParams(0, dp(80), 12f).apply {
             gravity = Gravity.CENTER_VERTICAL
         })
         panel.addView(row, margin(0, 1, 0, 1))
+        // Baris setelah 300 suara ditempatkan di bawah blok foto calon.
+        val extraRowCount = ((totalVotes - 300).coerceAtLeast(0) + 59) / 60
+        for (extraIndex in 0 until extraRowCount) {
+            val lineVotes = (totalVotes - 300 - extraIndex * 60).coerceIn(0, 60)
+            val extraRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            extraRow.addView(View(this), LinearLayout.LayoutParams(0, dp(16), 20f))
+            extraRow.addView(makeTallyLine(lineVotes), LinearLayout.LayoutParams(0, dp(16), 56f))
+            extraRow.addView(text(lineVotes.toString(), 8f, NAVY, true).apply {
+                gravity = Gravity.CENTER
+                background = rounded(WHITE, 2)
+            }, LinearLayout.LayoutParams(0, dp(16), 12f))
+            extraRow.addView(View(this), LinearLayout.LayoutParams(0, dp(16), 12f))
+            panel.addView(extraRow, margin(0, 0, 0, 1))
+        }
     }
 
     private fun renderResults(panel: LinearLayout) {
@@ -970,9 +983,25 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(dp(62), dp(30)))
             summary.addView(line)
         }
+        val dptHadir = records.count { data(it).optString("absensi") == "Hadir" }
+        val dptbHadir = dptbRecords.count { data(it).optString("absensi") == "Hadir" }
+        val jumlahPemilihHadir = dptHadir + dptbHadir
+        val selisih = totalSuara - jumlahPemilihHadir
         summaryLine("TOTAL SUARA SAH", candidateVotes)
         summaryLine("SUARA TIDAK SAH", tidakSah, RED)
         summaryLine("TOTAL SELURUH SUARA", totalSuara)
+        summaryLine("JUMLAH PEMILIH HADIR (DPT + DPTb)", jumlahPemilihHadir, GREEN)
+        val selisihLabel = if (selisih > 0) "+$selisih" else selisih.toString()
+        val selisihColor = if (selisih > 0) RED else if (selisih < 0) GREEN else NAVY
+        val selisihLine = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        selisihLine.addView(text("SELISIH SUARA - PEMILIH HADIR", 10f, NAVY, true),
+            LinearLayout.LayoutParams(0, dp(30), 1f))
+        selisihLine.addView(text(selisihLabel, 12f, selisihColor, true).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(dp(62), dp(30)))
+        summary.addView(selisihLine)
         panel.addView(summary, margin(0, 8, 0, 2))
     }
 
