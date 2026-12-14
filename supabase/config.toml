@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.login-username]
 verify_jwt = false
+
+[functions.pemantau-pemenangan-api]
+verify_jwt = false
