@@ -176,7 +176,7 @@ Deno.serve(async (req: Request) => {
       if (ids.length) {
         const { data: assignments, error: assignmentError } = await db.from("pilkades_petugas_penugasan_calon")
           .select("petugas_id,calon_id,tps_id,jenis_penugasan,status")
-          .in("petugas_id", ids).eq("status", "Aktif");
+          .in("petugas_id", ids).order("dibuat_pada", { ascending: false });
         if (assignmentError) return reply({ error: "Gagal membaca penugasan akun." }, 500);
         (assignments || []).forEach((row: any) => { assignmentsById[row.petugas_id] = row; });
       }
@@ -320,6 +320,16 @@ Deno.serve(async (req: Request) => {
         }
         return reply({ petugas: data });
       }
+      const { data: target, error: targetError } = await db.from("petugas")
+        .select("id,username,peran").eq("id", id).maybeSingle();
+      if (targetError || !target) return reply({ error: "Akun petugas tidak ditemukan." }, 404);
+      const targetRole = String(target.peran || "").trim().toLowerCase().replace(/\\s+/g, " ");
+      if (targetRole === "tim pemenangan" && ["team01", "team02"].includes(String(target.username || "").toLowerCase())) {
+        return reply({ error: "Akun legacy Team Pemenangan dipertahankan dan tidak dapat dihapus." }, 409);
+      }
+      await db.from("pilkades_petugas_penugasan_calon").update({
+        status: "Nonaktif", berakhir_pada: new Date().toISOString()
+      }).eq("petugas_id", id).eq("status", "Aktif");
       await db.from("petugas_kredensial").delete().eq("petugas_id", id);
       const { error } = await db.from("petugas").delete().eq("id", id);
       if (error) return reply({ error: "Gagal menghapus akun petugas: " + error.message }, 500);
