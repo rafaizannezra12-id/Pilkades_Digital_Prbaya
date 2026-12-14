@@ -2,3 +2,9 @@ project_id = "ynvxmbxkxqsrwtnrdyhp"
 
 [api]
 enabled = true
+
+[functions.pemenangan-team-api]
+verify_jwt = false
+
+[functions.login-username]
+verify_jwt = false
