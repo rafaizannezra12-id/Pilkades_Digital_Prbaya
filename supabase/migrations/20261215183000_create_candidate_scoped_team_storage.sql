@@ -286,7 +286,7 @@ begin
       return jsonb_build_object('conflict', true, 'current_version', v_current.versi);
     end if;
     update public.pilkades_team_pemenangan_records
-      set data = v_data, diperbarui_oleh = p_petugas_id,
+      set data = v_data, tps_id = p_tps_id, diperbarui_oleh = p_petugas_id,
           diperbarui_pada = now(), versi = versi + 1
       where id = v_current.id
       returning * into v_saved;
