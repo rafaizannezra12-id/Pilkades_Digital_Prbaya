@@ -9,6 +9,10 @@ on:
       - "android-team-pemenangan/**"
       - "android-pemantau-pemenangan/**"
       - "supabase/functions/pemenangan-team-data-dispatch/**"
+      - "supabase/functions/pemenangan-team-api/**"
+      - "supabase/functions/login-username/**"
+      - "supabase/migrations/**"
+      - "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html"
       - "supabase/functions/_shared/**"
       - ".github/workflows/pemenangan-isolated-backends.yml"
       - ".github/workflows/pemenangan-supabase-dispatchers-deploy.yml"
@@ -44,6 +48,8 @@ jobs:
           deno check services/team-pemenangan/src/index.ts
           deno check services/monitor-pemenangan/src/index.ts
           deno check supabase/functions/pemenangan-team-data-dispatch/index.ts
+          deno check supabase/functions/pemenangan-team-api/index.ts
+          deno check supabase/functions/login-username/index.ts
       - name: Run identity and Team unit tests
         run: |
           deno test --no-check services/pemenangan-identity/tests
