@@ -49,9 +49,7 @@ jobs:
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
       - name: Build debug APK
-        env:
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: gradle --no-daemon -p android-pemantau-pemenangan assembleDebug -PSUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+        run: gradle --no-daemon -p android-pemantau-pemenangan assembleDebug
       - name: Prepare APK
         run: |
           mkdir -p dist
