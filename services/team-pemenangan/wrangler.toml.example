@@ -14,7 +14,6 @@ migrations_dir = "migrations"
 [vars]
 IDENTITY_WORKER_URL = "https://REPLACE_WITH_IDENTITY_WORKER.workers.dev"
 ALLOWED_ORIGINS = ""
-SUPABASE_URL = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co"
 
 [[services]]
 binding = "IDENTITY"
