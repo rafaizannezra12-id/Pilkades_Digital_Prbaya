@@ -120,3 +120,6 @@ Tidak ada migration yang diterapkan, Edge Function yang dideploy, atau data prod
 
 
 Penomoran akun juga memiliki registry username permanen. Jika akun yang sudah dibuat dipindahkan ke calon lain, server mengalokasikan nomor baru dari urutan calon tujuan; username lama tetap tercatat dan tidak dapat dipakai ulang. Perubahan TPS dalam calon yang sama tidak mengubah username.
+
+
+Pemeriksaan CI untuk commit `25958f7393944a75121473fad103dad6cdc5e3e2` telah lulus pada job backend: pemeriksaan tipe seluruh Worker/Edge Function, tes unit Identity/Team, tes skema D1 terpisah, dan pemeriksaan sintaks skrip Kelola Akun pada template TEST. Build APK Team dan APK Pemantau pada job gabungan masih berjalan saat catatan ini diperbarui. Pemeriksaan ini tidak menerapkan atau menguji migrasi terhadap database produksi.
