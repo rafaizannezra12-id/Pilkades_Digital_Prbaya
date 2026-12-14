@@ -55,10 +55,15 @@ Deno.serve(async (req: Request) => {
         console.error("Lookup petugas:", error.message);
         return reply({ error: "Gagal membaca akun petugas." }, 500);
       }
-      if (!petugas) { await db.rpc("pilkades_login_attempt_fail", { p_bucket_key: bucketKey }); console.warn("LOGIN_DIAG account_not_found"); return reply({ error: "Username atau password tidak sesuai." }, 401); }
+      if (!petugas) { await db.rpc("pilkades_login_attempt_fail", { p_bucket_key: bucketKey }); return reply({ error: "Username atau password tidak sesuai." }, 401); }
       if (String(petugas.status || "").toLowerCase() !== "aktif") {
         await db.rpc("pilkades_login_attempt_fail", { p_bucket_key: bucketKey });
         return reply({ error: "Akun ini nonaktif. Hubungi Admin Panitia." }, 403);
+      }
+
+      const loginRole = String(petugas.peran || "").trim().toLowerCase().replace(/\\s+/g, " ");
+      if (loginRole === "tim pemenangan" && ["team01", "team02"].includes(username)) {
+        return reply({ error: "Akun Team legacy hanya untuk arsip Admin Panitia. Gunakan akun Team baru yang memiliki penugasan calon dan TPS." }, 403);
       }
 
       const { data: cocok, error: verifyError } = await db.rpc("verifikasi_password_petugas", {
