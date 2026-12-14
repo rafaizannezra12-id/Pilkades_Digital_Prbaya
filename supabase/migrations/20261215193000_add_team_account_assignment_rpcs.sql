@@ -13,7 +13,7 @@ create or replace function public.pilkades_admin_create_team_account(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public, extensions, vault
 as $$
 declare
   v_actor public.petugas%rowtype;
@@ -51,8 +51,9 @@ begin
     raise exception 'team_account_password_setup_failed';
   end if;
   insert into public.pilkades_petugas_penugasan_calon
-    (petugas_id,calon_id,tps_id,jenis_penugasan,status,dibuat_oleh)
-  values(v_id,p_calon_id,p_tps_id,'team_pemenangan',v_status,p_actor_id);
+    (petugas_id,calon_id,tps_id,jenis_penugasan,status,dibuat_oleh,berakhir_pada)
+  values(v_id,p_calon_id,p_tps_id,'team_pemenangan',v_status,p_actor_id,
+    case when v_status='Nonaktif' then now() else null end);
 
   return jsonb_build_object(
     'id',v_saved.id,'nama',v_saved.nama,'username',v_saved.username,
@@ -76,7 +77,7 @@ create or replace function public.pilkades_admin_update_team_assignment(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public, extensions, vault
 as $$
 declare
   v_actor public.petugas%rowtype;
