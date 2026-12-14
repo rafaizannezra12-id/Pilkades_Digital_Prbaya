@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
         return reply({ error: "Akun ini nonaktif. Hubungi Admin Panitia." }, 403);
       }
 
-      const loginRole = String(petugas.peran || "").trim().toLowerCase().replace(/\\s+/g, " ");
+      const loginRole = String(petugas.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
       if (loginRole === "tim pemenangan" && ["team01", "team02"].includes(username)) {
         return reply({ error: "Akun Team legacy hanya untuk arsip Admin Panitia. Gunakan akun Team baru yang memiliki penugasan calon dan TPS." }, 403);
       }
