@@ -50,6 +50,32 @@ jobs:
           deno check supabase/functions/pemenangan-team-data-dispatch/index.ts
           deno check supabase/functions/pemenangan-team-api/index.ts
           deno check supabase/functions/login-username/index.ts
+      - name: Syntax-check Team account management script in TEST template
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          class ScriptParser(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.active = False; self.current = []; self.scripts = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == 'script':
+                      self.active = True; self.current = []; self.attrs = dict(attrs)
+              def handle_data(self, data):
+                  if self.active: self.current.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == 'script' and self.active:
+                      if self.attrs.get('type', 'text/javascript') in ('text/javascript', 'module') and not self.attrs.get('src'):
+                          self.scripts.append(''.join(self.current))
+                      self.active = False; self.current = []
+          source = Path('Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html').read_text(encoding='utf-8')
+          parser = ScriptParser(); parser.feed(source)
+          target = next((item for item in parser.scripts if 'function drawKelolaAkun' in item), None)
+          if target is None: raise SystemExit('Team account management script not found in TEST template')
+          Path('/tmp/pilkades-team-account.js').write_text(target, encoding='utf-8')
+          subprocess.run(['node', '--check', '/tmp/pilkades-team-account.js'], check=True)
+          PY
       - name: Run identity and Team unit tests
         run: |
           deno test --no-check services/pemenangan-identity/tests
