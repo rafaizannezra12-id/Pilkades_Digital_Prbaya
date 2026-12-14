@@ -117,3 +117,6 @@ Perubahan berikut sudah dibuat pada branch fitur, tetapi belum diterapkan ke pro
 5. Worker/D1 lama tetap dibiarkan hidup untuk APK lama dan arsip. Jangan menghapus D1 atau 288 record lama sampai versi APK baru terpasang dan jalur baru diverifikasi.
 
 Tidak ada migration yang diterapkan, Edge Function yang dideploy, atau data produksi yang diubah selama pekerjaan ini.
+
+
+Penomoran akun juga memiliki registry username permanen. Jika akun yang sudah dibuat dipindahkan ke calon lain, server mengalokasikan nomor baru dari urutan calon tujuan; username lama tetap tercatat dan tidak dapat dipakai ulang. Perubahan TPS dalam calon yang sama tidak mengubah username.
