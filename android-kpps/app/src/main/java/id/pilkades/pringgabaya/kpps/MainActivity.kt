@@ -153,8 +153,10 @@ class MainActivity : Activity() {
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("token", token).apply()
                         runOnUiThread { loadAssignmentAndData() }
                     } catch (e: Exception) {
+                        val detail = networkDiagnostic(e)
+                        android.util.Log.e("PilkadesNetwork", "Login gagal: $detail", e)
                         runOnUiThread {
-                            info.text = e.message ?: "Login gagal."
+                            info.text = "Login gagal: $detail"
                             setBusy(login = false)
                         }
                     }
@@ -1152,6 +1154,19 @@ class MainActivity : Activity() {
 
     private fun data(row: JSONObject): JSONObject = row.optJSONObject("data") ?: JSONObject()
 
+    private fun networkDiagnostic(error: Throwable): String {
+        val parts = mutableListOf<String>()
+        var cause: Throwable? = error
+        var depth = 0
+        while (cause != null && depth < 6) {
+            val message = cause.message?.takeIf { it.isNotBlank() }
+            parts.add(cause.javaClass.simpleName + if (message != null) ": $message" else "")
+            cause = cause.cause
+            depth++
+        }
+        return parts.joinToString(" -> ")
+    }
+
     private fun post(endpoint: String, body: JSONObject, bearer: String): JSONObject {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -1171,6 +1186,10 @@ class MainActivity : Activity() {
                 throw IllegalStateException(json.optString("error", "Permintaan server gagal."))
             }
             return json
+        } catch (e: Exception) {
+            val target = URL(endpoint).let { it.host + it.path }
+            android.util.Log.e("PilkadesNetwork", "POST $target gagal: ${networkDiagnostic(e)}", e)
+            throw e
         } finally {
             conn.disconnect()
         }
