@@ -545,6 +545,7 @@ class MainActivity : Activity() {
             val c=card()
             c.addView(label(x.optInt("nomor_urut").toString().padStart(3,'0')+". "+d.optString("nama","Tanpa nama"),14f,NAVY,true))
             c.addView(label("NIK: "+d.optString("nik","—"),10f,MUTED))
+            c.addView(label(x.optString("tps",""),10f,INK))
             c.addView(label("Tanggal dan waktu pendataan: "+formatDate(x.optString("changed_at")),10f,INK))
             body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
         }
