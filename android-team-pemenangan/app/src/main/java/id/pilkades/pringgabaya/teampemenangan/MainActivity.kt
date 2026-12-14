@@ -127,7 +127,7 @@ class MainActivity : Activity() {
     }
     private fun logout(){
         val oldToken=token
-        if(oldToken.isNotBlank())io.execute{try{post(IDENTITY+"/v1/logout",JSONObject(),oldToken)}catch(_:Exception){}}
+        if(oldToken.isNotBlank())io.execute{try{post(IDENTITY,JSONObject().put("action","logout"),oldToken)}catch(_:Exception){}}
         getSharedPreferences("team_pemenangan",MODE_PRIVATE).edit().clear().apply()
         token=""
         user=JSONObject()
