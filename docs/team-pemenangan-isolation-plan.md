@@ -123,3 +123,6 @@ Penomoran akun juga memiliki registry username permanen. Jika akun yang sudah di
 
 
 Pemeriksaan CI untuk commit `25958f7393944a75121473fad103dad6cdc5e3e2` telah lulus pada job backend: pemeriksaan tipe seluruh Worker/Edge Function, tes unit Identity/Team, tes skema D1 terpisah, dan pemeriksaan sintaks skrip Kelola Akun pada template TEST. Build APK Team dan APK Pemantau pada job gabungan masih berjalan saat catatan ini diperbarui. Pemeriksaan ini tidak menerapkan atau menguji migrasi terhadap database produksi.
+
+
+Akses arsip legacy juga dibatasi pada jalur lama: Edge Function `pilkades-data-sync` menolak dataset `team_pemenangan_data` untuk akun Team dan menutup ringkasan/riwayat legacy bagi role pemantau; endpoint arsip hanya dapat dipakai Admin Panitia. Worker Team/D1 lama menolak seluruh akun Team dari jalur operasional bersama. Database D1 dan isinya tidak dihapus; perubahan ini hanya menutup akses operasional Team setelah Worker versi baru dideploy.
