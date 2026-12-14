@@ -30,7 +30,7 @@ Jangan pernah memasukkan service-role key ke APK, browser, atau repositori.
 
 - Login memverifikasi akun melalui Supabase.
 - Setiap permintaan API memeriksa token, status akun, dan assignment aktif di Supabase.
-- Akun Team harus memiliki tepat satu assignment `team_pemenangan` dengan satu calon dan satu TPS.
+- Akun Team harus memiliki tepat satu assignment `team_pemenangan` dengan satu calon dan satu TPS. Akun legacy `team01` dan `team02` tetap disimpan sebagai arsip, tetapi tidak dapat masuk ke workspace Team baru.
 - API mengambil `calon_id` dan `tps_id` dari assignment server, bukan dari payload APK.
 - DPT yang dikirim ke APK hanya berisi field minimal dan NIK tersamarkan.
 - Data hasil pendataan dipisahkan berdasarkan `calon_id + tps_id`; versi dan audit disimpan di Supabase.
