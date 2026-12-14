@@ -105,7 +105,11 @@ class MainActivity : Activity() {
             textSize = 13f
             setTextColor(WHITE)
             background = rounded(color, 12)
-            setPadding(dp(14), 0, dp(14), 0)
+            setPadding(dp(8), 0, dp(8), 0)
+            minimumHeight = dp(0)
+            minHeight = dp(0)
+            minimumWidth = dp(0)
+            minWidth = dp(0)
             setOnClickListener { onClick() }
         }
 
@@ -683,11 +687,11 @@ class MainActivity : Activity() {
         }
         item.addView(header, fullWidth(28))
         val photo = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_CENTER
             background = rounded(0xFFE8EDF5.toInt(), 5)
             contentDescription = "Foto ${candidate.optString("nama", "calon")}"
         }
-        item.addView(photo, LinearLayout.LayoutParams(-1, dp(52)).apply {
+        item.addView(photo, LinearLayout.LayoutParams(-1, dp(90)).apply {
             topMargin = dp(4)
             bottomMargin = dp(3)
         })
@@ -699,7 +703,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(-1, dp(24)))
+        }, LinearLayout.LayoutParams(-1, dp(32)))
         item.addView(text("PEROLEHAN SUARA", 9f, MUTED, true).apply { gravity = Gravity.CENTER },
             margin(0, 2, 0, 0))
         item.addView(text(votes.toString(), 23f, NAVY, true).apply { gravity = Gravity.CENTER },
@@ -708,15 +712,15 @@ class MainActivity : Activity() {
         if (editable) {
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(button("−", RED) { changeCandidateVote(number, -1) },
-                LinearLayout.LayoutParams(0, dp(28), 1f))
+                LinearLayout.LayoutParams(0, dp(40), 1f))
             actions.addView(button("+", GREEN) { changeCandidateVote(number, 1) },
-                marginWeight(4, 0, 0, 0, 1f, 28))
+                marginWeight(4, 0, 0, 0, 1f, 40))
             item.addView(actions, margin(0, 2, 0, 0))
         } else {
             item.addView(text("$percent%", 9f, MUTED).apply { gravity = Gravity.CENTER },
                 margin(0, 1, 0, 0))
         }
-        parent.addView(item, LinearLayout.LayoutParams(0, dp(205), 1f).apply {
+        parent.addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply {
             setMargins(dp(3), dp(2), dp(3), dp(2))
         })
     }
@@ -739,11 +743,12 @@ class MainActivity : Activity() {
             box.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
             if (editable && key != null) {
                 box.addView(button("−", RED) { changeCandidateVote(key, -1) },
-                    LinearLayout.LayoutParams(dp(38), dp(32)))
+                    LinearLayout.LayoutParams(dp(42), dp(40)))
                 box.addView(button("+", GREEN) { changeCandidateVote(key, 1) },
-                    marginFull(4, 0, 0, 0, 32))
+                    marginFull(4, 0, 0, 0, 40))
             }
-            panel.addView(box, margin(0, 5, 0, 0).apply { height = dp(if (showTally) 52 else 46) })
+            box.minimumHeight = dp(if (showTally) 70 else 54)
+            panel.addView(box, margin(0, 6, 0, 0))
         }
         addSummaryBox("SUARA TIDAK SAH", tidakSah, RED, if (editable) "TIDAK_SAH" else null, true)
         addSummaryBox("TOTAL SUARA", totalSuara, NAVY, null, false)
@@ -758,13 +763,13 @@ class MainActivity : Activity() {
             addCompactCandidateCard(row, index, hasil, totalSuara, editable, target)
         }
         if (candidates.size > 3) {
-            secondRow.addView(View(this), LinearLayout.LayoutParams(0, dp(205), 1f).apply {
+            secondRow.addView(View(this), LinearLayout.LayoutParams(0, -2, 1f).apply {
                 setMargins(dp(3), dp(2), dp(3), dp(2))
             })
         }
-        grid.addView(firstRow, LinearLayout.LayoutParams(-1, dp(209)))
+        grid.addView(firstRow, LinearLayout.LayoutParams(-1, -2))
         if (candidates.size > 3) {
-            grid.addView(secondRow, LinearLayout.LayoutParams(-1, dp(209)))
+            grid.addView(secondRow, LinearLayout.LayoutParams(-1, -2))
         }
         panel.addView(grid, LinearLayout.LayoutParams(-1, -2))
     }
