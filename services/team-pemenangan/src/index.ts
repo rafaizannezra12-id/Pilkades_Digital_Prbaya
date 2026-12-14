@@ -25,8 +25,10 @@ async function readSession(req:Request,env:Env):Promise<Session|null>{
  }
  const j=await r.json() as {valid?:boolean;account?:Session};
  if(!j.valid||!j.account){console.error("team-identity-session-invalid",{valid:j.valid===true,hasAccount:!!j.account});return null;}
- // Legacy usernames are archive-only and must not read or modify the old D1 workspace.
- if(["team01","team02"].includes(String(j.account.username||"").trim().toLowerCase())) return null;
+ // Operational Team data now uses the candidate-scoped Supabase API.
+ // Do not allow any Team account to keep using the old shared D1 workspace.
+ if(String(j.account.peran||"").trim().toLowerCase()==="tim pemenangan" ||
+    String(j.account.mode||"").trim().toLowerCase()==="team-pemenangan") return null;
  return j.account;
 }
 export function maskNik(raw:string){if(raw.includes("*"))return raw;const d=raw.replace(/\D/g,"");if(d.length<8)return "";return d.slice(0,4)+"*".repeat(Math.max(1,d.length-8))+d.slice(-4);}
