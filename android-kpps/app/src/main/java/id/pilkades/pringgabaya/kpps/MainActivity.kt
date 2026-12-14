@@ -4,6 +4,8 @@ import android.app.Activity
 import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
@@ -14,7 +16,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.widget.*
 import org.json.JSONArray
@@ -332,7 +333,6 @@ class MainActivity : Activity() {
             Triple("attendance", "✓", "Daftar Hadir"),
             Triple("quick_count", "▥", "Perhitungan"),
             Triple("results", "▣", "Hasil"),
-            Triple("recap", "▤", "Rekap TPS")
         ).forEach { (key, symbol, label) ->
             val item = TextView(this).apply {
                 text = "$symbol\n$label"
@@ -354,8 +354,7 @@ class MainActivity : Activity() {
     private fun renderTab() {
         val panel = content ?: return
         panel.removeAllViews()
-        requestedOrientation = if (activeTab == "quick_count" || activeTab == "results")
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         when (activeTab) {
             "home" -> renderHome(panel)
             "attendance" -> renderAttendance(panel)
@@ -364,7 +363,7 @@ class MainActivity : Activity() {
             else -> renderRecap(panel)
         }
         (root?.getChildAt(2) as? LinearLayout)?.let { nav ->
-            val keys = listOf("home", "attendance", "quick_count", "results", "recap")
+            val keys = listOf("home", "attendance", "quick_count", "results")
             for (i in 0 until nav.childCount) {
                 val v = nav.getChildAt(i) as TextView
                 v.setTextColor(if (i == keys.indexOf(activeTab)) BLUE else MUTED)
@@ -607,14 +606,47 @@ class MainActivity : Activity() {
         renderTab()
     }
 
-    private fun tally(value: Int): String {
-        if (value <= 0) return "—"
-        val groups = value / 5
-        val remainder = value % 5
-        return buildString {
-            repeat(groups) { append("||||/ ") }
-            repeat(remainder) { append("|") }
-        }.trim()
+    private inner class TallyMarksView(context: Context, private val count: Int) : View(context) {
+        private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = NAVY
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = dp(2).toFloat()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (count <= 0) return
+            val groups = count / 5
+            val remainder = count % 5
+            val unit = dp(6).toFloat()
+            val groupWidth = dp(27).toFloat()
+            val gap = dp(7).toFloat()
+            val remWidth = remainder * unit
+            val contentWidth = groups * groupWidth + maxOf(0, groups - 1) * gap +
+                (if (groups > 0 && remainder > 0) gap else 0f) + remWidth
+            val available = (width - paddingLeft - paddingRight).toFloat()
+            val scale = if (contentWidth > available && contentWidth > 0) available / contentWidth else 1f
+            canvas.save()
+            canvas.translate((width - contentWidth * scale) / 2f, height / 2f)
+            canvas.scale(scale, scale)
+            val top = -dp(9).toFloat()
+            val bottom = dp(9).toFloat()
+            var x = 0f
+            repeat(groups) {
+                for (line in 0..3) {
+                    val lx = x + dp(3 + line * 6)
+                    canvas.drawLine(lx, top, lx, bottom, mark)
+                }
+                canvas.drawLine(x + dp(1).toFloat(), bottom, x + dp(25).toFloat(), top, mark)
+                x += groupWidth + gap
+            }
+            repeat(remainder) {
+                canvas.drawLine(x, top, x, bottom, mark)
+                x += unit
+            }
+            canvas.restore()
+        }
     }
 
     private fun candidateAccent(index: Int): Int = when (index) {
@@ -655,69 +687,86 @@ class MainActivity : Activity() {
             background = rounded(0xFFE8EDF5.toInt(), 5)
             contentDescription = "Foto ${candidate.optString("nama", "calon")}"
         }
-        item.addView(photo, LinearLayout.LayoutParams(-1, dp(78)).apply {
+        item.addView(photo, LinearLayout.LayoutParams(-1, dp(52)).apply {
             topMargin = dp(4)
             bottomMargin = dp(3)
         })
         val urls = candidatePhotoUrls(candidate, index)
         if (urls.isNotEmpty()) loadCandidatePhoto(urls, photo)
-        item.addView(text("CLEAR", 9f, RED, true).apply { gravity = Gravity.CENTER },
-            fullWidth(18))
+        item.addView(text("CLEAR", 8f, RED, true).apply { gravity = Gravity.CENTER },
+            fullWidth(14))
         item.addView(text(candidate.optString("nama", "Nama calon belum diisi"), 10f, NAVY, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(-1, dp(30)))
+        }, LinearLayout.LayoutParams(-1, dp(24)))
         item.addView(text("PEROLEHAN SUARA", 9f, MUTED, true).apply { gravity = Gravity.CENTER },
             margin(0, 2, 0, 0))
         item.addView(text(votes.toString(), 23f, NAVY, true).apply { gravity = Gravity.CENTER },
             margin(0, 0, 0, 0))
-        item.addView(text(tally(votes), 11f, NAVY, true).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(-1, dp(22)))
+        item.addView(TallyMarksView(this, votes), LinearLayout.LayoutParams(-1, dp(20)))
         if (editable) {
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(button("−", RED) { changeCandidateVote(number, -1) },
-                LinearLayout.LayoutParams(0, dp(32), 1f))
+                LinearLayout.LayoutParams(0, dp(28), 1f))
             actions.addView(button("+", GREEN) { changeCandidateVote(number, 1) },
-                marginWeight(4, 0, 0, 0, 1f, 32))
+                marginWeight(4, 0, 0, 0, 1f, 28))
             item.addView(actions, margin(0, 2, 0, 0))
         } else {
             item.addView(text("$percent%", 9f, MUTED).apply { gravity = Gravity.CENTER },
                 margin(0, 1, 0, 0))
         }
-        parent.addView(item, LinearLayout.LayoutParams(0, -1, 1f).apply {
-            setMargins(dp(3), 0, dp(3), 0)
+        parent.addView(item, LinearLayout.LayoutParams(0, dp(205), 1f).apply {
+            setMargins(dp(3), dp(2), dp(3), dp(2))
         })
     }
 
     private fun addVoteSummaryBoxes(panel: LinearLayout, tidakSah: Int, totalSuara: Int, editable: Boolean) {
-        val summaryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun summaryBox(title: String, value: Int, accent: Int, key: String?) : LinearLayout {
+        fun addSummaryBox(title: String, value: Int, accent: Int, key: String?, showTally: Boolean) {
             val box = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), dp(5), dp(10), dp(5))
+                setPadding(dp(10), dp(4), dp(10), dp(4))
                 background = rounded(WHITE, 9)
             }
-            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
             labels.addView(text(title, 9f, MUTED, true))
-            labels.addView(text(value.toString(), 20f, accent, true))
+            labels.addView(text(value.toString(), 19f, accent, true))
+            if (showTally) labels.addView(TallyMarksView(this, value), LinearLayout.LayoutParams(-1, dp(20)))
             box.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
             if (editable && key != null) {
                 box.addView(button("−", RED) { changeCandidateVote(key, -1) },
-                    LinearLayout.LayoutParams(dp(38), dp(34)))
+                    LinearLayout.LayoutParams(dp(38), dp(32)))
                 box.addView(button("+", GREEN) { changeCandidateVote(key, 1) },
-                    marginFull(4, 0, 0, 0, 34))
-            } else if (key == null) {
-                box.addView(text(tally(value), 10f, NAVY, true))
+                    marginFull(4, 0, 0, 0, 32))
             }
-            return box
+            panel.addView(box, margin(0, 5, 0, 0).apply { height = dp(if (showTally) 52 else 46) })
         }
-        summaryRow.addView(summaryBox("SUARA TIDAK SAH", tidakSah, RED, if (editable) "TIDAK_SAH" else null),
-            LinearLayout.LayoutParams(0, dp(54), 1f))
-        summaryRow.addView(summaryBox("TOTAL SUARA", totalSuara, NAVY, null),
-            marginWeight(7, 0, 0, 0, 1f, 54))
-        panel.addView(summaryRow, margin(0, 7, 0, 0))
+        addSummaryBox("SUARA TIDAK SAH", tidakSah, RED, if (editable) "TIDAK_SAH" else null, true)
+        addSummaryBox("TOTAL SUARA", totalSuara, NAVY, null, false)
+    }
+
+    private fun addCandidateGrid(panel: LinearLayout, hasil: JSONObject, totalSuara: Int, editable: Boolean) {
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        candidates.take(5).forEachIndexed { index, row ->
+            val target = if (index < 3) firstRow else secondRow
+            addCompactCandidateCard(row, index, hasil, totalSuara, editable, target)
+        }
+        if (candidates.size > 3) {
+            secondRow.addView(View(this), LinearLayout.LayoutParams(0, dp(205), 1f).apply {
+                setMargins(dp(3), dp(2), dp(3), dp(2))
+            })
+        }
+        grid.addView(firstRow, LinearLayout.LayoutParams(-1, dp(209)))
+        if (candidates.size > 3) {
+            grid.addView(secondRow, LinearLayout.LayoutParams(-1, dp(209)))
+        }
+        panel.addView(grid, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun renderQuickCount(panel: LinearLayout) {
@@ -727,20 +776,16 @@ class MainActivity : Activity() {
             hasil.optInt(String.format("%02d", it + 1), 0).coerceAtLeast(0)
         }
         val totalSuara = candidateVotes + tidakSah
-        panel.setPadding(dp(7), dp(5), dp(7), dp(5))
-        panel.addView(text("PERHITUNGAN SUARA • ${tps.optString("label", "TPS")}", 17f, NAVY, true))
-        panel.addView(text("Data tersimpan terpusat di Supabase", 9f, MUTED), margin(0, 1, 0, 4))
-        val cards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        panel.setPadding(dp(7), dp(3), dp(7), dp(4))
+        panel.addView(text("PERHITUNGAN SUARA • ${tps.optString("label", "TPS")}", 15f, NAVY, true))
+        panel.addView(text("Data tersimpan terpusat di Supabase", 8f, MUTED), margin(0, 0, 0, 2))
         if (candidates.isEmpty()) {
-            cards.addView(text("Data calon belum tersedia di Supabase.", 13f, RED, true))
+            panel.addView(text("Data calon belum tersedia di Supabase.", 13f, RED, true))
         } else {
-            candidates.take(5).forEachIndexed { index, row ->
-                addCompactCandidateCard(row, index, hasil, totalSuara, true, cards)
-            }
+            addCandidateGrid(panel, hasil, totalSuara, true)
         }
-        panel.addView(cards, LinearLayout.LayoutParams(-1, 0, 1f))
         addVoteSummaryBoxes(panel, tidakSah, totalSuara, true)
-        if (quickCountSaving) panel.addView(text("Menyimpan ke Supabase...", 9f, BLUE, true))
+        if (quickCountSaving) panel.addView(text("Menyimpan ke Supabase...", 8f, BLUE, true))
     }
 
     private fun renderResults(panel: LinearLayout) {
@@ -750,18 +795,14 @@ class MainActivity : Activity() {
             hasil.optInt(String.format("%02d", it + 1), 0).coerceAtLeast(0)
         }
         val totalSuara = candidateVotes + tidakSah
-        panel.setPadding(dp(7), dp(5), dp(7), dp(5))
-        panel.addView(text("HASIL PERHITUNGAN SUARA • ${tps.optString("label", "TPS")}", 17f, NAVY, true))
-        panel.addView(text("Perolehan suara masing-masing calon", 9f, MUTED), margin(0, 1, 0, 4))
-        val cards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        panel.setPadding(dp(7), dp(3), dp(7), dp(4))
+        panel.addView(text("HASIL PERHITUNGAN SUARA • ${tps.optString("label", "TPS")}", 15f, NAVY, true))
+        panel.addView(text("Perolehan suara masing-masing calon", 8f, MUTED), margin(0, 0, 0, 2))
         if (candidates.isEmpty()) {
-            cards.addView(text("Data calon belum tersedia di Supabase.", 13f, RED, true))
+            panel.addView(text("Data calon belum tersedia di Supabase.", 13f, RED, true))
         } else {
-            candidates.take(5).forEachIndexed { index, row ->
-                addCompactCandidateCard(row, index, hasil, totalSuara, false, cards)
-            }
+            addCandidateGrid(panel, hasil, totalSuara, false)
         }
-        panel.addView(cards, LinearLayout.LayoutParams(-1, 0, 1f))
         addVoteSummaryBoxes(panel, tidakSah, totalSuara, false)
     }
 
