@@ -52,3 +52,9 @@ set search_path = pg_catalog, public
 as $password$
   select p_petugas_id is not null and p_password is not null and length(p_password) >= 6;
 $password$;
+
+-- Existing coordinator accounts for the explicit candidate mapping migration.
+insert into public.petugas(id,nama,username,peran,mode,wilayah,status)
+values
+  ('COORD-01','Koordinator Calon 01','koord01','Koordinator Team Pemenangan','pemantau-pemenangan','Seluruh TPS','Aktif'),
+  ('COORD-02','Koordinator Calon 02','koord02','Koordinator Team Pemenangan','pemantau-pemenangan','Seluruh TPS','Aktif');
