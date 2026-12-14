@@ -261,6 +261,17 @@ Deno.serve(async (req: Request) => {
 
       const username = requestedUsername;
       if (!username || !/^[a-z0-9._-]{3,40}$/.test(username)) return reply({ error: "Username harus 3-40 karakter." }, 400);
+      if (id) {
+        const { data: currentAccount, error: currentAccountError } = await db.from("petugas")
+          .select("id,username,peran").eq("id", id).maybeSingle();
+        if (currentAccountError) return reply({ error: "Gagal memeriksa peran akun lama." }, 500);
+        if (currentAccount && (
+          String(currentAccount.peran || "").trim().toLowerCase() === "tim pemenangan" ||
+          ["team01","team02"].includes(String(currentAccount.username || "").toLowerCase())
+        )) {
+          return reply({ error: "Akun Team Pemenangan/legacy tidak dapat diubah menjadi peran lain. Buat akun baru sesuai penugasannya." }, 409);
+        }
+      }
       const { data: duplicate, error: duplicateError } = await db.from("petugas")
         .select("id").ilike("username", username).maybeSingle();
       if (duplicateError) return reply({ error: "Gagal memeriksa username." }, 500);
