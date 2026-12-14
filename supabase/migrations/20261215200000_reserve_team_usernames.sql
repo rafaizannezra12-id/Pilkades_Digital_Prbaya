@@ -105,7 +105,7 @@ begin
   select * into v_current from public.pilkades_petugas_penugasan_calon
    where petugas_id=p_petugas_id and jenis_penugasan='team_pemenangan'
    order by dibuat_pada desc, id desc limit 1 for update;
-  if not found then raise exception 'active_team_assignment_required'; end if;
+  if not found then raise exception 'team_assignment_history_required'; end if;
   if not exists (select 1 from public.pilkades_operational_data
     where dataset_key='data_calon' and record_key=p_calon_id::text and is_deleted=false) then
     raise exception 'candidate_not_found';
@@ -131,7 +131,7 @@ begin
        set status='Nonaktif',berakhir_pada=coalesce(berakhir_pada,now())
      where id=v_current.id and status='Aktif';
     insert into public.pilkades_petugas_penugasan_calon
-      (petugas_id,calon_id,tps_id,jenis_penugasan,status,dibuat_oleh)
+      (petugas_id,calon_id,tps_id,jenis_penugasan,status,dibuat_oleh,berakhir_pada)
     values(p_petugas_id,p_calon_id,p_tps_id,'team_pemenangan',v_status,p_actor_id,
       case when v_status='Nonaktif' then now() else null end);
   else
