@@ -22,9 +22,14 @@ create table if not exists public.pilkades_petugas_penugasan_calon (
   id uuid primary key default gen_random_uuid(),
   petugas_id text not null,
   calon_id uuid not null,
-  tps_id text not null,
+  tps_id text,
   jenis_penugasan text not null check (jenis_penugasan in ('team_pemenangan', 'koordinator_team_pemenangan', 'saksi', 'pemantau_calon')),
   status text not null default 'Aktif' check (status in ('Aktif', 'Nonaktif')),
+  constraint pilkades_penugasan_scope_check check (
+    (jenis_penugasan = 'koordinator_team_pemenangan' and tps_id is null)
+    or (jenis_penugasan in ('team_pemenangan', 'saksi') and tps_id is not null)
+    or (jenis_penugasan = 'pemantau_calon' and tps_id is null)
+  ),
   dibuat_oleh text not null,
   dibuat_pada timestamptz not null default now(),
   berakhir_pada timestamptz,
