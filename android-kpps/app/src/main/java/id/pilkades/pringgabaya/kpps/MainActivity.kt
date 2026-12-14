@@ -793,6 +793,128 @@ class MainActivity : Activity() {
         if (quickCountSaving) panel.addView(text("Menyimpan ke Supabase...", 8f, BLUE, true))
     }
 
+    private inner class ResultTallyCellView(context: Context, private val marks: Int) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = NAVY
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = dp(1).toFloat()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (marks <= 0) return
+            val left = width * 0.18f
+            val right = width * 0.82f
+            val top = height * 0.22f
+            val bottom = height * 0.78f
+            val step = if (marks >= 5) (right - left) / 4f else (right - left) / 4f
+            for (i in 0 until minOf(marks, 4)) {
+                val x = left + step * i
+                canvas.drawLine(x, top, x, bottom, paint)
+            }
+            if (marks == 5) {
+                canvas.drawLine(left - dp(1).toFloat(), bottom, right + dp(1).toFloat(), top, paint)
+            }
+        }
+    }
+
+    private fun addResultHeader(panel: LinearLayout) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(text("NOMOR / NAMA CALON", 8f, NAVY, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(2), dp(5), dp(2), dp(5))
+            background = rounded(0xFFE8EDF5.toInt(), 3)
+        }, LinearLayout.LayoutParams(0, dp(42), 20f))
+        val tallyHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rounded(0xFFE8EDF5.toInt(), 3)
+            setPadding(0, dp(2), 0, dp(2))
+        }
+        tallyHeader.addView(text("RINCIAN PEROLEHAN SUARA", 8f, NAVY, true).apply {
+            gravity = Gravity.CENTER
+        }, fullWidth(18))
+        val numbers = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 12f }
+        for (n in 1..12) {
+            numbers.addView(text(n.toString(), 8f, NAVY, true).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(0, dp(18), 1f))
+        }
+        tallyHeader.addView(numbers)
+        row.addView(tallyHeader, LinearLayout.LayoutParams(0, dp(42), 56f))
+        row.addView(text("JUMLAH\nTIAP BARIS", 7f, NAVY, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(0xFFE8EDF5.toInt(), 3)
+        }, LinearLayout.LayoutParams(0, dp(42), 12f))
+        row.addView(text("JUMLAH", 8f, NAVY, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(0xFFE8EDF5.toInt(), 3)
+        }, LinearLayout.LayoutParams(0, dp(42), 12f))
+        panel.addView(row, margin(0, 4, 0, 2))
+    }
+
+    private fun addResultCandidateRow(
+        panel: LinearLayout,
+        candidate: JSONObject,
+        index: Int,
+        rowVotes: Int,
+        totalVotes: Int,
+        firstRow: Boolean
+    ) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val identity = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(2), dp(3), dp(2), dp(3))
+            background = rounded(WHITE, 3)
+        }
+        if (firstRow) {
+            val number = String.format("%02d", index + 1)
+            identity.addView(text(number, 10f, NAVY, true).apply { gravity = Gravity.CENTER }, fullWidth(18))
+            val photo = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                background = rounded(0xFFE8EDF5.toInt(), 3)
+                contentDescription = "Foto calon ${candidate.optString("nama", number)}"
+            }
+            identity.addView(photo, LinearLayout.LayoutParams(-1, dp(48)))
+            val urls = candidatePhotoUrls(candidate, index)
+            if (urls.isNotEmpty()) loadCandidatePhoto(urls, photo)
+            identity.addView(text(candidate.optString("nama", "Nama calon"), 7f, NAVY, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 3
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(-1, dp(34)))
+        }
+        row.addView(identity, LinearLayout.LayoutParams(0, dp(90), 20f))
+
+        val tallyGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            weightSum = 12f
+            background = rounded(WHITE, 3)
+        }
+        for (column in 0 until 12) {
+            val inCell = (rowVotes - column * 5).coerceIn(0, 5)
+            val cell = FrameLayout(this).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(WHITE)
+                    setStroke(dp(1), 0xFFD8DEE8.toInt())
+                }
+            }
+            cell.addView(ResultTallyCellView(this, inCell), FrameLayout.LayoutParams(-1, -1))
+            tallyGrid.addView(cell, LinearLayout.LayoutParams(0, dp(90), 1f))
+        }
+        row.addView(tallyGrid, LinearLayout.LayoutParams(0, dp(90), 56f))
+        row.addView(text(rowVotes.toString(), 10f, NAVY, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(WHITE, 3)
+        }, LinearLayout.LayoutParams(0, dp(90), 12f))
+        row.addView(text(if (firstRow) totalVotes.toString() else "", 12f, NAVY, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(WHITE, 3)
+        }, LinearLayout.LayoutParams(0, dp(90), 12f))
+        panel.addView(row, margin(0, 1, 0, 1))
+    }
+
     private fun renderResults(panel: LinearLayout) {
         val hasil = quickCountRecord.optJSONObject("data")?.optJSONObject("hasil") ?: JSONObject()
         val tidakSah = hasil.optInt("TIDAK_SAH", 0).coerceAtLeast(0)
@@ -800,15 +922,40 @@ class MainActivity : Activity() {
             hasil.optInt(String.format("%02d", it + 1), 0).coerceAtLeast(0)
         }
         val totalSuara = candidateVotes + tidakSah
-        panel.setPadding(dp(7), dp(3), dp(7), dp(4))
+        panel.setPadding(dp(5), dp(3), dp(5), dp(4))
         panel.addView(text("HASIL PERHITUNGAN SUARA • ${tps.optString("label", "TPS")}", 15f, NAVY, true))
-        panel.addView(text("Perolehan suara masing-masing calon", 8f, MUTED), margin(0, 0, 0, 2))
+        panel.addView(text("Perolehan suara masing-masing calon", 8f, MUTED), margin(0, 0, 0, 3))
         if (candidates.isEmpty()) {
             panel.addView(text("Data calon belum tersedia di Supabase.", 13f, RED, true))
         } else {
-            addCandidateGrid(panel, hasil, totalSuara, false)
+            addResultHeader(panel)
+            candidates.take(5).forEachIndexed { index, candidateRow ->
+                val candidate = data(candidateRow)
+                val votes = hasil.optInt(String.format("%02d", index + 1), 0).coerceAtLeast(0)
+                val lineCount = maxOf(1, (votes + 59) / 60)
+                for (lineIndex in 0 until lineCount) {
+                    val lineVotes = (votes - lineIndex * 60).coerceIn(0, 60)
+                    addResultCandidateRow(panel, candidate, index, lineVotes, votes, lineIndex == 0)
+                }
+            }
         }
-        addVoteSummaryBoxes(panel, tidakSah, totalSuara, false)
+
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(WHITE, 5)
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+        }
+        fun summaryLine(label: String, value: Int, color: Int = NAVY) {
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            line.addView(text(label, 10f, NAVY, true), LinearLayout.LayoutParams(0, dp(30), 1f))
+            line.addView(text(value.toString(), 12f, color, true).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(dp(62), dp(30)))
+            summary.addView(line)
+        }
+        summaryLine("TOTAL SUARA SAH", candidateVotes)
+        summaryLine("SUARA TIDAK SAH", tidakSah, RED)
+        summaryLine("TOTAL SELURUH SUARA", totalSuara)
+        panel.addView(summary, margin(0, 8, 0, 2))
     }
 
     private fun candidatePhotoUrls(candidate: JSONObject, index: Int): List<String> {
