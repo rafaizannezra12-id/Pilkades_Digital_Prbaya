@@ -2,6 +2,12 @@ name: Build Android Pemantau Pemenangan APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_apk:
+        description: Publish APK to GitHub Pages after a successful manual build
+        required: true
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "android-pemantau-pemenangan/**"
@@ -56,8 +62,8 @@ jobs:
           path: dist/Aplikasi-Pemantau-Pemenangan.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Publish APK to Pages on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Publish APK to Pages (manual opt-in only)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_apk
         shell: bash
         run: |
           git fetch origin main
