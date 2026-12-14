@@ -63,3 +63,13 @@ Temuan data Supabase:
 - Jangan menghapus Cloudflare D1 lama atau mengubah akses monitor/arsip sebelum pengganti tervalidasi.
 
 Tidak ada migration yang diterapkan, Edge Function yang dideploy, APK yang dipublikasikan, atau data produksi yang diubah selama pekerjaan draft ini.
+
+
+## Koordinator Team Pemenangan yang sudah ada
+
+- `koord01` ditetapkan untuk Calon 01.
+- `koord02` ditetapkan untuk Calon 02.
+- Migration `20261215210000_assign_existing_team_coordinators.sql` menambahkan assignment aktif untuk akun yang aktif, tanpa mengganti username/password dan tanpa membuat akun baru.
+- Kedua akun mendapat cakupan seluruh TPS untuk calon masing-masing dan hanya-baca melalui API Team. Tidak ada hak menulis data Team.
+- Migration menolak assignment aktif yang bertentangan; data/penugasan yang sudah ada tidak ditimpa diam-diam.
+
