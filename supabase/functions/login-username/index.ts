@@ -178,7 +178,7 @@ Deno.serve(async (req: Request) => {
           .select("petugas_id,calon_id,tps_id,jenis_penugasan,status")
           .in("petugas_id", ids).order("dibuat_pada", { ascending: false });
         if (assignmentError) return reply({ error: "Gagal membaca penugasan akun." }, 500);
-        (assignments || []).forEach((row: any) => { assignmentsById[row.petugas_id] = row; });
+        (assignments || []).forEach((row: any) => { if (!assignmentsById[row.petugas_id]) assignmentsById[row.petugas_id] = row; });
       }
       return reply({ petugas: (data || []).map((row: any) => ({
         ...row, calon_id: assignmentsById[row.id]?.calon_id || null,
