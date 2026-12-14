@@ -56,35 +56,9 @@ Deno.serve(async (req: Request) => {
         return reply({ error: "Gagal membaca akun petugas." }, 500);
       }
       if (!petugas) { await db.rpc("pilkades_login_attempt_fail", { p_bucket_key: bucketKey }); console.warn("LOGIN_DIAG account_not_found"); return reply({ error: "Username atau password tidak sesuai." }, 401); }
-      console.log("LOGIN_DIAG account_found", { petugasId: petugas.id, status: petugas.status });
-      const { data: credential, error: credentialError } = await db.from("petugas_kredensial")
-        .select("password_hash").eq("petugas_id", petugas.id).maybeSingle();
-      console.log("LOGIN_DIAG credential_row", {
-        projectHost: (() => { try { return new URL(url).host; } catch { return "invalid_url"; } })(),
-        found: !!credential,
-        hashLength: credential?.password_hash ? String(credential.password_hash).length : 0,
-        queryError: credentialError?.message ?? null,
-      });
       if (String(petugas.status || "").toLowerCase() !== "aktif") {
         await db.rpc("pilkades_login_attempt_fail", { p_bucket_key: bucketKey });
         return reply({ error: "Akun ini nonaktif. Hubungi Admin Panitia." }, 403);
-      }
-
-      // Temporary, non-secret boundary diagnostic for the affected account only.
-      // The decrypted value stays in memory and is never returned or written to logs.
-      if (username === "koord01") {
-        const { data: storedPassword, error: storedPasswordError } = await db.rpc("ambil_password_petugas_terenkripsi", {
-          p_petugas_id: petugas.id,
-        });
-        console.log("LOGIN_DIAG input_boundary", {
-          petugasId: petugas.id,
-          inputLength: password.length,
-          inputUtf8Bytes: new TextEncoder().encode(password).length,
-          storedPasswordAvailable: typeof storedPassword === "string",
-          storedPasswordLength: typeof storedPassword === "string" ? storedPassword.length : null,
-          exactMatch: typeof storedPassword === "string" ? password === storedPassword : null,
-          lookupError: storedPasswordError?.message ?? null,
-        });
       }
 
       const { data: cocok, error: verifyError } = await db.rpc("verifikasi_password_petugas", {
@@ -94,7 +68,6 @@ Deno.serve(async (req: Request) => {
         console.error("Verifikasi password:", verifyError.message);
         return reply({ error: "Verifikasi password di server gagal." }, 500);
       }
-      console.log("LOGIN_DIAG password_verify", { petugasId: petugas.id, resultType: typeof cocok, result: cocok === true ? "true" : cocok === false ? "false" : String(cocok) });
       if (cocok !== true) {
         await db.rpc("pilkades_login_attempt_fail", { p_bucket_key: bucketKey });
         return reply({ error: "Username atau password tidak sesuai." }, 401);
