@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         text=s; isAllCaps=false; textSize=12f; setTextColor(Color.WHITE); background=bg(color,10); setOnClickListener{action()}
     }
     private fun params(h:Int=-2)=LinearLayout.LayoutParams(-1,if(h==-2)-2 else dp(h))
-    private fun post(url:String,payload:JSONObject,bearer:String):JSONObject = AppHttp.post(url,payload,bearer)
+    private fun post(url:String,payload:JSONObject,bearer:String):JSONObject = AppHttp.post(url,payload,bearer,BuildConfig.SUPABASE_ANON_KEY)
 
     private fun login(message:String="") {
         val page=LinearLayout(this).apply { orientation=1; gravity=Gravity.CENTER; setPadding(dp(26),dp(24),dp(26),dp(24)); setBackgroundColor(BG) }
@@ -71,22 +71,22 @@ class MainActivity : Activity() {
             if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return@btn}
             info.text="Memverifikasi akun..."
             io.execute{try{
-                val res=post(IDENTITY+"/v1/login",JSONObject().put("app","team").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
-                token=res.getString("token");user=res.getJSONObject("account")
+                val res=post(IDENTITY,JSONObject().put("action","login").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
+                token=res.getString("token");user=res.optJSONObject("petugas")?:JSONObject()
                 if(user.optString("peran").lowercase(Locale.ROOT)!="tim pemenangan") throw Exception("Aplikasi ini khusus akun Tim Pemenangan.")
                 getSharedPreferences("team_pemenangan",MODE_PRIVATE).edit().putString("token",token).apply()
-                runOnUiThread{loadData()}
+                runOnUiThread{verify()}
             }catch(e:Exception){runOnUiThread{info.text=e.message?: "Login gagal."}}}
         },LinearLayout.LayoutParams(-1,dp(50)).apply{topMargin=dp(14)})
         setContentView(page)
     }
-    private fun verify(){io.execute{try{user=post(IDENTITY+"/v1/session/check",JSONObject().put("app","team"),token).getJSONObject("account");runOnUiThread{loadData()}}catch(e:Exception){token="";getSharedPreferences("team_pemenangan",MODE_PRIVATE).edit().clear().apply();runOnUiThread{login("Sesi berakhir. Silakan login kembali.")}}}}
+    private fun verify(){io.execute{try{user=post(DATA,JSONObject().put("action","session"),token).getJSONObject("account");runOnUiThread{loadData()}}catch(e:Exception){token="";getSharedPreferences("team_pemenangan",MODE_PRIVATE).edit().clear().apply();runOnUiThread{login("Sesi berakhir atau penugasan berubah. Silakan login kembali.")}}}}
     private fun loadData(){
         screenMessage("Memuat DPT simulasi...")
         io.execute{try{
             val all=mutableListOf<JSONObject>(); var offset=0; var total=0
             do{
-                val p=post(DATA+"/v1/team/list",JSONObject().put("dataset","dpt_aktif").put("limit",500).put("offset",offset),token)
+                val p=post(DATA,JSONObject().put("action","list").put("dataset","dpt_aktif").put("limit",500).put("offset",offset),token)
                 val a=p.optJSONArray("records")?:JSONArray(); total=p.optInt("total",total)
                 for(i in 0 until a.length()) all.add(a.getJSONObject(i))
                 offset+=a.length()
@@ -95,7 +95,7 @@ class MainActivity : Activity() {
             val saved=mutableMapOf<String,String>();val vers=mutableMapOf<String,Long>()
             var o=0;var t=0
             do{
-                val p=post(DATA+"/v1/team/list",JSONObject().put("dataset","team_pemenangan_data").put("limit",500).put("offset",o),token)
+                val p=post(DATA,JSONObject().put("action","list").put("dataset","team_pemenangan_data").put("limit",500).put("offset",o),token)
                 val a=p.optJSONArray("records")?:JSONArray();t=p.optInt("total",t)
                 for(i in 0 until a.length()){val x=a.getJSONObject(i);saved[x.optString("record_key")]=x.optJSONObject("data")?.optString("calon","")?:"";vers[x.optString("record_key")]=x.optLong("version",1)}
                 o+=a.length();if(a.length()==0)break
@@ -127,7 +127,7 @@ class MainActivity : Activity() {
     }
     private fun logout(){
         val oldToken=token
-        if(oldToken.isNotBlank())io.execute{try{post(IDENTITY+"/v1/logout",JSONObject(),oldToken)}catch(_:Exception){}}
+        if(oldToken.isNotBlank())io.execute{try{post(IDENTITY,JSONObject().put("action","logout"),oldToken)}catch(_:Exception){}}
         getSharedPreferences("team_pemenangan",MODE_PRIVATE).edit().clear().apply()
         token=""
         user=JSONObject()
@@ -191,7 +191,7 @@ class MainActivity : Activity() {
         val data=JSONObject().put("calon",candidate).put("simulasi",true)
         Toast.makeText(this,"Menyimpan pilihan...",Toast.LENGTH_SHORT).show()
         io.execute{try{
-            val result=post(DATA+"/v1/team/upsert",JSONObject().put("records",JSONArray().put(JSONObject().put("record_key",key).put("expected_version",version).put("data",data))),token)
+            val result=post(DATA,JSONObject().put("action","upsert").put("records",JSONArray().put(JSONObject().put("record_key",key).put("expected_version",version).put("data",data))),token)
             if(result.optInt("conflict_count")>0)throw Exception("Data berubah di perangkat lain. Muat ulang.")
             val saved=result.optJSONArray("saved")?.optJSONObject(0)?:throw Exception("Penyimpanan belum terverifikasi.")
             choices[key]=candidate;versions[key]=saved.optLong("version",version+1)
