@@ -94,3 +94,26 @@ Konsekuensi untuk keputusan penyimpanan pusat:
 - Jangan mematikan Worker/D1 lama atau mengubah endpoint APK sebelum jalur Supabase pengganti lulus uji integrasi. Jangan mengimpor atau memindahkan data legacy secara otomatis.
 
 Status gerbang: sumber aplikasi sudah ditemukan. Tahap berikutnya adalah menyelaraskan kontrak login/assignment dan API Team dengan Supabase, kemudian menguji APK dan isolasi calon/TPS. Tidak ada deployment atau perubahan data produksi dalam audit ini.
+
+
+## Implementasi integrasi Team Pemenangan (draft, 15 Desember 2026)
+
+Perubahan berikut sudah dibuat pada branch fitur, tetapi belum diterapkan ke produksi:
+
+- Edge Function baru `pemenangan-team-api` memvalidasi token petugas, status akun, satu penugasan aktif, calon, dan TPS dari database pusat. Payload klien tidak menentukan calon/TPS yang boleh diakses.
+- Pembacaan DPT hanya mengembalikan data minimal untuk TPS akun; NIK dimasking sebelum dikirim ke APK.
+- Hasil pendataan baru disimpan di `pilkades_team_pemenangan_records`, dipisahkan dengan kunci calon + pemilih. Penulisan menggunakan RPC transaksional dengan pemeriksaan versi, penguncian pasangan calon/pemilih, dan audit lama/baru.
+- APK Team Pemenangan diarahkan langsung ke Edge Function Supabase untuk login, session, baca DPT, baca hasil, simpan pilihan, dan logout. APK baru tidak lagi memakai Worker Team/D1 untuk penyimpanan operasional.
+- Form Kelola Akun Petugas TEST mendapat pilihan calon dan TPS khusus Team. Username akun baru dibuat server-side dengan pola `teamNN-n`; username tidak dimasukkan manual.
+- Pembuatan/perubahan akun Team menggunakan RPC database transaksional yang memvalidasi Admin Pusat, calon, TPS, dan menyimpan assignment. Perubahan assignment menutup assignment lama tanpa memindahkan data historis.
+- Workflow deploy diubah agar perubahan `login-username` dan API Team baru hanya dapat dideploy manual setelah opsi penerapan migrasi dipilih. Tidak ada deployment otomatis dari merge untuk perubahan login yang bergantung pada tabel baru.
+
+### Yang belum selesai / tidak boleh dianggap siap produksi
+
+1. Penugasan Koordinator Team Pemenangan dan aplikasi Pemantau masih perlu diintegrasikan ke penyimpanan Supabase; endpoint baru sudah memiliki pembacaan kandidat-scope, tetapi formulir Admin dan aplikasi Pemantau belum dipindahkan.
+2. Media/foto dan otorisasi file Team/Saksi belum diintegrasikan.
+3. Pengujian isolasi lintas calon/TPS, perubahan assignment, akun nonaktif, dan verifikasi bahwa 288 record legacy tetap identik masih wajib.
+4. Build APK berhasil pada workflow CI untuk perubahan Android yang diuji; pemeriksaan backend Edge Function dan migration pada commit terakhir masih menunggu hasil CI.
+5. Worker/D1 lama tetap dibiarkan hidup untuk APK lama dan arsip. Jangan menghapus D1 atau 288 record lama sampai versi APK baru terpasang dan jalur baru diverifikasi.
+
+Tidak ada migration yang diterapkan, Edge Function yang dideploy, atau data produksi yang diubah selama pekerjaan ini.
