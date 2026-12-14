@@ -23,7 +23,12 @@ on:
       - "android-team-pemenangan/**"
       - "android-pemantau-pemenangan/**"
       - "supabase/functions/pemenangan-team-data-dispatch/**"
+      - "supabase/functions/pemenangan-team-api/**"
+      - "supabase/functions/login-username/**"
+      - "supabase/functions/pilkades-data-sync/**"
       - "supabase/functions/_shared/**"
+      - "supabase/migrations/**"
+      - "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html"
       - ".github/workflows/pemenangan-isolated-backends.yml"
       - ".github/workflows/pemenangan-supabase-dispatchers-deploy.yml"
   workflow_dispatch:
