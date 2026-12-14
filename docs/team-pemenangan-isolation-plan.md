@@ -126,3 +126,10 @@ Pemeriksaan CI untuk commit `25958f7393944a75121473fad103dad6cdc5e3e2` telah lul
 
 
 Akses arsip legacy juga dibatasi pada jalur lama: Edge Function `pilkades-data-sync` menolak dataset `team_pemenangan_data` untuk akun Team dan menutup ringkasan/riwayat legacy bagi role pemantau; endpoint arsip hanya dapat dipakai Admin Panitia. Worker Team/D1 lama menolak seluruh akun Team dari jalur operasional bersama. Database D1 dan isinya tidak dihapus; perubahan ini hanya menutup akses operasional Team setelah Worker versi baru dideploy.
+
+
+### Blocker tambahan: aplikasi Pemantau
+
+Audit lanjutan menemukan APK Pemantau masih memakai Identity Worker + Monitor Worker dan snapshot ringkasan D1 global (`monitor_snapshots`), sementara permintaan daftar pemilih diteruskan ke Team Worker/D1. Jalur ini belum membawa `calon_id` dan belum membatasi ringkasan/aktivitas per calon. Akun lama `koord01` dan `koord02` juga belum mempunyai assignment calon yang dapat dipakai sebagai sumber otorisasi.
+
+Karena itu pembatasan arsip legacy belum boleh dianggap selesai untuk seluruh sistem. Sebelum rilis/cutover, aplikasi Pemantau harus diarahkan ke endpoint Supabase yang memeriksa assignment Koordinator dan hanya mengembalikan ringkasan, riwayat, serta pemilih dari calon yang ditetapkan. Jangan deploy guard Team Worker atau mengubah akses Monitor Worker di produksi sampai jalur Pemantau pengganti siap diuji; hindari memutus akses operasional tanpa pengganti.
