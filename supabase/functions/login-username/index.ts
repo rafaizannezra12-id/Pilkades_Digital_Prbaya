@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
       const tps = (tpsRows || []).map((row: any) => ({
         id: row.record_key,
         label: String(row.data?.nomor || row.data?.label || row.data?.nama || "")
-      })).filter((row: any) => row.id && /^TPS\\s*0*\\d+$/i.test(row.label))
+      })).filter((row: any) => row.id && /^TPS\s*0*\\d+$/i.test(row.label))
         .sort((a: any,b: any) => Number(a.label.replace(/\\D/g,""))-Number(b.label.replace(/\\D/g,"")));
       return reply({ calon, tps });
     }
@@ -173,7 +173,7 @@ Deno.serve(async (req: Request) => {
       const requestedUsername = String(a.username || "").trim().toLowerCase();
       const password = typeof a.password === "string" ? a.password : "";
       const peran = String(a.peran || "").trim();
-      const normalizedRole = peran.toLowerCase().replace(/\\s+/g, " ");
+      const normalizedRole = peran.toLowerCase().replace(/\s+/g, " ");
       const allowedRoles = new Set(["admin pusat", "admin", "petugas kpps", "calon kepala desa", "pemantau", "tim pemenangan", "koordinator team pemenangan"]);
       if (!allowedRoles.has(normalizedRole)) return reply({ error: "Peran akun tidak termasuk pilihan yang diizinkan." }, 400);
       const isTeam = normalizedRole === "tim pemenangan";
@@ -198,7 +198,7 @@ Deno.serve(async (req: Request) => {
             .select("record_key,data").eq("dataset_key", "daftar_tps").eq("record_key", tpsId).eq("is_deleted", false).maybeSingle();
           if (calonError || tpsError || !calonRow || !tpsRow) return reply({ error: "Calon atau TPS yang dipilih tidak ditemukan pada data pusat." }, 400);
           const tpsLabel = String(tpsRow.data?.nomor || tpsRow.data?.label || "");
-          if (!/^TPS\\s*0*\\d+$/i.test(tpsLabel)) return reply({ error: "Nomor TPS pada master tidak valid." }, 400);
+          if (!/^TPS\s*0*\\d+$/i.test(tpsLabel)) return reply({ error: "Nomor TPS pada master tidak valid." }, 400);
           const { data: allocated, error: allocateError } = await db.rpc("pilkades_allocate_team_username", { p_calon_id: calonId });
           if (allocateError || typeof allocated !== "string" || !/^team0[1-5]-[1-9][0-9]*$/.test(allocated)) {
             console.error("Allocate Team username:", allocateError?.message || "invalid result");
@@ -257,7 +257,7 @@ Deno.serve(async (req: Request) => {
           .select("record_key,data").eq("dataset_key", "daftar_tps").eq("record_key", tpsId).eq("is_deleted", false).maybeSingle();
         if (!calonRow || !tpsRow) return reply({ error: "Calon atau TPS yang dipilih tidak ditemukan." }, 400);
         const tpsLabel = String(tpsRow.data?.nomor || tpsRow.data?.label || "");
-        if (!/^TPS\\s*0*\\d+$/i.test(tpsLabel)) return reply({ error: "Nomor TPS pada master tidak valid." }, 400);
+        if (!/^TPS\s*0*\\d+$/i.test(tpsLabel)) return reply({ error: "Nomor TPS pada master tidak valid." }, 400);
         const { data: saved, error: updateError } = await db.from("petugas").update({
           nama, peran: "Tim Pemenangan", mode: "team-pemenangan", wilayah: tpsLabel, kontak, status,
           diperbarui_pada: new Date().toISOString()
