@@ -19,36 +19,40 @@ create or replace function public.pilkades_allocate_team_username(p_calon_id uui
 returns text
 language plpgsql
 security definer
-set search_path = public
-as $$
+set search_path = pg_catalog, public, extensions, vault
+as $function$
 declare
   v_nomor smallint;
   v_urutan bigint;
   v_username text;
 begin
-  update public.pilkades_team_candidate_counters
-     set nomor_berikutnya = nomor_berikutnya + 1,
-         diperbarui_pada = now()
-   where calon_id = p_calon_id
-   returning nomor_urut_calon, nomor_berikutnya - 1
-        into v_nomor, v_urutan;
+  loop
+    update public.pilkades_team_candidate_counters
+       set nomor_berikutnya = nomor_berikutnya + 1,
+           diperbarui_pada = now()
+     where calon_id = p_calon_id
+     returning nomor_urut_calon, nomor_berikutnya - 1 into v_nomor, v_urutan;
 
-  if not found then
-    raise exception 'Calon tidak terdaftar untuk penomoran Team Pemenangan';
-  end if;
+    if not found then
+      raise exception 'Calon tidak terdaftar untuk penomoran Team Pemenangan';
+    end if;
 
-  v_username := 'team' || lpad(v_nomor::text, 2, '0') || '-' || v_urutan::text;
-  insert into public.pilkades_team_username_registry(username,calon_id,nomor_urut)
-  values(v_username,p_calon_id,v_urutan);
-  return v_username;
+    v_username := 'team' || lpad(v_nomor::text, 2, '0') || '-' || v_urutan::text;
+    if not exists (select 1 from public.petugas where lower(username) = lower(v_username))
+       and not exists (select 1 from public.pilkades_team_username_registry where username = v_username) then
+      insert into public.pilkades_team_username_registry(username,calon_id,nomor_urut)
+      values(v_username,p_calon_id,v_urutan);
+      return v_username;
+    end if;
+  end loop;
 end;
-$$;
+$function$;
 
 create or replace function public.pilkades_link_team_username()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public, extensions, vault
 as $$
 begin
   update public.pilkades_team_username_registry
@@ -76,7 +80,7 @@ create or replace function public.pilkades_admin_update_team_assignment(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public, extensions, vault
 as $$
 declare
   v_actor public.petugas%rowtype;
@@ -124,11 +128,12 @@ begin
 
   if v_current.calon_id <> p_calon_id or v_current.tps_id <> p_tps_id then
     update public.pilkades_petugas_penugasan_calon
-       set status='Nonaktif',berakhir_pada=now()
-     where id=v_current.id;
+       set status='Nonaktif',berakhir_pada=coalesce(berakhir_pada,now())
+     where id=v_current.id and status='Aktif';
     insert into public.pilkades_petugas_penugasan_calon
       (petugas_id,calon_id,tps_id,jenis_penugasan,status,dibuat_oleh)
-    values(p_petugas_id,p_calon_id,p_tps_id,'team_pemenangan',v_status,p_actor_id);
+    values(p_petugas_id,p_calon_id,p_tps_id,'team_pemenangan',v_status,p_actor_id,
+      case when v_status='Nonaktif' then now() else null end);
   else
     update public.pilkades_petugas_penugasan_calon set status=v_status,
       berakhir_pada=case when v_status='Nonaktif' then now() else null end
