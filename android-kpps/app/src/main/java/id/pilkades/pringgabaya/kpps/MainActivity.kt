@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private var root: LinearLayout? = null
     private var content: LinearLayout? = null
     private var searchText = ""
+    private var attendanceFilter = "Semua"
     private var loading = false
     private var loadedTotal = 0
     private var searchBox: EditText? = null
@@ -528,9 +529,35 @@ class MainActivity : Activity() {
             })
         }
         searchBox = search
-        panel.addView(search, fullWidth(52))
+        panel.addView(search, margin(0, 0, 0, 10, 52))
+
+        val filterLabel = text("Filter status kehadiran", 11f, MUTED, true)
+        panel.addView(filterLabel, margin(0, 0, 0, 4))
+        val filter = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_item,
+                listOf("Semua", "Hadir", "Tidak Hadir")
+            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            setSelection(listOf("Semua", "Hadir", "Tidak Hadir").indexOf(attendanceFilter).coerceAtLeast(0))
+            background = rounded(WHITE, 10)
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    val selected = parent?.getItemAtPosition(position)?.toString() ?: "Semua"
+                    if (attendanceFilter != selected) {
+                        attendanceFilter = selected
+                        renderAttendanceRows(panel)
+                    }
+                }
+            }
+        }
+        panel.addView(filter, margin(0, 0, 0, 8, 48))
+        panel.addView(text("Jumlah hasil filter: 0", 12f, NAVY, true).apply {
+            tag = "filter_count"
+        }, margin(0, 0, 0, 4))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "rows" }
-        panel.addView(list, margin(0, 12, 0, 0))
+        panel.addView(list, margin(0, 4, 0, 0))
         renderAttendanceRows(panel)
     }
 
@@ -543,16 +570,23 @@ class MainActivity : Activity() {
             val d = data(it)
             val name = d.optString("nama").trim().lowercase(Locale.ROOT)
             val nikDigits = d.optString("nik").filter { it.isDigit() }
-            q.isBlank() || name.contains(q) ||
-                (queryDigits.isNotBlank() && nikDigits.contains(queryDigits))
+            val status = d.optString("absensi", "Tidak Hadir").ifBlank { "Tidak Hadir" }
+            val matchesStatus = when (attendanceFilter) {
+                "Hadir" -> status == "Hadir"
+                "Tidak Hadir" -> status != "Hadir"
+                else -> true
+            }
+            matchesStatus && (q.isBlank() || name.contains(q) ||
+                (queryDigits.isNotBlank() && nikDigits.contains(queryDigits)))
         }.sortedWith { left, right ->
             Collator.getInstance(Locale("id", "ID")).compare(
                 data(left).optString("nama").trim(),
                 data(right).optString("nama").trim()
             )
         }
+        panel.findViewWithTag<TextView>("filter_count")?.text = "Jumlah hasil filter: ${filtered.size}"
         if (filtered.isEmpty()) {
-            list.addView(text("Pemilih tidak ditemukan.", 14f, MUTED))
+            list.addView(text("Tidak ada pemilih yang sesuai dengan filter.", 14f, MUTED))
             return
         }
         filtered.take(250).forEach { row ->
