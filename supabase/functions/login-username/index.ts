@@ -227,7 +227,8 @@ Deno.serve(async (req: Request) => {
           .select("id,username,peran,mode").eq("id", id).maybeSingle();
         if (existingError || !existing) return reply({ error: "Akun Team Pemenangan tidak ditemukan." }, 404);
         const { data: activeAssignment, error: activeAssignmentError } = await db.from("pilkades_petugas_penugasan_calon")
-          .select("id,calon_id,tps_id").eq("petugas_id", id).eq("status", "Aktif").maybeSingle();
+          .select("id,calon_id,tps_id,status").eq("petugas_id", id).eq("jenis_penugasan", "team_pemenangan")
+          .order("dibuat_pada", { ascending: false }).limit(1).maybeSingle();
         if (activeAssignmentError) return reply({ error: "Gagal membaca penugasan akun." }, 500);
         if (!activeAssignment) {
           if (["team01","team02"].includes(String(existing.username).toLowerCase())) {
