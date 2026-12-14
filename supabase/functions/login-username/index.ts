@@ -319,6 +319,14 @@ Deno.serve(async (req: Request) => {
           status, diperbarui_pada: new Date().toISOString(),
         }).eq("id", id).select("id, nama, username, peran, mode, wilayah, kontak, status").single();
         if (error) return reply({ error: "Gagal mengubah status akun." }, 500);
+        const { data: assignment } = await db.from("pilkades_petugas_penugasan_calon")
+          .select("id").eq("petugas_id", id).eq("status", status === "Aktif" ? "Nonaktif" : "Aktif")
+          .order("dibuat_pada", { ascending: false }).limit(1).maybeSingle();
+        if (assignment) {
+          await db.from("pilkades_petugas_penugasan_calon").update({
+            status, berakhir_pada: status === "Nonaktif" ? new Date().toISOString() : null
+          }).eq("id", assignment.id);
+        }
         return reply({ petugas: data });
       }
       await db.from("petugas_kredensial").delete().eq("petugas_id", id);
