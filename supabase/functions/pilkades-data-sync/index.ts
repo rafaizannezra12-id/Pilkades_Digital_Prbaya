@@ -290,8 +290,8 @@ Deno.serve(async (req: Request) => {
         const tpsIds=new Set([...tpsRows.map((row:any)=>{const d=isObject(row.data)?row.data:{};return String(d.id||row.record_key||"");}).filter(Boolean),...voterByTps.keys(),...choiceByTps.keys()]);
         const tps=Array.from(tpsIds).map(id=>{const total=voterByTps.get(id)||0;const done=choiceByTps.get(id)||0;return {id,label:tpsName.get(id)||id,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Math.min(100,done/total*100):0};}).sort((a,b)=>a.label.localeCompare(b.label,"id",{numeric:true}));
         const total=voters.length, selected=choices.length; const petugasRows=actors.data||[];
-        const actorWork=new Map<string,{count:number,last:string}>();
-        for(const a of audits.data||[]){const id=String(a.changed_by||"");if(!id)continue;const v=actorWork.get(id)||{count:0,last:String(a.changed_at||"")};v.count++;if(!v.last||String(a.changed_at)>v.last)v.last=String(a.changed_at||"");actorWork.set(id,v);}
+        const actorWork=new Map<string,{keys:Set<string>,last:string}>();
+        for(const a of audits.data||[]){const id=String(a.changed_by||"");if(!id)continue;const v=actorWork.get(id)||{keys:new Set<string>(),last:String(a.changed_at||"")};if(a.record_key)v.keys.add(String(a.record_key));if(!v.last||String(a.changed_at)>v.last)v.last=String(a.changed_at||"");actorWork.set(id,v);}
         const petugas=petugasRows.filter((p:any)=>String(p.mode||"").toLowerCase()==="team-pemenangan"||String(p.peran||"").toLowerCase()==="tim pemenangan")
           .map((p:any)=>{const w=actorWork.get(String(p.id))||{keys:new Set<string>(),last:""};return {id:p.id,nama:p.nama,username:p.username,wilayah:p.wilayah,sudah_didata:w.keys.size,jumlah_perubahan:w.keys.size,terakhir_aktivitas:w.last};});
         const calon=Array.from({length:5},(_,i)=>{const key=String(i+1).padStart(2,"0");const jumlah=candidateCounts.get(key)||0;return {calon:key,jumlah,persentase:selected?jumlah/selected*100:0};});
