@@ -13,6 +13,7 @@ on:
       - "supabase/functions/login-username/**"
       - "supabase/functions/pilkades-data-sync/**"
       - "supabase/migrations/**"
+      - "supabase/tests/**"
       - "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html"
       - "supabase/functions/_shared/**"
       - ".github/workflows/pemenangan-isolated-backends.yml"
@@ -28,6 +29,7 @@ on:
       - "supabase/functions/pilkades-data-sync/**"
       - "supabase/functions/_shared/**"
       - "supabase/migrations/**"
+      - "supabase/tests/**"
       - "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html"
       - ".github/workflows/pemenangan-isolated-backends.yml"
       - ".github/workflows/pemenangan-supabase-dispatchers-deploy.yml"
@@ -95,6 +97,50 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test separate SQLite D1 schemas
         run: python3 -m unittest discover -s services/pemenangan-integration-tests -p "test_*.py" -v
+
+
+  team-schema-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pilkades_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pilkades_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: pilkades_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create isolated fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/team-isolation-fixture.sql
+      - name: Apply Team migrations to disposable PostgreSQL
+        run: |
+          for migration in \
+            supabase/migrations/20261215183000_create_candidate_scoped_team_storage.sql \
+            supabase/migrations/20261215193000_add_team_account_assignment_rpcs.sql \
+            supabase/migrations/20261215200000_reserve_team_usernames.sql \
+            supabase/migrations/20261215203000_add_team_login_rate_limit.sql
+          do
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Verify assignment, scope, audit, and username invariants
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/team-isolation-assertions.sql
 
   android-builds:
     runs-on: ubuntu-latest
