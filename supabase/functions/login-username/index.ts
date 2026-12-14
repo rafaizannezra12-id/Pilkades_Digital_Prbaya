@@ -7,6 +7,12 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+async function loginBucketKey(username: string, ip: string): Promise<string> {
+  const bytes = new TextEncoder().encode("pilkades-login-v1|" + username + "|" + ip);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
 function reply(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -31,6 +37,16 @@ Deno.serve(async (req: Request) => {
       const username = String(body?.username || "").trim().toLowerCase();
       const password = typeof body?.password === "string" ? body.password : "";
       if (!username || !password) return reply({ error: "Username dan password wajib diisi." }, 400);
+      const ip = (req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0] || "unknown").trim();
+      const bucketKey = await loginBucketKey(username, ip);
+      const { data: retryAfter, error: rateLimitError } = await db.rpc("pilkades_login_attempt_status", { p_bucket_key: bucketKey });
+      if (rateLimitError) {
+        console.error("Login rate-limit check:", rateLimitError.message);
+        return reply({ error: "Pemeriksaan keamanan login gagal. Coba kembali." }, 500);
+      }
+      if (Number(retryAfter || 0) > 0) {
+        return reply({ error: "Terlalu banyak percobaan login. Coba kembali setelah beberapa menit.", retry_after_seconds: Number(retryAfter) }, 429);
+      }
 
       const { data: petugas, error } = await db.from("petugas")
         .select("id, nama, username, peran, mode, wilayah, kontak, status")
@@ -39,7 +55,7 @@ Deno.serve(async (req: Request) => {
         console.error("Lookup petugas:", error.message);
         return reply({ error: "Gagal membaca akun petugas." }, 500);
       }
-      if (!petugas) { console.warn("LOGIN_DIAG account_not_found"); return reply({ error: "Username atau password tidak sesuai." }, 401); }
+      if (!petugas) { await db.rpc("pilkades_login_attempt_fail", { p_bucket_key: bucketKey }); console.warn("LOGIN_DIAG account_not_found"); return reply({ error: "Username atau password tidak sesuai." }, 401); }
       console.log("LOGIN_DIAG account_found", { petugasId: petugas.id, status: petugas.status });
       const { data: credential, error: credentialError } = await db.from("petugas_kredensial")
         .select("password_hash").eq("petugas_id", petugas.id).maybeSingle();
@@ -50,6 +66,7 @@ Deno.serve(async (req: Request) => {
         queryError: credentialError?.message ?? null,
       });
       if (String(petugas.status || "").toLowerCase() !== "aktif") {
+        await db.rpc("pilkades_login_attempt_fail", { p_bucket_key: bucketKey });
         return reply({ error: "Akun ini nonaktif. Hubungi Admin Panitia." }, 403);
       }
 
@@ -78,7 +95,11 @@ Deno.serve(async (req: Request) => {
         return reply({ error: "Verifikasi password di server gagal." }, 500);
       }
       console.log("LOGIN_DIAG password_verify", { petugasId: petugas.id, resultType: typeof cocok, result: cocok === true ? "true" : cocok === false ? "false" : String(cocok) });
-      if (cocok !== true) return reply({ error: "Username atau password tidak sesuai." }, 401);
+      if (cocok !== true) {
+        await db.rpc("pilkades_login_attempt_fail", { p_bucket_key: bucketKey });
+        return reply({ error: "Username atau password tidak sesuai." }, 401);
+      }
+      await db.rpc("pilkades_login_attempt_clear", { p_bucket_key: bucketKey });
 
       const token = await createPetugasToken(petugas.id, serviceKey);
       return reply({ token, petugas });
