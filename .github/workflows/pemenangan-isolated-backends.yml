@@ -10,6 +10,7 @@ on:
       - "android-pemantau-pemenangan/**"
       - "supabase/functions/pemenangan-team-data-dispatch/**"
       - "supabase/functions/pemenangan-team-api/**"
+      - "supabase/functions/pemantau-pemenangan-api/**"
       - "supabase/functions/login-username/**"
       - "supabase/functions/pilkades-data-sync/**"
       - "supabase/migrations/**"
@@ -57,6 +58,7 @@ jobs:
           deno check services/monitor-pemenangan/src/index.ts
           deno check supabase/functions/pemenangan-team-data-dispatch/index.ts
           deno check supabase/functions/pemenangan-team-api/index.ts
+          deno check supabase/functions/pemantau-pemenangan-api/index.ts
           deno check supabase/functions/login-username/index.ts
           deno check supabase/functions/pilkades-data-sync/index.ts
       - name: Syntax-check Team account management script in TEST template
