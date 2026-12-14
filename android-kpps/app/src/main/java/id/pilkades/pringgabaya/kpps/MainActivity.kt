@@ -740,9 +740,18 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             labels.addView(text(title, 9f, MUTED, true))
-            labels.addView(text(value.toString(), 19f, accent, true))
             if (showTally) labels.addView(TallyMarksView(this, value), LinearLayout.LayoutParams(-1, dp(20)))
             box.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            // Angka ditampilkan pada kolom tersendiri agar selalu terbaca,
+            // terpisah dari garis pagar dan tombol +/-.
+            box.addView(text(value.toString(), 24f, accent, true).apply {
+                gravity = Gravity.CENTER
+                minWidth = dp(48)
+                setPadding(dp(4), dp(2), dp(4), dp(2))
+                contentDescription = "$title: $value"
+            }, LinearLayout.LayoutParams(-2, -1).apply {
+                setMargins(dp(4), 0, dp(6), 0)
+            })
             if (editable && key != null) {
                 box.addView(button("−", RED) { changeCandidateVote(key, -1) },
                     LinearLayout.LayoutParams(dp(42), dp(40)))
