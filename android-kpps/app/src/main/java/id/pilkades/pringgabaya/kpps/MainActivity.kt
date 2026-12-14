@@ -540,7 +540,7 @@ class MainActivity : Activity() {
                 listOf("Semua", "Hadir", "Tidak Hadir")
             ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
             setSelection(listOf("Semua", "Hadir", "Tidak Hadir").indexOf(attendanceFilter).coerceAtLeast(0))
-            background = rounded(WHITE, 10)
+            setPadding(dp(12), dp(4), dp(12), dp(4))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
