@@ -56,6 +56,8 @@ begin
     raise exception 'voter_outside_assigned_tps';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(v_assignment.calon_id::text || ':' || p_voter_record_key, 0));
+
   select * into v_record
     from public.pilkades_team_pemenangan_records
    where calon_id = v_assignment.calon_id
