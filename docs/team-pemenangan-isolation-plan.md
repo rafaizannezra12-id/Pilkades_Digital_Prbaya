@@ -49,3 +49,23 @@ Username baru dibuat server-side dengan pola `teamNN-n`, urutan terpisah per cal
 - Pastikan 288 record legacy tetap sama sebelum dan sesudah pengujian.
 - Pastikan DPT 11.187 record aktif dan master calon/TPS tidak berubah akibat perubahan ini.
 - Migration dan Edge Function hanya boleh diterapkan ke produksi setelah diff, hasil uji, dan PR ditinjau.
+
+
+## Hasil audit integrasi aplikasi (15 Desember 2026)
+
+Audit pada template TEST yang saat ini menjadi acuan menemukan bahwa:
+- Formulir Kelola Akun Petugas masih mengirim `nama`, `username`, `peran`, `mode`, `wilayah`, `kontak`, dan `status`; belum mengirim `calon_id`.
+- Edge Function `login-username` belum membaca atau mengembalikan penugasan calon/TPS.
+- Modul `pilkades-central-operational-store.js` belum memuat atau menyimpan dataset Team Pemenangan.
+- Modul `pilkades-supabase-data.js` tidak mendaftarkan dataset legacy `team_pemenangan_data`; karena itu jalur Team di Edge Function tidak sama dengan jalur data yang dipakai oleh modul penyimpanan pusat.
+- Edge Function `pilkades-data-sync` masih mengizinkan Team membaca/menulis dataset legacy dan endpoint ringkasan Koordinator masih membaca seluruh dataset legacy.
+
+Konsekuensi: migrasi skema saja tidak mengaktifkan penyimpanan baru. Integrasi harus menemukan dan menghubungkan alur pendataan Team yang benar di aplikasi, lalu mengalihkan baca/tulis ke endpoint baru. Sampai integrasi tersebut selesai, jangan menerapkan migrasi atau mengubah izin dataset legacy di produksi karena akun Team yang sedang berjalan dapat kehilangan akses tanpa pengganti.
+
+## Gerbang teknis tambahan
+
+Sebelum mengubah template TEST:
+1. Telusuri implementasi halaman/form pendataan Team yang sebenarnya (termasuk modul atau bundle eksternal yang dipanggil aplikasi), bukan mengasumsikan semua fungsi berada di template utama.
+2. Buat kontrak API untuk assignment, Team records, audit, dan ringkasan Koordinator.
+3. Pastikan penyimpanan record mendukung konflik versi dan riwayat; jangan menimpa record lintas calon hanya karena memakai pemilih DPT yang sama.
+4. Uji hasil build dan pemeriksaan sintaks seluruh skrip yang disentuh sebelum memperbarui PR.
