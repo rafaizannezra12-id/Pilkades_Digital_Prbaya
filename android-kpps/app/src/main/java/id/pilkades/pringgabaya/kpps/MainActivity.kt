@@ -529,7 +529,7 @@ class MainActivity : Activity() {
             })
         }
         searchBox = search
-        panel.addView(search, margin(0, 0, 0, 10, 52))
+        panel.addView(search, marginFull(0, 0, 0, 10, 52))
 
         val filterLabel = text("Filter status kehadiran", 11f, MUTED, true)
         panel.addView(filterLabel, margin(0, 0, 0, 4))
@@ -552,7 +552,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        panel.addView(filter, margin(0, 0, 0, 8, 48))
+        panel.addView(filter, marginFull(0, 0, 0, 8, 48))
         panel.addView(text("Jumlah hasil filter: 0", 12f, NAVY, true).apply {
             tag = "filter_count"
         }, margin(0, 0, 0, 4))
