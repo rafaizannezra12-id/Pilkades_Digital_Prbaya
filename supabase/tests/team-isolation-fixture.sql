@@ -56,5 +56,6 @@ $password$;
 -- Existing coordinator accounts for the explicit candidate mapping migration.
 insert into public.petugas(id,nama,username,peran,mode,wilayah,status)
 values
+  ('ADMIN-TEST','Admin Uji','admin-test','Admin Pusat','office','Kantor Panitia','Aktif'),
   ('COORD-01','Koordinator Calon 01','koord01','Koordinator Team Pemenangan','pemantau-pemenangan','Seluruh TPS','Aktif'),
   ('COORD-02','Koordinator Calon 02','koord02','Koordinator Team Pemenangan','pemantau-pemenangan','Seluruh TPS','Aktif');
