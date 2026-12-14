@@ -47,8 +47,9 @@ jobs:
       - name: Build debug APK with production service endpoints
         run: |
           gradle --no-daemon -p android-team-pemenangan assembleDebug \
-            -PIDENTITY_API_URL=https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev \
-            -PTEAM_API_URL=https://pilkades-team-pemenangan-api.rafaizannezra12.workers.dev
+            -PIDENTITY_API_URL=https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username \
+            -PTEAM_API_URL=https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pemenangan-team-api \
+            -PSUPABASE_ANON_KEY=sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE
       - name: Prepare APK
         run: |
           mkdir -p dist
