@@ -82,8 +82,8 @@ Deno.serve(async (req: Request) => {
     const mode = String(caller.mode || "").trim().toLowerCase();
     const isCalon = CALON_ROLES.has(role) || LIMITED_ROLES.has(role) || mode === "calon" || mode === "pemantau";
     const isTeamPemenangan = TEAM_ROLES.has(role) || mode === "team-pemenangan";
-    // Hanya akun pemantau khusus yang dibatasi ke endpoint ringkasan/riwayat.
-    // Admin Pusat dan Calon tetap mengikuti kewenangan masing-masing di aplikasi induk.
+    // Role pemantau tetap dibatasi ke endpoint ringkasan/riwayat, tetapi endpoint
+    // ringkasan/riwayat legacy di bawah ini selanjutnya ditutup untuk pemantau dan Admin-only.
     const isMonitor = MONITOR_ROLES.has(role) || mode === "pemantau-pemenangan";
     if (!isAdminPanitia && !isKpps && !isCalon && !isTeamPemenangan && !isMonitor) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
@@ -260,7 +260,7 @@ Deno.serve(async (req: Request) => {
       });
     }
     if (action === "monitor_summary") {
-      if (!isMonitor) return reply({ error: "Akses pemantauan tidak diizinkan." }, 403);
+      if (!isAdminPanitia) return reply({ error: "Arsip legacy Team Pemenangan hanya dapat diakses Admin Panitia." }, 403);
       const readAll = async (dataset: string) => {
         const rows: any[] = []; let from = 0; const pageSize = 1000;
         while (true) {
@@ -299,7 +299,7 @@ Deno.serve(async (req: Request) => {
       } catch(error) { console.error("Monitor summary:",error); return reply({error:"Gagal menyusun ringkasan pemantauan."},500); }
     }
     if (action === "monitor_activity") {
-      if (!isMonitor) return reply({ error: "Akses riwayat pemantauan tidak diizinkan." }, 403);
+      if (!isAdminPanitia) return reply({ error: "Riwayat arsip legacy hanya dapat diakses Admin Panitia." }, 403);
       const limit=Number(body.limit??100), offset=Number(body.offset??0);
       if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isSafeInteger(offset)||offset<0) return reply({error:"Parameter riwayat tidak valid."},400);
       const {data:logs,error,count}=await db.from("pilkades_operational_data_audit")
