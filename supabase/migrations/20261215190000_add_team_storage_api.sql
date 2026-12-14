@@ -18,6 +18,7 @@ declare
   v_voter jsonb;
   v_record public.pilkades_team_pemenangan_records%rowtype;
   v_new_version bigint;
+  v_old_data jsonb;
   v_action text;
 begin
   if p_petugas_id is null or btrim(p_petugas_id) = '' then
@@ -74,6 +75,7 @@ begin
     returning * into v_record;
     v_action := 'insert';
   else
+    v_old_data := v_record.data;
     if v_record.tps_id <> v_assignment.tps_id or v_record.is_deleted then
       raise exception 'record_outside_active_assignment';
     end if;
@@ -94,7 +96,7 @@ begin
     (record_id,calon_id,tps_id,voter_record_key,aksi,data_lama,data_baru,diubah_oleh)
   values
     (v_record.id,v_record.calon_id,v_record.tps_id,v_record.voter_record_key,
-     v_action,case when v_action='insert' then null else v_record.data end,
+     v_action,v_old_data,
      v_record.data,p_petugas_id);
 
   return jsonb_build_object(
