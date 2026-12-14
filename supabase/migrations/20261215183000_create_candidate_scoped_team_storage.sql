@@ -103,8 +103,8 @@ end;
 $$;
 
 
--- Atomic write path. The caller identity and scope are revalidated against
--- the current Admin-managed assignment; the client cannot choose its scope.
+-- Atomic write path. The server revalidates the current Admin-managed
+-- assignment and DPT membership; no client-supplied scope is trusted.
 create or replace function public.pilkades_team_pemenangan_save_record(
   p_petugas_id text,
   p_calon_id uuid,
@@ -117,7 +117,7 @@ returns jsonb
 language plpgsql
 security invoker
 set search_path = public, pg_temp
-as $
+as $function$
 declare
   v_current public.pilkades_team_pemenangan_records%rowtype;
   v_saved public.pilkades_team_pemenangan_records%rowtype;
@@ -128,29 +128,7 @@ begin
      or p_expected_version is null or p_expected_version < 0
      or jsonb_typeof(p_data) <> 'object'
      or p_data->>'simulasi' <> 'true'
-     or coalesce(p_data->>'calon','') !~ '^0[1-5] from public, anon, authenticated;
-revoke all on public.pilkades_petugas_penugasan_calon from public, anon, authenticated;
-revoke all on public.pilkades_team_pemenangan_records from public, anon, authenticated;
-revoke all on public.pilkades_team_pemenangan_audit from public, anon, authenticated;
-revoke all on function public.pilkades_allocate_team_username(uuid) from public, anon, authenticated;
-revoke all on function public.pilkades_team_pemenangan_save_record(text, uuid, text, text, jsonb, bigint) from public, anon, authenticated;
-
-grant select, insert, update on public.pilkades_petugas_penugasan_calon to service_role;
-grant select, insert, update on public.pilkades_team_pemenangan_records to service_role;
-grant select, insert on public.pilkades_team_pemenangan_audit to service_role;
-grant select, update on public.pilkades_team_candidate_counters to service_role;
-grant execute on function public.pilkades_allocate_team_username(uuid) to service_role;
-grant execute on function public.pilkades_team_pemenangan_save_record(text, uuid, text, text, jsonb, bigint) to service_role;
-
-alter table public.pilkades_team_candidate_counters enable row level security;
-alter table public.pilkades_team_candidate_counters force row level security;
-alter table public.pilkades_petugas_penugasan_calon enable row level security;
-alter table public.pilkades_petugas_penugasan_calon force row level security;
-alter table public.pilkades_team_pemenangan_records enable row level security;
-alter table public.pilkades_team_pemenangan_records force row level security;
-alter table public.pilkades_team_pemenangan_audit enable row level security;
-alter table public.pilkades_team_pemenangan_audit force row level security;
- then
+     or coalesce(p_data->>'calon','') !~ '^(0[1-5])$' then
     raise exception 'invalid_team_record';
   end if;
 
@@ -214,19 +192,21 @@ alter table public.pilkades_team_pemenangan_audit force row level security;
 
   return jsonb_build_object('saved', true, 'version', v_saved.versi, 'record_id', v_saved.id);
 end;
-$;
+$function$;
 
 revoke all on public.pilkades_team_candidate_counters from public, anon, authenticated;
 revoke all on public.pilkades_petugas_penugasan_calon from public, anon, authenticated;
 revoke all on public.pilkades_team_pemenangan_records from public, anon, authenticated;
 revoke all on public.pilkades_team_pemenangan_audit from public, anon, authenticated;
 revoke all on function public.pilkades_allocate_team_username(uuid) from public, anon, authenticated;
+revoke all on function public.pilkades_team_pemenangan_save_record(text, uuid, text, text, jsonb, bigint) from public, anon, authenticated;
 
 grant select, insert, update on public.pilkades_petugas_penugasan_calon to service_role;
 grant select, insert, update on public.pilkades_team_pemenangan_records to service_role;
 grant select, insert on public.pilkades_team_pemenangan_audit to service_role;
 grant select, update on public.pilkades_team_candidate_counters to service_role;
 grant execute on function public.pilkades_allocate_team_username(uuid) to service_role;
+grant execute on function public.pilkades_team_pemenangan_save_record(text, uuid, text, text, jsonb, bigint) to service_role;
 
 alter table public.pilkades_team_candidate_counters enable row level security;
 alter table public.pilkades_team_candidate_counters force row level security;
