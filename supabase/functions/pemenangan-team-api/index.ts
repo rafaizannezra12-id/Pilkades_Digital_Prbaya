@@ -162,19 +162,38 @@ Deno.serve(async (req: Request) => {
       if (!key || !Number.isSafeInteger(expected) || expected < 0 || !["01","02","03","04","05"].includes(choice) || data.simulasi !== true) {
         return reply({ error: "Format pilihan simulasi tidak valid." }, 400);
       }
-      const { data: saved, error } = await db.rpc("pilkades_team_upsert_choice", {
+      const { data: saved, error } = await db.rpc("pilkades_team_pemenangan_save_record", {
         p_petugas_id: caller.id,
+        p_calon_id: assignment.calon_id,
+        p_tps_id: assignment.tps_id,
         p_voter_record_key: key,
-        p_candidate_code: choice,
+        p_data: { calon: choice, simulasi: true },
         p_expected_version: expected,
       });
       if (error) {
-        if (/version_conflict/i.test(error.message)) return reply({ error: "Data berubah di perangkat lain. Muat ulang data." }, 409);
-        if (/voter_outside_assigned_tps|active_team_assignment_required|record_outside_active_assignment/i.test(error.message)) return reply({ error: "Pemilih atau data berada di luar penugasan akun." }, 403);
+        if (/active_candidate_tps_assignment_required|voter_outside_assigned_tps/i.test(error.message)) {
+          return reply({ error: "Pemilih atau data berada di luar penugasan akun." }, 403);
+        }
         console.error("team upsert", error.message);
         return reply({ error: "Gagal menyimpan hasil pendataan." }, 500);
       }
-      return reply({ saved: [{ record_key: key, version: Number(saved?.versi || saved?.version || expected + 1), is_deleted: false }], saved_count: 1, conflict_count: 0 });
+      if (saved?.conflict === true) {
+        return reply({
+          saved: [],
+          conflicts: [{ record_key: key, expected_version: expected, current_version: Number(saved.current_version || 0), reason: "version_conflict" }],
+          saved_count: 0,
+          conflict_count: 1,
+        });
+      }
+      if (saved?.saved !== true || !Number.isSafeInteger(Number(saved.version))) {
+        return reply({ error: "Penyimpanan belum dapat diverifikasi." }, 502);
+      }
+      return reply({
+        saved: [{ record_key: key, version: Number(saved.version), is_deleted: false }],
+        conflicts: [],
+        saved_count: 1,
+        conflict_count: 0,
+      });
     }
     return reply({ error: "Aksi tidak dikenal." }, 400);
   } catch (error) {
