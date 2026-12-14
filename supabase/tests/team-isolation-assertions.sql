@@ -13,7 +13,19 @@ declare
   v_next_username text;
 begin
   insert into public.petugas(id,nama,username,peran,status)
-  values('ADMIN-TEST','Admin Uji','admin-test','Admin Pusat','Aktif');
+  values('ADMIN-TEST','Admin Uji','admin-test','Admin Pusat','Aktif')
+on conflict (id) do nothing;
+
+  if not exists (
+    select 1 from public.pilkades_petugas_penugasan_calon
+    where petugas_id='COORD-01' and calon_id=v_calon_1
+      and jenis_penugasan='koordinator_team_pemenangan' and tps_id is null and status='Aktif'
+  ) then raise exception 'koord01 harus terpetakan ke Calon 01 secara read-only seluruh TPS'; end if;
+  if not exists (
+    select 1 from public.pilkades_petugas_penugasan_calon
+    where petugas_id='COORD-02' and calon_id=v_calon_2
+      and jenis_penugasan='koordinator_team_pemenangan' and tps_id is null and status='Aktif'
+  ) then raise exception 'koord02 harus terpetakan ke Calon 02 secara read-only seluruh TPS'; end if;
 
   insert into public.pilkades_operational_data(dataset_key,record_key,data)
   values
