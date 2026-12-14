@@ -11,6 +11,7 @@ on:
       - "supabase/functions/pemenangan-team-data-dispatch/**"
       - "supabase/functions/pemenangan-team-api/**"
       - "supabase/functions/login-username/**"
+      - "supabase/functions/pilkades-data-sync/**"
       - "supabase/migrations/**"
       - "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html"
       - "supabase/functions/_shared/**"
@@ -50,6 +51,7 @@ jobs:
           deno check supabase/functions/pemenangan-team-data-dispatch/index.ts
           deno check supabase/functions/pemenangan-team-api/index.ts
           deno check supabase/functions/login-username/index.ts
+          deno check supabase/functions/pilkades-data-sync/index.ts
       - name: Syntax-check Team account management script in TEST template
         run: |
           python3 - <<'PY'
