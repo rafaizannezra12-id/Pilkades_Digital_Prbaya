@@ -4,7 +4,7 @@ interface D1 { prepare(sql:string): Statement; batch<T=unknown>(statements:State
 interface ServiceBinding { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; }
 interface Env {
   DB:D1; IDENTITY:ServiceBinding; MONITOR:ServiceBinding;
-  TEAM_IMPORT_SECRET:string; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string;
+  TEAM_IMPORT_SECRET:string; MONITOR_EVENT_SECRET:string; SUPABASE_URL:string; SUPABASE_SERVICE_ROLE_KEY:string; ALLOWED_ORIGINS?:string;
 }
 type Session={id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null};
 const enc=new TextEncoder();
@@ -33,7 +33,38 @@ async function readSession(req:Request,env:Env):Promise<Session|null>{
 }
 export function maskNik(raw:string){if(raw.includes("*"))return raw;const d=raw.replace(/\D/g,"");if(d.length<8)return "";return d.slice(0,4)+"*".repeat(Math.max(1,d.length-8))+d.slice(-4);}
 export function safeVoter(input:Record<string,unknown>){const tps=String(input.tpsId??input.tps_id??"").trim();const number=Number(input.tpsNumber??input.tps_number);if(!tps||!Number.isInteger(number)||number<1)throw new Error("tps_assignment_required");const rawGender=String(input.jenisKelamin??input.jenis_kelamin??input.jk??"").trim().toUpperCase();const jenisKelamin=["L","LAKI-LAKI","LAKI LAKI"].includes(rawGender)?"L":["P","PEREMPUAN"].includes(rawGender)?"P":"";return {nama:String(input.nama??"").slice(0,160),nik:maskNik(String(input.nik??"")),dusun:String(input.dusun??"").slice(0,120),alamat:String(input.alamat??"").slice(0,240),jenisKelamin,tpsId:tps,tpsNumber:number,tpsLabel:String(input.tpsLabel??input.tps_label??("TPS "+String(number).padStart(3,"0"))).slice(0,80)};}
-async function assignedTps(env:Env,session:Session){const match=String(session.wilayah||"").trim().match(/^TPS\s*0*(\d+)$/i);const number=match?Number(match[1]):0;if(!Number.isSafeInteger(number)||number<1)return null;return env.DB.prepare("SELECT tps_id,tps_number,tps_label FROM tps_reference WHERE tps_number=?").bind(number).first<{tps_id:string;tps_number:number;tps_label:string}>();}
+async function supabaseRequest(env:Env,path:string,init:RequestInit={}):Promise<Response>{
+ const base=env.SUPABASE_URL.replace(/\\/$/,"");
+ const headers=new Headers(init.headers||{});
+ headers.set("apikey",env.SUPABASE_SERVICE_ROLE_KEY);
+ headers.set("authorization","Bearer "+env.SUPABASE_SERVICE_ROLE_KEY);
+ if(init.body&&!headers.has("content-type"))headers.set("content-type","application/json");
+ return fetch(base+path,{...init,headers,cache:"no-store"});
+}
+async function supabaseRows<T>(env:Env,table:string,params:Record<string,string>):Promise<T[]>{
+ const query=new URLSearchParams(params);
+ const response=await supabaseRequest(env,"/rest/v1/"+table+"?"+query.toString());
+ if(!response.ok){console.error("team-supabase-read-failed",{table,status:response.status,body:(await response.clone().text()).slice(0,300)});throw new Error("central_data_unavailable");}
+ return await response.json() as T[];
+}
+type TeamScope={calon_id:string;tps_id:string;tps_number:number;tps_label:string};
+async function assignedTeamScope(env:Env,session:Session):Promise<TeamScope|null>{
+ if(String(session.peran||"").trim().toLowerCase()!=="tim pemenangan")return null;
+ const assignments=await supabaseRows<{calon_id:string;tps_id:string}>(env,"pilkades_petugas_penugasan_calon",{
+  select:"calon_id,tps_id",petugas_id:"eq."+session.id,status:"eq.Aktif",
+  jenis_penugasan:"eq.team_pemenangan",limit:"2"
+ });
+ if(assignments.length!==1||!assignments[0].calon_id||!assignments[0].tps_id)return null;
+ const tpsRows=await supabaseRows<{record_key:string;data:Record<string,unknown>}>(env,"pilkades_operational_data",{
+  select:"record_key,data",dataset_key:"eq.daftar_tps",record_key:"eq."+assignments[0].tps_id,is_deleted:"eq.false",limit:"2"
+ });
+ if(tpsRows.length!==1)return null;
+ const data=tpsRows[0].data||{};
+ const match=String(data.nomor??data.nama??"").match(/(\\d+)/);
+ const number=match?Number(match[1]):0;
+ if(!Number.isSafeInteger(number)||number<1)return null;
+ return {calon_id:assignments[0].calon_id,tps_id:assignments[0].tps_id,tps_number:number,tps_label:String(data.label??data.nama??("TPS "+String(number).padStart(3,"0")))};
+}
 async function makeSummary(env:Env){
  const totals=await env.DB.prepare("SELECT count(*) total,sum(CASE WHEN json_extract(data_json,'$.jenisKelamin')='L' THEN 1 ELSE 0 END) laki,sum(CASE WHEN json_extract(data_json,'$.jenisKelamin')='P' THEN 1 ELSE 0 END) perempuan FROM voters").first<{total:number;laki:number;perempuan:number}>();
  const picked=await env.DB.prepare("SELECT count(*) total,sum(CASE WHEN json_extract(v.data_json,'$.jenisKelamin')='L' THEN 1 ELSE 0 END) laki,sum(CASE WHEN json_extract(v.data_json,'$.jenisKelamin')='P' THEN 1 ELSE 0 END) perempuan FROM team_choices c JOIN voters v ON v.record_key=c.record_key").first<{total:number;laki:number;perempuan:number}>();
@@ -238,52 +269,49 @@ export default {
    return reply(req,env,{tps:{id:tps.tps_id,nomor:tps.tps_number,label:tps.tps_label},status,total:Number(count?.total||0),limit,offset,records});
   }
   const session=await readSession(req,env);if(!session)return reply(req,env,{error:"unauthorized"},401);
-  if(path==="/v1/team/list"){
-   const body=await req.json() as {dataset?:string;limit?:number;offset?:number};
-   const limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Number(body.offset)||0);
-   const assigned=await assignedTps(env,session);if(!assigned)return reply(req,env,{error:"TPS penugasan akun Team Pemenangan belum valid."},403);
-   if(body.dataset==="dpt_aktif"){
-    const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
-    const count=await env.DB.prepare("SELECT count(*) total FROM voters WHERE tps_id=?").bind(assigned.tps_id).first<{total:number}>();
-    const rows=await env.DB.prepare("SELECT record_key,data_json,0 version FROM voters WHERE tps_id=? ORDER BY record_key LIMIT ? OFFSET ?").bind(assigned.tps_id,limit,offset).all<{record_key:string;data_json:string;version:number}>();
-    return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({record_key:x.record_key,data:JSON.parse(x.data_json),version:0}))});
+  if(path==="/v1/team/session"){
+    const scope=await assignedTeamScope(env,session);
+    if(!scope)return reply(req,env,{error:"candidate_tps_assignment_required"},403);
+    return reply(req,env,{account:{...session,calon_id:scope.calon_id,tps_id:scope.tps_id,tps_number:scope.tps_number,tps_label:scope.tps_label}});
    }
-   if(body.dataset==="team_pemenangan_data"){
-    const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
-    const count=await env.DB.prepare("SELECT count(*) total FROM team_choices WHERE tps_id=?").bind(assigned.tps_id).first<{total:number}>();
-    const rows=await env.DB.prepare("SELECT record_key,candidate,tps_id,version FROM team_choices WHERE tps_id=? ORDER BY record_key LIMIT ? OFFSET ?").bind(assigned.tps_id,limit,offset).all<{record_key:string;candidate:string;tps_id:string;version:number}>();
-    return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({record_key:x.record_key,data:{calon:x.candidate,simulasi:true,tpsId:x.tps_id},version:x.version}))});
+   if(path==="/v1/team/list"){
+    const body=await req.json() as {dataset?:string;limit?:number;offset?:number};
+    const limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
+    const scope=await assignedTeamScope(env,session);
+    if(!scope)return reply(req,env,{error:"candidate_tps_assignment_required"},403);
+    if(body.dataset==="dpt_aktif"){
+     const params=new URLSearchParams({select:"record_key,data",dataset_key:"eq.dpt_aktif",is_deleted:"eq.false","data->>tpsId":"eq."+scope.tps_id,order:"record_key.asc",limit:String(limit),offset:String(offset)});
+     const response=await supabaseRequest(env,"/rest/v1/pilkades_operational_data?"+params.toString(),{headers:{Prefer:"count=exact"}});
+     if(!response.ok){console.error("team-dpt-read-failed",{status:response.status,body:(await response.clone().text()).slice(0,300)});return reply(req,env,{error:"central_dpt_unavailable"},503);}
+     const rows=await response.json() as Array<{record_key:string;data:Record<string,unknown>}>;
+     const total=Number((response.headers.get("content-range")||"").split("/")[1]||0);
+     const records=rows.map(row=>({record_key:row.record_key,data:safeVoter({...row.data,tpsId:scope.tps_id,tpsNumber:scope.tps_number,tpsLabel:scope.tps_label}),version:0}));
+     return reply(req,env,{total:Number.isSafeInteger(total)?total:offset+records.length,records});
+    }
+    if(body.dataset==="team_pemenangan_data"){
+     const params=new URLSearchParams({select:"voter_record_key,data,versi",calon_id:"eq."+scope.calon_id,tps_id:"eq."+scope.tps_id,is_deleted:"eq.false",order:"voter_record_key.asc",limit:String(limit),offset:String(offset)});
+     const response=await supabaseRequest(env,"/rest/v1/pilkades_team_pemenangan_records?"+params.toString(),{headers:{Prefer:"count=exact"}});
+     if(!response.ok){console.error("team-record-read-failed",{status:response.status,body:(await response.clone().text()).slice(0,300)});return reply(req,env,{error:"central_data_unavailable"},503);}
+     const rows=await response.json() as Array<{voter_record_key:string;data:Record<string,unknown>;versi:number}>;
+     const total=Number((response.headers.get("content-range")||"").split("/")[1]||0);
+     return reply(req,env,{total:Number.isSafeInteger(total)?total:offset+rows.length,records:rows.map(row=>({record_key:row.voter_record_key,data:row.data,version:Number(row.versi)}))});
+    }
+    return reply(req,env,{error:"dataset_not_allowed"},400);
    }
-   return reply(req,env,{error:"dataset_not_allowed"},400);
-  }
-  if(path==="/v1/team/upsert"){
-   const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
-   const assigned=await assignedTps(env,session);if(!assigned)return reply(req,env,{error:"TPS penugasan akun Team Pemenangan belum valid."},403);
-   const body=await req.json() as {records?:Array<{record_key:string;expected_version:number;data:{calon:string;simulasi:boolean;tpsId:string}}>};
-   if(!Array.isArray(body.records)||body.records.length!==1)return reply(req,env,{error:"one_record_per_request_required"},400);
-   const saved=[] as Array<Record<string,unknown>>,conflicts=[] as Array<Record<string,unknown>>;
-   for(const item of body.records){
-    const key=String(item.record_key||"").trim(),candidate=String(item.data?.calon||""),expected=Number(item.expected_version);
-    if(!key||!/^0[1-5]$/.test(candidate)||item.data?.simulasi!==true||!Number.isSafeInteger(expected)||expected<0)return reply(req,env,{error:"simulation_choice_required"},400);
-    const voter=await env.DB.prepare("SELECT tps_id,data_json FROM voters WHERE record_key=?").bind(key).first<{tps_id:string;data_json:string}>();
-    if(!voter)return reply(req,env,{error:"voter_not_found"},404);if(voter.tps_id!==assigned.tps_id)return reply(req,env,{error:"voter_outside_assigned_tps"},403);
-    const current=await env.DB.prepare("SELECT version,candidate,actor_id FROM team_choices WHERE record_key=?").bind(key).first<{version:number;candidate:string;actor_id:string}>();
-    const version=Number(current?.version||0);
-    if(version!==expected){conflicts.push({record_key:key,expected_version:expected,current_version:version,reason:"version_conflict"});continue;}
-    const next=version+1;
-    const write=await env.DB.prepare(`INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at) VALUES(?,?,?,?,?,?,unixepoch())
-    ON CONFLICT(record_key) DO UPDATE SET candidate=excluded.candidate,tps_id=excluded.tps_id,actor_id=excluded.actor_id,actor_name=excluded.actor_name,version=excluded.version,updated_at=unixepoch() WHERE team_choices.version=?`).bind(key,candidate,voter.tps_id,session.id,session.nama,next,expected).run() as {meta?:{changes?:number}};
-    if(Number(write.meta?.changes||0)===0){const actual=await env.DB.prepare("SELECT version FROM team_choices WHERE record_key=?").bind(key).first<{version:number}>();conflicts.push({record_key:key,expected_version:expected,current_version:Number(actual?.version||0),reason:"version_conflict"});continue;}
-    const eventId=crypto.randomUUID();await env.DB.prepare("INSERT INTO team_activity(event_id,actor_id,actor_name,actor_username,actor_region,action,record_key,tps_id,changed_at) VALUES(?,?,?,?,?,?,?,?,unixepoch())").bind(eventId,session.id,session.nama,session.username,session.wilayah,"pilihan_simulasi_diperbarui",key,voter.tps_id).run();
-    await queueMonitor(env,{type:"activity.append",activity:{event_id:eventId,actor_name:session.nama,actor_region:session.wilayah,action:"pilihan_simulasi_diperbarui",tps_id:voter.tps_id,changed_at:Math.floor(Date.now()/1000)}});
-    let latest:Record<string,any>;
-    try{latest=await updateCachedSummary(env,session,voter.tps_id,current?.candidate??null,candidate,!current,current?.actor_id??null,String((JSON.parse(voter.data_json||"{}") as Record<string,unknown>).jenisKelamin||""));}catch{latest=await makeSummary(env);await env.DB.prepare("INSERT INTO team_summary(snapshot_id,summary_json,updated_at) VALUES(1,?,unixepoch()) ON CONFLICT(snapshot_id) DO UPDATE SET summary_json=excluded.summary_json,updated_at=unixepoch()").bind(JSON.stringify(latest)).run();}
-    await queueMonitor(env,{type:"summary.snapshot",summary:latest});
-    saved.push({record_key:key,version:next,is_deleted:false});
+   if(path==="/v1/team/upsert"){
+    const scope=await assignedTeamScope(env,session);
+    if(!scope)return reply(req,env,{error:"candidate_tps_assignment_required"},403);
+    const body=await req.json() as {records?:Array<{record_key:string;expected_version:number;data:{calon:string;simulasi:boolean}}>};
+    if(!Array.isArray(body.records)||body.records.length!==1)return reply(req,env,{error:"one_record_per_request_required"},400);
+    const item=body.records[0],key=String(item.record_key||"").trim(),candidate=String(item.data?.calon||""),expected=Number(item.expected_version);
+    if(!key||key.length>300||!/^0[1-5]$/.test(candidate)||item.data?.simulasi!==true||!Number.isSafeInteger(expected)||expected<0)return reply(req,env,{error:"simulation_choice_required"},400);
+    const rpc=await supabaseRequest(env,"/rest/v1/rpc/pilkades_team_pemenangan_save_record",{method:"POST",body:JSON.stringify({p_petugas_id:session.id,p_calon_id:scope.calon_id,p_tps_id:scope.tps_id,p_voter_record_key:key,p_data:{calon:candidate,simulasi:true},p_expected_version:expected})});
+    if(!rpc.ok){const detail=(await rpc.text()).slice(0,500);console.error("team-central-write-failed",{status:rpc.status,detail});return reply(req,env,{error:"central_write_rejected"},rpc.status===401||rpc.status===403?403:400);}
+    const result=await rpc.json() as {saved?:boolean;version?:number;conflict?:boolean;current_version?:number};
+    if(result.conflict)return reply(req,env,{saved:[],conflicts:[{record_key:key,expected_version:expected,current_version:Number(result.current_version||0),reason:"version_conflict"}],saved_count:0,conflict_count:1});
+    if(!result.saved||!Number.isSafeInteger(Number(result.version)))return reply(req,env,{error:"central_write_not_confirmed"},502);
+    return reply(req,env,{saved:[{record_key:key,version:Number(result.version),is_deleted:false}],conflicts:[],saved_count:1,conflict_count:0});
    }
-   if(saved.length)await flushMonitor(env);
-   return reply(req,env,{saved,conflicts,saved_count:saved.length,conflict_count:conflicts.length});
-  }
-  return reply(req,env,{error:"not_found"},404);
+   return reply(req,env,{error:"not_found"},404);
  }catch(error){console.error("team-api",error);return reply(req,env,{error:error instanceof Error?error.message:"internal_error"},500);}
 }};
