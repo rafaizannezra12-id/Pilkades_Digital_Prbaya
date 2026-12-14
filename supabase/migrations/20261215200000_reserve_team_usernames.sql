@@ -131,9 +131,9 @@ begin
        set status='Nonaktif',berakhir_pada=coalesce(berakhir_pada,now())
      where id=v_current.id and status='Aktif';
     insert into public.pilkades_petugas_penugasan_calon
-      (petugas_id,calon_id,tps_id,jenis_penugasan,status,dibuat_oleh,berakhir_pada)
-    values(p_petugas_id,p_calon_id,p_tps_id,'team_pemenangan',v_status,p_actor_id,
-      case when v_status='Nonaktif' then now() else null end);
+      (petugas_id,calon_id,tps_id,jenis_penugasan,status,dibuat_oleh,dibuat_pada,berakhir_pada)
+    values(p_petugas_id,p_calon_id,p_tps_id,'team_pemenangan',v_status,p_actor_id,clock_timestamp(),
+      case when v_status='Nonaktif' then clock_timestamp() else null end);
   else
     update public.pilkades_petugas_penugasan_calon set status=v_status,
       berakhir_pada=case when v_status='Nonaktif' then now() else null end
