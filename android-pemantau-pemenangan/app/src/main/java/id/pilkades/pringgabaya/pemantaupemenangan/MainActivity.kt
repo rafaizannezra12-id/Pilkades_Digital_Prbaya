@@ -98,6 +98,7 @@ class MainActivity : Activity() {
     private val candidatePhotoCache = mutableMapOf<String,Bitmap>()
     private var summary = JSONObject(); private var activityRows = JSONArray(); private var activityLoadError = ""; private var activityDate = ""
     private var selectedTps = JSONObject(); private var selectedPetugas = JSONObject(); private var teamVoterRows = JSONArray(); private var teamVoterTotal = 0; private var teamVoterOffset = 0; private var teamSearch = ""; private var teamSearchDraft = ""; private var teamFromDate = ""; private var teamToDate = ""; private var teamLoading = false; private var teamError = ""; private var voterRows = JSONArray(); private var voterOffset = 0; private var voterTotal = 0; private var voterFilter = "semua"; private var voterSearch = ""; private var voterSearchDraft = ""; private var voterLoading = false; private var voterError = ""
+    private var reviewRows = JSONArray(); private var reviewTotal = 0; private var reviewOffset = 0; private var reviewCandidate = "semua"; private var reviewLoading = false; private var reviewError = ""
     private lateinit var body: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -247,7 +248,7 @@ class MainActivity : Activity() {
     }
     private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(13),dp(11),dp(13),dp(11));background=bg(Color.WHITE);elevation=dp(1).toFloat()}
     private fun addCard(title:String,value:String,sub:String=""){val c=card();c.addView(label(title,10f,MUTED,true));c.addView(label(value,25f,NAVY,true));if(sub.isNotBlank())c.addView(label(sub,10f,MUTED));body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})}
-    private fun render(){body.removeAllViews();when(tab){"home"->home();"tps"->tps();"tps_detail"->tpsDetail();"petugas"->petugas();"team_detail"->teamDetail();"riwayat"->riwayat();else->hasil()}}
+    private fun render(){body.removeAllViews();when(tab){"home"->home();"tps"->tps();"tps_detail"->tpsDetail();"petugas"->petugas();"team_detail"->teamDetail();"riwayat"->riwayat();"review"->review();else->hasil()}}
     private fun home(){
         body.addView(label("Beranda Pemantauan",21f,NAVY,true));body.addView(label("Ringkasan pekerjaan Team Pemenangan • seluruh TPS",11f,MUTED))
         addCard("TOTAL PEMILIH",summary.optInt("total_pemilih").toString(),"L: ${summary.optInt("total_laki")} • P: ${summary.optInt("total_perempuan")}")
@@ -496,6 +497,62 @@ class MainActivity : Activity() {
         val totalPercent=if(allL+allP>0) "%.1f%%".format(Locale.ROOT,doneL*100.0/(allL+allP)) else ""
         dataRow(listOf("TOTAL",allL.toString(),allP.toString(),(allL+allP).toString(),doneL.toString(),doneP.toString(),(doneL+doneP).toString(),totalPercent),true)
         body.addView(table,LinearLayout.LayoutParams(-1,-2))
+        body.addView(button("REVIEW"){tab="review";reviewRows=JSONArray();reviewTotal=0;reviewOffset=0;reviewError="";render();loadCandidateReview(true)},LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(9)})
+    }
+    private fun loadCandidateReview(reset:Boolean){
+        if(reviewLoading)return
+        reviewLoading=true;reviewError=""
+        val offset=if(reset)0 else reviewOffset
+        if(reset){reviewRows=JSONArray();reviewOffset=0}
+        render()
+        io.execute{
+            try{
+                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_candidate_voters").put("candidate",reviewCandidate).put("limit",100).put("offset",offset),token)
+                val incoming=response.optJSONArray("records")?:JSONArray()
+                runOnUiThread{
+                    if(tab=="review"&&reviewCandidate==response.optString("candidate","semua")){
+                        if(reset)reviewRows=JSONArray()
+                        for(i in 0 until incoming.length())reviewRows.put(incoming.optJSONObject(i))
+                        reviewTotal=response.optInt("total");reviewOffset=offset+incoming.length()
+                    }
+                    reviewLoading=false;render()
+                }
+            }catch(e:Exception){runOnUiThread{reviewLoading=false;reviewError=networkMessage(e);render()}}
+        }
+    }
+    private fun review(){
+        body.addView(button("← Kembali ke Rekap Hasil",NAVY){tab="riwayat";render()})
+        body.addView(label("Hasil Pendataan",21f,NAVY,true))
+        body.addView(label("Daftar pemilih berdasarkan calon yang dipilih.",11f,MUTED))
+        body.addView(label("Filter Calon",11f,NAVY,true))
+        val options=listOf("Semua Calon","01 — MUSTAKIM","02 — SUTIMAN, SH","03 — GUPRAN, A.Md.Kep","04 — LL HERMAN SUGANDI, ST.SH","05 — LALU SUDI, S.Pd")
+        val values=listOf("semua","01","02","03","04","05")
+        val picker=Spinner(this)
+        picker.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,options)
+        picker.setSelection(values.indexOf(reviewCandidate).coerceAtLeast(0),false)
+        picker.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+            override fun onNothingSelected(parent:AdapterView<*>?){}
+            override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){
+                val next=values.getOrElse(position){"semua"}
+                if(next!=reviewCandidate){reviewCandidate=next;loadCandidateReview(true)}
+            }
+        }
+        body.addView(picker,LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
+        if(reviewError.isNotBlank())body.addView(label("Gagal memuat hasil pendataan: "+reviewError,11f,RED))
+        for(i in 0 until reviewRows.length()){
+            val x=reviewRows.optJSONObject(i)?:continue
+            val d=x.optJSONObject("data")?:JSONObject()
+            val c=card()
+            c.addView(label(x.optInt("nomor_urut").toString().padStart(3,'0')+". "+d.optString("nama","Tanpa nama"),14f,NAVY,true))
+            c.addView(label("NIK: "+d.optString("nik","—"),10f,MUTED))
+            c.addView(label(x.optString("tps",""),10f,INK))
+            c.addView(label("Tanggal dan waktu pendataan: "+formatDate(x.optString("changed_at")),10f,INK))
+            body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+        }
+        if(reviewRows.length()==0&&!reviewLoading&&reviewError.isBlank())body.addView(label("Belum ada hasil pendataan untuk filter calon ini.",11f,MUTED))
+        if(reviewLoading)body.addView(ProgressBar(this))
+        if(reviewOffset<reviewTotal&&!reviewLoading)body.addView(button("Muat data berikutnya"){loadCandidateReview(false)})
+        body.addView(label("Menampilkan "+reviewRows.length()+" dari "+reviewTotal+" pemilih.",10f,MUTED))
     }
     private fun candidatePhoto(url:String,view:ImageView){
         view.tag=url
