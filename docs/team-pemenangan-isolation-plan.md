@@ -69,3 +69,28 @@ Sebelum mengubah template TEST:
 2. Buat kontrak API untuk assignment, Team records, audit, dan ringkasan Koordinator.
 3. Pastikan penyimpanan record mendukung konflik versi dan riwayat; jangan menimpa record lintas calon hanya karena memakai pemilih DPT yang sama.
 4. Uji hasil build dan pemeriksaan sintaks seluruh skrip yang disentuh sebelum memperbarui PR.
+
+
+## Temuan audit sumber aplikasi Team Pemenangan (15 Desember 2026)
+
+Penelusuran pohon repositori menemukan sumber aplikasi yang benar; pendataan Team bukan berada di template utama:
+- APK Android: `android-team-pemenangan/app/src/main/java/id/pilkades/pringgabaya/teampemenangan/MainActivity.kt`.
+- Klien HTTP: `android-team-pemenangan/app/src/main/java/id/pilkades/pringgabaya/teampemenangan/AppHttp.kt`.
+- API operasional: `services/team-pemenangan/src/index.ts`.
+- Identitas: `services/pemenangan-identity/src/index.ts`.
+- Publisher snapshot DPT dari Supabase: `supabase/functions/pemenangan-team-data-dispatch/index.ts`.
+
+Alur aktual saat ini:
+1. APK login ke Identity Worker. Identity Worker memeriksa akun dan password melalui tabel `petugas` serta RPC `verifikasi_password_petugas` di Supabase.
+2. Token sesi, cache akun identitas, dan database kerja Team berjalan pada Cloudflare D1/Workers.
+3. DPT aktif dan master TPS disalin dari Supabase ke D1 Team melalui Edge Function publisher; APK membaca DPT dan hasil pendataan dari API Worker, bukan langsung dari Supabase.
+4. Data pilihan simulasi disimpan dalam tabel D1 `team_choices`; endpoint menentukan TPS dari `wilayah` akun, tetapi belum mempunyai cakupan `calon_id`.
+5. Login dan session check hanya mengembalikan identitas dasar dan `wilayah`; tidak ada assignment calon yang terikat pada sesi.
+
+Konsekuensi untuk keputusan penyimpanan pusat:
+- Implementasi sekarang **belum Supabase-only** untuk data operasional Team. Ia memakai Supabase sebagai sumber identitas dan sumber snapshot DPT, tetapi D1 sebagai penyimpanan kerja Team.
+- Menambahkan tabel Supabase pada migration ini saja tidak akan mengubah perilaku APK. APK tetap mengarah ke Worker Team dan terus membaca/menulis D1.
+- Jika keputusan final tetap satu penyimpanan operasional pusat di Supabase, endpoint Team harus dipindahkan/dibangun ulang agar membaca/menulis tabel Supabase yang dibatasi server-side; alur snapshot ke D1 tidak boleh lagi menjadi jalur operasional aktif setelah pengganti lolos uji.
+- Jangan mematikan Worker/D1 lama atau mengubah endpoint APK sebelum jalur Supabase pengganti lulus uji integrasi. Jangan mengimpor atau memindahkan data legacy secara otomatis.
+
+Status gerbang: sumber aplikasi sudah ditemukan. Tahap berikutnya adalah menyelaraskan kontrak login/assignment dan API Team dengan Supabase, kemudian menguji APK dan isolasi calon/TPS. Tidak ada deployment atau perubahan data produksi dalam audit ini.
