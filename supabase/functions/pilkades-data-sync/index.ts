@@ -19,6 +19,7 @@ const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]
 const CALON_ROLES = new Set(["calon", "calon kepala desa", "calon kades"]);
 const TEAM_ROLES = new Set(["tim pemenangan"]);
 const MONITOR_ROLES = new Set(["koordinator team pemenangan"]);
+const LEGACY_ARCHIVE_ROLES = new Set(["admin panitia", "administrator panitia"]);
 // Legacy team_pemenangan_data is an Admin-only archive; Team accounts use pemenangan-team-api.
 const TEAM_DATASETS = new Set(["dpt_aktif"]);
 
@@ -90,6 +91,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const action = String(body.action || "");
+    if (String(body.dataset || "") === "team_pemenangan_data" &&
+        (!LEGACY_ARCHIVE_ROLES.has(role) || !new Set(["list", "get"]).has(action))) {
+      return reply({ error: "Arsip legacy hanya dapat dibaca Admin Panitia." }, 403);
+    }
     if (isMonitor && !new Set(["monitor_summary","monitor_activity"]).has(action)) {
       return reply({ error: "Akun pemantau hanya dapat membaca ringkasan dan riwayat pemantauan." }, 403);
     }
@@ -260,7 +265,7 @@ Deno.serve(async (req: Request) => {
       });
     }
     if (action === "monitor_summary") {
-      if (!isAdminPanitia) return reply({ error: "Arsip legacy Team Pemenangan hanya dapat diakses Admin Panitia." }, 403);
+      if (!LEGACY_ARCHIVE_ROLES.has(role)) return reply({ error: "Arsip legacy Team Pemenangan hanya dapat diakses Admin Panitia." }, 403);
       const readAll = async (dataset: string) => {
         const rows: any[] = []; let from = 0; const pageSize = 1000;
         while (true) {
@@ -299,7 +304,7 @@ Deno.serve(async (req: Request) => {
       } catch(error) { console.error("Monitor summary:",error); return reply({error:"Gagal menyusun ringkasan pemantauan."},500); }
     }
     if (action === "monitor_activity") {
-      if (!isAdminPanitia) return reply({ error: "Riwayat arsip legacy hanya dapat diakses Admin Panitia." }, 403);
+      if (!LEGACY_ARCHIVE_ROLES.has(role)) return reply({ error: "Riwayat arsip legacy hanya dapat diakses Admin Panitia." }, 403);
       const limit=Number(body.limit??100), offset=Number(body.offset??0);
       if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isSafeInteger(offset)||offset<0) return reply({error:"Parameter riwayat tidak valid."},400);
       const {data:logs,error,count}=await db.from("pilkades_operational_data_audit")
