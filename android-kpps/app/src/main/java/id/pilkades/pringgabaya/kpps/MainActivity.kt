@@ -857,9 +857,7 @@ class MainActivity : Activity() {
         panel: LinearLayout,
         candidate: JSONObject,
         index: Int,
-        rowVotes: Int,
-        totalVotes: Int,
-        firstRow: Boolean
+        totalVotes: Int
     ) {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val identity = LinearLayout(this).apply {
@@ -868,50 +866,74 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(3), dp(2), dp(3))
             background = rounded(WHITE, 3)
         }
-        if (firstRow) {
-            val number = String.format("%02d", index + 1)
-            identity.addView(text(number, 10f, NAVY, true).apply { gravity = Gravity.CENTER }, fullWidth(18))
-            val photo = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                background = rounded(0xFFE8EDF5.toInt(), 3)
-                contentDescription = "Foto calon ${candidate.optString("nama", number)}"
-            }
-            identity.addView(photo, LinearLayout.LayoutParams(-1, dp(48)))
-            val urls = candidatePhotoUrls(candidate, index)
-            if (urls.isNotEmpty()) loadCandidatePhoto(urls, photo)
-            identity.addView(text(candidate.optString("nama", "Nama calon"), 7f, NAVY, true).apply {
-                gravity = Gravity.CENTER
-                maxLines = 3
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(-1, dp(34)))
+        val number = String.format("%02d", index + 1)
+        identity.addView(text(number, 10f, NAVY, true).apply { gravity = Gravity.CENTER }, fullWidth(18))
+        val photo = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = rounded(0xFFE8EDF5.toInt(), 3)
+            contentDescription = "Foto calon ${candidate.optString("nama", number)}"
         }
+        identity.addView(photo, LinearLayout.LayoutParams(-1, dp(48)))
+        val urls = candidatePhotoUrls(candidate, index)
+        if (urls.isNotEmpty()) loadCandidatePhoto(urls, photo)
+        identity.addView(text(candidate.optString("nama", "Nama calon"), 7f, NAVY, true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(-1, dp(34)))
         row.addView(identity, LinearLayout.LayoutParams(0, dp(90), 20f))
 
+        // Area pagar selalu 48 dp: tiga lajur tetap, masing-masing setinggi 16 dp.
+        // Setiap lajur memuat 12 kolom x 5 tanda = maksimal 60 suara.
         val tallyGrid = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            weightSum = 12f
+            orientation = LinearLayout.VERTICAL
             background = rounded(WHITE, 3)
         }
-        for (column in 0 until 12) {
-            val inCell = (rowVotes - column * 5).coerceIn(0, 5)
-            val cell = FrameLayout(this).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(WHITE)
-                    setStroke(dp(1), 0xFFD8DEE8.toInt())
-                }
+        val rowTotals = (0 until 3).map { lineIndex ->
+            (totalVotes - lineIndex * 60).coerceIn(0, 60)
+        }
+        for (lineIndex in 0 until 3) {
+            val tallyLine = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                weightSum = 12f
             }
-            cell.addView(ResultTallyCellView(this, inCell), FrameLayout.LayoutParams(-1, -1))
-            tallyGrid.addView(cell, LinearLayout.LayoutParams(0, dp(90), 1f))
+            val lineVotes = rowTotals[lineIndex]
+            for (column in 0 until 12) {
+                val inCell = (lineVotes - column * 5).coerceIn(0, 5)
+                val cell = FrameLayout(this).apply {
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(WHITE)
+                        setStroke(dp(1), 0xFFD8DEE8.toInt())
+                    }
+                }
+                cell.addView(ResultTallyCellView(this, inCell), FrameLayout.LayoutParams(-1, -1))
+                tallyLine.addView(cell, LinearLayout.LayoutParams(0, dp(16), 1f))
+            }
+            tallyGrid.addView(tallyLine, LinearLayout.LayoutParams(-1, dp(16)))
         }
-        row.addView(tallyGrid, LinearLayout.LayoutParams(0, dp(90), 56f))
-        row.addView(text(rowVotes.toString(), 10f, NAVY, true).apply {
+        row.addView(tallyGrid, LinearLayout.LayoutParams(0, dp(48), 56f).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        })
+
+        val subtotalColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(WHITE, 3)
+        }
+        rowTotals.forEach { subtotal ->
+            subtotalColumn.addView(text(subtotal.toString(), 8f, NAVY, true).apply {
+                gravity = Gravity.CENTER
+                background = rounded(WHITE, 2)
+            }, LinearLayout.LayoutParams(-1, dp(16)))
+        }
+        row.addView(subtotalColumn, LinearLayout.LayoutParams(0, dp(48), 12f).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        })
+        row.addView(text(totalVotes.toString(), 12f, NAVY, true).apply {
             gravity = Gravity.CENTER
             background = rounded(WHITE, 3)
-        }, LinearLayout.LayoutParams(0, dp(90), 12f))
-        row.addView(text(if (firstRow) totalVotes.toString() else "", 12f, NAVY, true).apply {
-            gravity = Gravity.CENTER
-            background = rounded(WHITE, 3)
-        }, LinearLayout.LayoutParams(0, dp(90), 12f))
+        }, LinearLayout.LayoutParams(0, dp(48), 12f).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        })
         panel.addView(row, margin(0, 1, 0, 1))
     }
 
@@ -932,11 +954,7 @@ class MainActivity : Activity() {
             candidates.take(5).forEachIndexed { index, candidateRow ->
                 val candidate = data(candidateRow)
                 val votes = hasil.optInt(String.format("%02d", index + 1), 0).coerceAtLeast(0)
-                val lineCount = maxOf(1, (votes + 59) / 60)
-                for (lineIndex in 0 until lineCount) {
-                    val lineVotes = (votes - lineIndex * 60).coerceIn(0, 60)
-                    addResultCandidateRow(panel, candidate, index, lineVotes, votes, lineIndex == 0)
-                }
+                addResultCandidateRow(panel, candidate, index, votes)
             }
         }
 
