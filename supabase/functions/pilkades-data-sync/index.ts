@@ -19,7 +19,8 @@ const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]
 const CALON_ROLES = new Set(["calon", "calon kepala desa", "calon kades"]);
 const TEAM_ROLES = new Set(["tim pemenangan"]);
 const MONITOR_ROLES = new Set(["koordinator team pemenangan"]);
-const TEAM_DATASETS = new Set(["dpt_aktif", "team_pemenangan_data"]);
+// Legacy team_pemenangan_data is an Admin-only archive; Team accounts use pemenangan-team-api.
+const TEAM_DATASETS = new Set(["dpt_aktif"]);
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_BATCH = 200;
