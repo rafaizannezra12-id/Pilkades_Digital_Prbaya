@@ -8,7 +8,7 @@ Status: implementasi draft pada branch `feature/candidate-team-data-isolation`. 
 - Admin mengatur akun dan assignment dari menu Kelola Akun Petugas.
 - Setiap akun Team baru memiliki tepat satu calon dan satu TPS.
 - Username otomatis per calon: `team01-1`, `team01-2`, ...; calon lain memakai urutan sendiri. Nomor tidak digunakan ulang.
-- Akun lama `team01` dan `team02` tetap legacy; tidak diberi assignment baru.
+- Akun lama `team01` dan `team02` tetap legacy; tidak diberi assignment baru dan tidak dapat masuk ke workspace APK Team yang baru.
 - 288 record legacy tidak dipindahkan, diubah, atau dihapus.
 - Data baru dipisahkan dari dataset legacy `team_pemenangan_data`.
 
