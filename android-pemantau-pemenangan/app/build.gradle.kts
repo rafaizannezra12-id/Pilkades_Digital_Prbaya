@@ -1,7 +1,7 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username").get()
-val appApiUrl = providers.gradleProperty("MONITOR_API_URL").orElse("https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pemantau-pemenangan-api").get()
-val supabaseAnonKey = providers.gradleProperty("SUPABASE_ANON_KEY").orElse("sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE").get()
+val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://wbrpesdzlyfooblmubdn.supabase.co/functions/v1/login-username").get()
+val appApiUrl = providers.gradleProperty("MONITOR_API_URL").orElse("https://wbrpesdzlyfooblmubdn.supabase.co/functions/v1/pemantau-pemenangan-api").get()
+val supabaseAnonKey = providers.gradleProperty("SUPABASE_ANON_KEY").orElse("sb_publishable_kIniJFu7UWBgnfQ3MTX20A_RqKiewbf").get()
 android {
     namespace = "id.pilkades.pringgabaya.pemantaupemenangan"
     compileSdk = 35
