@@ -1,9 +1,9 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 
 dependencies { implementation("com.squareup.okhttp3:okhttp:4.12.0") }
-val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/login-username").get()
-val appApiUrl = providers.gradleProperty("TEAM_API_URL").orElse("https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pemenangan-team-api").get()
-val supabaseAnonKey = providers.gradleProperty("SUPABASE_ANON_KEY").orElse("sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE").get()
+val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://wbrpesdzlyfooblmubdn.supabase.co/functions/v1/login-username").get()
+val appApiUrl = providers.gradleProperty("TEAM_API_URL").orElse("https://wbrpesdzlyfooblmubdn.supabase.co/functions/v1/pemenangan-team-api").get()
+val supabaseAnonKey = providers.gradleProperty("SUPABASE_ANON_KEY").orElse("sb_publishable_kIniJFu7UWBgnfQ3MTX20A_RqKiewbf").get()
 android {
     namespace = "id.pilkades.pringgabaya.teampemenangan"
     compileSdk = 35
