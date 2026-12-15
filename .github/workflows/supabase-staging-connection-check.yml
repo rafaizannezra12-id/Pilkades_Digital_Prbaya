@@ -1,0 +1,69 @@
+name: Staging Supabase Connection Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-staging-connection-check
+  cancel-in-progress: false
+
+jobs:
+  verify-staging-connection:
+    name: Verify staging database (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate staging secret target without printing credentials
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$STAGING_DATABASE_URL" || {
+            echo "::error::Repository secret STAGING_DATABASE_URL is missing or empty."
+            exit 1
+          }
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          value = os.environ["STAGING_DATABASE_URL"]
+          parsed = urlparse(value)
+          expected = "db.wbrpesdzlyfooblmubdn.supabase.co"
+          if parsed.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("::error::STAGING_DATABASE_URL must use postgres:// or postgresql://")
+          if parsed.hostname != expected:
+              raise SystemExit("::error::STAGING_DATABASE_URL host does not match the approved staging project.")
+          if not parsed.username or not parsed.password or not parsed.path or parsed.path == "/":
+              raise SystemExit("::error::STAGING_DATABASE_URL is missing required connection components.")
+          print("Staging host guard passed. Credentials were not displayed.")
+          PY
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Run read-only connection and schema inventory
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          PGSSLMODE: require
+        run: |
+          set -euo pipefail
+          psql "$STAGING_DATABASE_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --quiet <<'SQL'
+          BEGIN READ ONLY;
+          SELECT
+            'Connected database: ' || current_database(),
+            'Connected role: ' || current_user,
+            'PostgreSQL: ' || current_setting('server_version');
+          SELECT
+            'Public tables visible: ' || count(*)::text
+          FROM information_schema.tables
+          WHERE table_schema = 'public'
+            AND table_type = 'BASE TABLE';
+          ROLLBACK;
+          SQL
+
+      - name: Confirm no schema or data changes were requested
+        run: echo "Read-only connection check completed; no migrations or writes were executed."
