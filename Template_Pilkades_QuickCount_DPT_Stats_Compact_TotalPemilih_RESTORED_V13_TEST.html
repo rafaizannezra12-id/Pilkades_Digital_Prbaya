@@ -9579,7 +9579,7 @@ async function handlePageSave(pageKey, shouldClose){
       const profil = hasilLogin.petugas;
       const profilMode = String(profil.mode || "").toLowerCase();
       const profilPeran = String(profil.peran || "");
-      const roleNormalized = profilPeran.trim().toLowerCase().replace(/\\s+/g, " ");
+      const roleNormalized = profilPeran.trim().toLowerCase().replace(/\s+/g, " ");
       if (["saksi", "pemantau calon", "koordinator team pemenangan", "calon kepala desa"].includes(roleNormalized)) {
         sessionStorage.removeItem("pilkades_session_token");
         tampilkanError("Akun ini tidak memiliki akses ke dashboard Panitia. Gunakan aplikasi sesuai peran akun.");
@@ -9881,7 +9881,7 @@ async function handlePageSave(pageKey, shouldClose){
       if (!hasil || !hasil.petugas) throw new Error("Sesi tidak valid.");
       const acc = hasil.petugas;
       const peranText = String(acc.peran || "");
-      const roleNormalized = peranText.trim().toLowerCase().replace(/\\s+/g, " ");
+      const roleNormalized = peranText.trim().toLowerCase().replace(/\s+/g, " ");
       if (["saksi", "pemantau calon", "koordinator team pemenangan", "calon kepala desa"].includes(roleNormalized)) {
         throw new Error("Akun ini tidak memiliki akses ke dashboard Panitia.");
       }
