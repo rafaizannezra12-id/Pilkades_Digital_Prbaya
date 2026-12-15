@@ -238,6 +238,29 @@ Deno.serve(async (req: Request) => {
 
       }
 
+      const scopedRoleKey = normalizedRole === "saksi" ? "saksi" :
+        normalizedRole === "pemantau calon" ? "pemantau_calon" :
+        normalizedRole === "koordinator team pemenangan" ? "koordinator_team_pemenangan" : "";
+      if (scopedRoleKey) {
+        const calonId = String(a.calon_id || "").trim();
+        const tpsId = scopedRoleKey === "saksi" ? String(a.tps_id || "").trim() : "";
+        if (!calonId || (scopedRoleKey === "saksi" && !tpsId)) {
+          return reply({ error: scopedRoleKey === "saksi" ? "Calon dan TPS wajib dipilih untuk akun Saksi." : "Calon wajib dipilih untuk akun pemantau." }, 400);
+        }
+        if (!id && (!password || password.length < 6)) return reply({ error: "Password minimal 6 karakter wajib diisi untuk akun baru." }, 400);
+        if (password && password.length < 6) return reply({ error: "Password minimal 6 karakter." }, 400);
+        const { data: saved, error: saveError } = await db.rpc("pilkades_admin_save_scoped_account", {
+          p_actor_id: caller.id, p_petugas_id: id || null, p_nama: nama, p_role_key: scopedRoleKey,
+          p_calon_id: calonId, p_tps_id: tpsId || null, p_kontak: kontak,
+          p_password: password || null, p_status: status
+        });
+        if (saveError || !saved) {
+          console.error("Save scoped account:", saveError?.message || "empty result");
+          return reply({ error: "Akun " + peran + " gagal disimpan: " + (saveError?.message || "kesalahan database") }, 500);
+        }
+        return reply({ petugas: saved });
+      }
+
       const username = requestedUsername;
       if (!username || !/^[a-z0-9._-]{3,40}$/.test(username)) return reply({ error: "Username harus 3-40 karakter." }, 400);
       if (id) {
