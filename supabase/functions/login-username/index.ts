@@ -102,6 +102,26 @@ Deno.serve(async (req: Request) => {
       return reply({ petugas: { ...caller, calon_id: assignment?.calon_id || null, tps_id: assignment?.tps_id || null } });
     }
 
+    if (action === "review_password") {
+      const callerRole = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (!["admin pusat", "admin", "administrator panitia", "admin panitia"].includes(callerRole)) {
+        return reply({ error: "Hanya Admin Pusat atau Administrator Panitia yang dapat meninjau password akun." }, 403);
+      }
+      const targetId = String(body?.id || "").trim();
+      if (!targetId) return reply({ error: "ID akun wajib diisi." }, 400);
+      const { data: target, error: targetError } = await db.from("petugas").select("id").eq("id", targetId).maybeSingle();
+      if (targetError || !target) return reply({ error: "Akun petugas tidak ditemukan." }, 404);
+      const { data: password, error: passwordError } = await db.rpc("ambil_password_petugas_terenkripsi", { p_petugas_id: targetId });
+      if (passwordError) {
+        console.error("Review password:", passwordError.message);
+        return reply({ error: "Password akun belum dapat ditinjau. Perbarui password akun ini terlebih dahulu." }, 409);
+      }
+      if (typeof password !== "string" || !password) {
+        return reply({ error: "Password akun ini belum tersimpan dalam bentuk yang dapat ditinjau. Perbarui password akun ini satu kali." }, 409);
+      }
+      return reply({ password });
+    }
+
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
     const canManageOperationalAccounts = role === "admin pusat" || role === "administrator panitia" || role === "admin panitia";
     if (!canManageOperationalAccounts) return reply({ error: "Hanya Administrator Panitia atau Admin Pusat yang boleh mengelola akun petugas." }, 403);
