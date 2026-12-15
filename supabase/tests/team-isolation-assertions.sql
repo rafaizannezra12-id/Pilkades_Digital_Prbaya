@@ -79,7 +79,7 @@ on conflict (id) do nothing;
   if v_count <> 2 then raise exception 'audit harus berisi 2 perubahan, ditemukan %',v_count; end if;
 
   v_updated := public.pilkades_admin_update_team_assignment(
-    'ADMIN-TEST',v_id,'Team Uji 01',v_calon_2,'TPS-002',null,null,'Aktif'
+    'ADMIN-PANITIA-TEST',v_id,'Team Uji 01',v_calon_2,'TPS-002',null,null,'Aktif'
   );
   if v_updated->>'username' <> 'team02-1' then
     raise exception 'pergantian calon tidak menghasilkan username baru: %',v_updated->>'username';
@@ -100,19 +100,19 @@ on conflict (id) do nothing;
   end;
 
   v_updated := public.pilkades_admin_update_team_assignment(
-    'ADMIN-TEST',v_id,'Team Uji 01',v_calon_1,'TPS-001',null,null,'Aktif'
+    'ADMIN-PANITIA-TEST',v_id,'Team Uji 01',v_calon_1,'TPS-001',null,null,'Aktif'
   );
   if v_updated->>'username' <> 'team01-2' then
     raise exception 'nomor username lama digunakan ulang: %',v_updated->>'username';
   end if;
 
   v_updated := public.pilkades_admin_update_team_assignment(
-    'ADMIN-TEST',v_id,'Team Uji 01',v_calon_1,'TPS-001',null,null,'Nonaktif'
+    'ADMIN-PANITIA-TEST',v_id,'Team Uji 01',v_calon_1,'TPS-001',null,null,'Nonaktif'
   );
   if v_updated->>'status' <> 'Nonaktif' then raise exception 'status nonaktif gagal'; end if;
 
   v_updated := public.pilkades_admin_update_team_assignment(
-    'ADMIN-TEST',v_id,'Team Uji 01',v_calon_1,'TPS-001',null,null,'Aktif'
+    'ADMIN-PANITIA-TEST',v_id,'Team Uji 01',v_calon_1,'TPS-001',null,null,'Aktif'
   );
   if v_updated->>'status' <> 'Aktif' then raise exception 'reaktivasi assignment gagal'; end if;
 
