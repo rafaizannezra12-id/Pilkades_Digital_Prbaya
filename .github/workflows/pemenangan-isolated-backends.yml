@@ -142,7 +142,8 @@ jobs:
             supabase/migrations/20261215213000_assign_existing_candidate_account.sql \
             supabase/migrations/20261215215000_add_saksi_candidate_monitor_username_registry.sql \
             supabase/migrations/20261215220000_fix_scoped_account_update.sql \
-            supabase/migrations/20261215221000_fix_scoped_account_tps_regex.sql
+            supabase/migrations/20261215221000_fix_scoped_account_tps_regex.sql \\
+            supabase/migrations/20261215222000_exclude_legacy_candidate_from_pcalon_limit.sql
           do
             psql -v ON_ERROR_STOP=1 -f "$migration"
           done
