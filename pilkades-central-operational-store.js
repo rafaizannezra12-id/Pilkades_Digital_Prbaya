@@ -24,8 +24,8 @@
   var realtimeChannel = null;
   var liveRefreshTimers = Object.create(null);
   var liveRefreshInFlight = Object.create(null);
-  var REALTIME_URL = "https://ynvxmbxkxqsrwtnrdyhp.supabase.co";
-  var REALTIME_KEY = "sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
+  var REALTIME_URL = "https://wbrpesdzlyfooblmubdn.supabase.co";
+  var REALTIME_KEY = "sb_publishable_kIniJFu7UWBgnfQ3MTX20A_RqKiewbf";
 
   function stopRealtime() {
     Object.keys(liveRefreshTimers).forEach(function(key) {
