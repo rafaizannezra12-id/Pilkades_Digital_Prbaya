@@ -125,17 +125,22 @@ Deno.serve(async (req: Request) => {
       const { data: tpsRows, error: tpsError } = await db.from("pilkades_operational_data")
         .select("record_key,data").eq("dataset_key", "daftar_tps").eq("is_deleted", false);
       if (calonError || tpsError) return reply({ error: "Gagal memuat pilihan calon dan TPS." }, 500);
-      const codeById: Record<string,string> = {
-        "53c65692-4b7c-41f0-b1c9-9610110adf73":"01",
-        "665ba219-39ae-4f97-b5b7-88f0ca2aa2d4":"02",
-        "5be541cf-d088-4253-b624-ab47c5be017b":"03",
-        "ce94311f-fccd-4aef-867b-a4aebc592ea5":"04",
-        "6322e8c2-929e-4ffc-977d-2424825ef6ff":"05"
-      };
-      const calon = (calonRows || []).map((row: any) => ({
-        id: row.record_key, kode: codeById[String(row.record_key)] || "",
+      const orderedCalonRows = [...(calonRows || [])].sort((a: any, b: any) => {
+        const orderA = Number(a.data?.nomorUrut ?? a.data?.nomor_urut ?? a.data?.urutan ?? a.data?.noUrut);
+        const orderB = Number(b.data?.nomorUrut ?? b.data?.nomor_urut ?? b.data?.urutan ?? b.data?.noUrut);
+        const hasA = Number.isFinite(orderA) && orderA > 0;
+        const hasB = Number.isFinite(orderB) && orderB > 0;
+        if (hasA && hasB && orderA !== orderB) return orderA - orderB;
+        if (hasA !== hasB) return hasA ? -1 : 1;
+        const createdA = Number(a.data?.createdAt || 0);
+        const createdB = Number(b.data?.createdAt || 0);
+        if (createdA !== createdB) return createdA - createdB;
+        return String(a.record_key).localeCompare(String(b.record_key));
+      });
+      const calon = orderedCalonRows.map((row: any, index: number) => ({
+        id: row.record_key, kode: String(index + 1).padStart(2, "0"),
         nama: String(row.data?.nama || "")
-      })).filter((row: any) => row.kode).sort((a: any,b: any) => a.kode.localeCompare(b.kode));
+      })).filter((row: any) => row.id && row.nama);
       const tps = (tpsRows || []).map((row: any) => ({
         id: row.record_key,
         label: String(row.data?.nomor || row.data?.label || row.data?.nama || "")
