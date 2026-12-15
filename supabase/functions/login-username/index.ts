@@ -103,8 +103,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const role = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
-    const isAdminPusat = role === "admin pusat";
-    if (!isAdminPusat) return reply({ error: "Hanya Admin Pusat yang boleh mengelola akun petugas." }, 403);
+    const canManageOperationalAccounts = role === "admin pusat" || role === "administrator panitia" || role === "admin panitia";
+    if (!canManageOperationalAccounts) return reply({ error: "Hanya Administrator Panitia atau Admin Pusat yang boleh mengelola akun petugas." }, 403);
 
     if (action === "reveal_password") {
       const id = String(body?.id || "").trim();
