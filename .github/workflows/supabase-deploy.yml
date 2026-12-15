@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "supabase/functions/login-username/**"
+      - "supabase/functions/pemenangan-team-api/**"
+      - "supabase/functions/pemantau-pemenangan-api/**"
       - "supabase/functions/kelola-akun-petugas/**"
       - "supabase/functions/pilkades-data-sync/**"
       - "supabase/functions/pilkades-media-storage/**"
@@ -22,7 +24,17 @@ on:
         type: boolean
         default: false
       deploy_login_function:
-        description: "Deploy Edge Function login-username"
+        description: "Deploy login-username after applying database migrations"
+        required: true
+        type: boolean
+        default: false
+      deploy_team_function:
+        description: "Deploy Supabase Team Pemenangan API after applying database migrations"
+        required: true
+        type: boolean
+        default: false
+      deploy_monitor_function:
+        description: "Deploy Supabase read-only Monitor API after applying database migrations"
         required: true
         type: boolean
         default: false
@@ -111,13 +123,25 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: supabase db push --yes --password "$SUPABASE_DB_PASSWORD"
 
-      - name: Deploy login function after merge to main or manual opt-in
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_login_function) }}
+      - name: Deploy login function (manual opt-in after migrations)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply_migrations && inputs.deploy_login_function }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: supabase functions deploy login-username --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
 
+      - name: Deploy Team Pemenangan Supabase API (manual opt-in after migrations)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply_migrations && inputs.deploy_team_function }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pemenangan-team-api --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+      - name: Deploy read-only Monitor API (manual opt-in after migrations)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply_migrations && inputs.deploy_monitor_function }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy pemantau-pemenangan-api --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
       - name: Deploy account management function (explicit opt-in)
         if: ${{ inputs.deploy_account_function }}
         env:
@@ -126,7 +150,7 @@ jobs:
         run: supabase functions deploy kelola-akun-petugas --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
 
       - name: Deploy central data sync function after merge to main or manual opt-in
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_sync_function) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_sync_function }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
@@ -134,7 +158,7 @@ jobs:
 
 
       - name: Deploy candidate media storage function after merge to main or manual opt-in
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_media_function) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_media_function }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
@@ -148,7 +172,7 @@ jobs:
         run: supabase functions deploy pilkades-public-vote --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
 
       - name: Deploy operational function after merge to main
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_operations_function }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
@@ -162,7 +186,7 @@ jobs:
         run: supabase functions deploy pilkades-public-operations --yes --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
 
       - name: Deploy public data function after merge to main
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_public_data_function }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}

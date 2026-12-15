@@ -19,7 +19,9 @@ const KPPS_ROLES = new Set(["kpps", "ketua kpps", "petugas rekap / quick count"]
 const CALON_ROLES = new Set(["calon", "calon kepala desa", "calon kades"]);
 const TEAM_ROLES = new Set(["tim pemenangan"]);
 const MONITOR_ROLES = new Set(["koordinator team pemenangan"]);
-const TEAM_DATASETS = new Set(["dpt_aktif", "team_pemenangan_data"]);
+const LEGACY_ARCHIVE_ROLES = new Set(["admin panitia", "administrator panitia"]);
+// Legacy team_pemenangan_data is an Admin-only archive; Team accounts use pemenangan-team-api.
+const TEAM_DATASETS = new Set(["dpt_aktif"]);
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_BATCH = 200;
@@ -81,14 +83,18 @@ Deno.serve(async (req: Request) => {
     const mode = String(caller.mode || "").trim().toLowerCase();
     const isCalon = CALON_ROLES.has(role) || LIMITED_ROLES.has(role) || mode === "calon" || mode === "pemantau";
     const isTeamPemenangan = TEAM_ROLES.has(role) || mode === "team-pemenangan";
-    // Hanya akun pemantau khusus yang dibatasi ke endpoint ringkasan/riwayat.
-    // Admin Pusat dan Calon tetap mengikuti kewenangan masing-masing di aplikasi induk.
+    // Role pemantau tetap dibatasi ke endpoint ringkasan/riwayat, tetapi endpoint
+    // ringkasan/riwayat legacy di bawah ini selanjutnya ditutup untuk pemantau dan Admin-only.
     const isMonitor = MONITOR_ROLES.has(role) || mode === "pemantau-pemenangan";
     if (!isAdminPanitia && !isKpps && !isCalon && !isTeamPemenangan && !isMonitor) {
       return reply({ error: "Akses dataset tidak diizinkan untuk peran akun ini." }, 403);
     }
 
     const action = String(body.action || "");
+    if (String(body.dataset || "") === "team_pemenangan_data" &&
+        (!LEGACY_ARCHIVE_ROLES.has(role) || !new Set(["list", "get"]).has(action))) {
+      return reply({ error: "Arsip legacy hanya dapat dibaca Admin Panitia." }, 403);
+    }
     if (isMonitor && !new Set(["monitor_summary","monitor_activity"]).has(action)) {
       return reply({ error: "Akun pemantau hanya dapat membaca ringkasan dan riwayat pemantauan." }, 403);
     }
@@ -259,7 +265,7 @@ Deno.serve(async (req: Request) => {
       });
     }
     if (action === "monitor_summary") {
-      if (!isMonitor) return reply({ error: "Akses pemantauan tidak diizinkan." }, 403);
+      if (!LEGACY_ARCHIVE_ROLES.has(role)) return reply({ error: "Arsip legacy Team Pemenangan hanya dapat diakses Admin Panitia." }, 403);
       const readAll = async (dataset: string) => {
         const rows: any[] = []; let from = 0; const pageSize = 1000;
         while (true) {
@@ -289,8 +295,8 @@ Deno.serve(async (req: Request) => {
         const tpsIds=new Set([...tpsRows.map((row:any)=>{const d=isObject(row.data)?row.data:{};return String(d.id||row.record_key||"");}).filter(Boolean),...voterByTps.keys(),...choiceByTps.keys()]);
         const tps=Array.from(tpsIds).map(id=>{const total=voterByTps.get(id)||0;const done=choiceByTps.get(id)||0;return {id,label:tpsName.get(id)||id,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Math.min(100,done/total*100):0};}).sort((a,b)=>a.label.localeCompare(b.label,"id",{numeric:true}));
         const total=voters.length, selected=choices.length; const petugasRows=actors.data||[];
-        const actorWork=new Map<string,{count:number,last:string}>();
-        for(const a of audits.data||[]){const id=String(a.changed_by||"");if(!id)continue;const v=actorWork.get(id)||{count:0,last:String(a.changed_at||"")};v.count++;if(!v.last||String(a.changed_at)>v.last)v.last=String(a.changed_at||"");actorWork.set(id,v);}
+        const actorWork=new Map<string,{keys:Set<string>,last:string}>();
+        for(const a of audits.data||[]){const id=String(a.changed_by||"");if(!id)continue;const v=actorWork.get(id)||{keys:new Set<string>(),last:String(a.changed_at||"")};if(a.record_key)v.keys.add(String(a.record_key));if(!v.last||String(a.changed_at)>v.last)v.last=String(a.changed_at||"");actorWork.set(id,v);}
         const petugas=petugasRows.filter((p:any)=>String(p.mode||"").toLowerCase()==="team-pemenangan"||String(p.peran||"").toLowerCase()==="tim pemenangan")
           .map((p:any)=>{const w=actorWork.get(String(p.id))||{keys:new Set<string>(),last:""};return {id:p.id,nama:p.nama,username:p.username,wilayah:p.wilayah,sudah_didata:w.keys.size,jumlah_perubahan:w.keys.size,terakhir_aktivitas:w.last};});
         const calon=Array.from({length:5},(_,i)=>{const key=String(i+1).padStart(2,"0");const jumlah=candidateCounts.get(key)||0;return {calon:key,jumlah,persentase:selected?jumlah/selected*100:0};});
@@ -298,7 +304,7 @@ Deno.serve(async (req: Request) => {
       } catch(error) { console.error("Monitor summary:",error); return reply({error:"Gagal menyusun ringkasan pemantauan."},500); }
     }
     if (action === "monitor_activity") {
-      if (!isMonitor) return reply({ error: "Akses riwayat pemantauan tidak diizinkan." }, 403);
+      if (!LEGACY_ARCHIVE_ROLES.has(role)) return reply({ error: "Riwayat arsip legacy hanya dapat diakses Admin Panitia." }, 403);
       const limit=Number(body.limit??100), offset=Number(body.offset??0);
       if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isSafeInteger(offset)||offset<0) return reply({error:"Parameter riwayat tidak valid."},400);
       const {data:logs,error,count}=await db.from("pilkades_operational_data_audit")

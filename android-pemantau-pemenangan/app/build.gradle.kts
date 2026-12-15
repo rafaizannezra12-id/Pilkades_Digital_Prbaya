@@ -1,6 +1,7 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev").get()
-val appApiUrl = providers.gradleProperty("MONITOR_API_URL").orElse("https://pilkades-monitor-pemenangan-api.rafaizannezra12.workers.dev").get()
+val identityApiUrl = providers.gradleProperty("IDENTITY_API_URL").orElse("https://wbrpesdzlyfooblmubdn.supabase.co/functions/v1/login-username").get()
+val appApiUrl = providers.gradleProperty("MONITOR_API_URL").orElse("https://wbrpesdzlyfooblmubdn.supabase.co/functions/v1/pemantau-pemenangan-api").get()
+val supabaseAnonKey = providers.gradleProperty("SUPABASE_ANON_KEY").orElse("sb_publishable_kIniJFu7UWBgnfQ3MTX20A_RqKiewbf").get()
 android {
     namespace = "id.pilkades.pringgabaya.pemantaupemenangan"
     compileSdk = 35
@@ -12,6 +13,7 @@ android {
         versionName = "1.0.0"
         buildConfigField("String", "IDENTITY_API_URL", "\"$identityApiUrl\"")
         buildConfigField("String", "MONITOR_API_URL", "\"$appApiUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
     }
     buildFeatures { buildConfig = true }
     buildTypes { debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }; release { isMinifyEnabled = false } }

@@ -44,10 +44,11 @@ export async function verifyPetugasToken(
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
   try {
     const key = await signingKey(secret);
+    const signature = new Uint8Array(base64UrlDecode(parts[1]));
     const valid = await crypto.subtle.verify(
       "HMAC",
       key,
-      base64UrlDecode(parts[1]),
+      signature.buffer as ArrayBuffer,
       encoder.encode(parts[0]),
     );
     if (!valid) return null;

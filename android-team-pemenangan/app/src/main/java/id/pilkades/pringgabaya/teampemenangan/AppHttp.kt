@@ -93,11 +93,12 @@ internal object AppHttp {
         )
     }
 
-    fun post(url: String, payload: org.json.JSONObject, bearer: String): org.json.JSONObject {
+    fun post(url: String, payload: org.json.JSONObject, bearer: String, apiKey: String = ""): org.json.JSONObject {
         val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
         val requestBuilder = Request.Builder().url(url).post(body)
             .header("Accept", "application/json")
         if (bearer.isNotBlank()) requestBuilder.header("Authorization", "Bearer $bearer")
+        if (apiKey.isNotBlank()) requestBuilder.header("apikey", apiKey)
         apiClient.newCall(requestBuilder.build()).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {

@@ -120,6 +120,7 @@ class MainActivity : Activity() {
             .post(payload.toString().toRequestBody(mediaType))
             .header("User-Agent","Pilkades-Pemantau-Pemenangan-Android/1.0")
             .header("Accept","application/json")
+            .apply { if(BuildConfig.SUPABASE_ANON_KEY.isNotBlank()) header("apikey",BuildConfig.SUPABASE_ANON_KEY) }
             .apply { if(bearer.isNotBlank()) header("Authorization","Bearer $bearer") }
             .build()
         httpClient.newCall(request).execute().use { response ->
@@ -147,7 +148,7 @@ class MainActivity : Activity() {
     private fun login(message:String="") {
         val page=LinearLayout(this).apply { orientation=1; gravity=Gravity.CENTER; setPadding(dp(26),dp(24),dp(26),dp(24)); setBackgroundColor(BG) }
         page.addView(label("PILKADES DIGITAL",12f,BLUE,true)); page.addView(label("PEMANTAU PEMENANGAN",23f,NAVY,true))
-        page.addView(label("Login Admin Pusat, Calon Kepala Desa, atau Koordinator",12f,MUTED))
+        page.addView(label("Login Admin Pusat, Calon Kepala Desa, Pemantau Calon, atau Koordinator",12f,MUTED))
         val u=EditText(this).apply{hint="Username";setSingleLine();background=bg(Color.WHITE);setPadding(dp(14),dp(10),dp(14),dp(10))}
         val p=EditText(this).apply{
             hint="Password"
@@ -187,9 +188,10 @@ class MainActivity : Activity() {
             if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return@button}
             info.text="Memverifikasi akun..."
             io.execute{try{
-                val res=post(IDENTITY+"/v1/login",JSONObject().put("app","monitor").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
-                val candidate=res.getJSONObject("account"); requireMonitorRole(candidate)
-                token=res.getString("token");user=res.getJSONObject("account")
+                val res=post(IDENTITY,JSONObject().put("action","login").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
+                token=res.getString("token")
+                val candidate=post(DATA,JSONObject().put("action","session"),token).getJSONObject("account")
+                requireMonitorRole(candidate);user=candidate
                 getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().putString("token",token).apply()
                 runOnUiThread{loadData()}
             }catch(e:Exception){runOnUiThread{info.text=networkMessage(e)}}}
@@ -199,22 +201,22 @@ class MainActivity : Activity() {
     private fun requireMonitorRole(p:JSONObject) {
         val role=p.optString("peran").trim().lowercase(Locale.ROOT)
         val mode=p.optString("mode").trim().lowercase(Locale.ROOT)
-        if(!(role=="admin pusat" || role=="calon kepala desa" || role=="koordinator team pemenangan" || mode=="pemantau-pemenangan"))
+        if(!(role=="admin pusat" || role=="calon kepala desa" || role=="koordinator team pemenangan" || role=="pemantau calon" || mode=="pemantau-pemenangan"))
             throw Exception("Aplikasi ini khusus akun Pemantau Pemenangan.")
     }
-    private fun verify(){io.execute{try{user=post(IDENTITY+"/v1/session/check",JSONObject().put("app","monitor"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
-    private fun clearSession(){val oldToken=token;if(oldToken.isNotBlank())io.execute{try{post(IDENTITY+"/v1/logout",JSONObject(),oldToken)}catch(_:Exception){}};token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
+    private fun verify(){io.execute{try{user=post(IDENTITY,JSONObject().put("action","me"),token).getJSONObject("petugas");user=post(DATA,JSONObject().put("action","session"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
+    private fun clearSession(){val oldToken=token;if(oldToken.isNotBlank())io.execute{try{post(IDENTITY,JSONObject().put("action","logout"),oldToken)}catch(_:Exception){}};token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
     private fun loadData(){
         message("Memuat ringkasan pemantauan...")
         io.execute{
             try{
                 // Ringkasan adalah data utama dashboard. Tampilkan segera setelah berhasil,
                 // jangan sembunyikan hanya karena endpoint riwayat sedang bermasalah.
-                summary=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_summary"),token)
+                summary=post(DATA,JSONObject().put("action","monitor_summary"),token)
                 activityLoadError=""
                 runOnUiThread{showApp()}
                 try{
-                    val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token)
+                    val response=post(DATA,JSONObject().put("action","monitor_activity").put("limit",100).put("offset",0),token)
                     activityRows=response.optJSONArray("records")?:JSONArray()
                 }catch(activityError:Exception){
                     activityLoadError=networkMessage(activityError)
@@ -294,7 +296,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_tps_voters").put("tps_id",selectedTps.optString("id")).put("limit",100).put("offset",offset).put("status",voterFilter).put("search",voterSearch),token)
+                val response=post(DATA,JSONObject().put("action","monitor_tps_voters").put("tps_id",selectedTps.optString("id")).put("limit",100).put("offset",offset).put("status",voterFilter).put("search",voterSearch),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="tps_detail" && selectedTps.optString("id")==response.optJSONObject("tps")?.optString("id")){
@@ -379,7 +381,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_team_voters").put("actor_id",selectedPetugas.optString("id")).put("limit",100).put("offset",offset).put("search",teamSearch).put("from_date",teamFromDate).put("to_date",teamToDate),token)
+                val response=post(DATA,JSONObject().put("action","monitor_team_voters").put("actor_id",selectedPetugas.optString("id")).put("limit",100).put("offset",offset).put("search",teamSearch).put("from_date",teamFromDate).put("to_date",teamToDate),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="team_detail"&&selectedPetugas.optString("id")==response.optString("actor_id")){
@@ -507,7 +509,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA+"/v1/monitor",JSONObject().put("action","monitor_candidate_voters").put("candidate",reviewCandidate).put("limit",100).put("offset",offset),token)
+                val response=post(DATA,JSONObject().put("action","monitor_candidate_voters").put("candidate",reviewCandidate).put("limit",100).put("offset",offset),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="review"&&reviewCandidate==response.optString("candidate","semua")){
@@ -525,8 +527,12 @@ class MainActivity : Activity() {
         body.addView(label("Hasil Pendataan",21f,NAVY,true))
         body.addView(label("Daftar pemilih berdasarkan calon yang dipilih.",11f,MUTED))
         body.addView(label("Filter Calon",11f,NAVY,true))
-        val options=listOf("Semua Calon","01 — MUSTAKIM","02 — SUTIMAN, SH","03 — GUPRAN, A.Md.Kep","04 — LL HERMAN SUGANDI, ST.SH","05 — LALU SUDI, S.Pd")
-        val values=listOf("semua","01","02","03","04","05")
+        val allOptions=listOf("Semua Calon","01 — MUSTAKIM","02 — SUTIMAN, SH","03 — GUPRAN, A.Md.Kep","04 — LL HERMAN SUGANDI, ST.SH","05 — LALU SUDI, S.Pd")
+        val allValues=listOf("semua","01","02","03","04","05")
+        val assignedCode=user.optString("calon_kode")
+        val options=if(assignedCode.isBlank())allOptions else allOptions.filterIndexed{index,_->index==allValues.indexOf(assignedCode)}
+        val values=if(assignedCode.isBlank())allValues else listOf(assignedCode)
+        if(assignedCode.isNotBlank()&&reviewCandidate!=assignedCode)reviewCandidate=assignedCode
         val picker=Spinner(this)
         picker.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,options)
         picker.setSelection(values.indexOf(reviewCandidate).coerceAtLeast(0),false)
@@ -574,13 +580,15 @@ class MainActivity : Activity() {
     private fun hasil(){
         body.addView(label("Hasil Perolehan Dukungan",18f,NAVY,true))
         body.addView(label("Perolehan setiap calon berdasarkan seluruh TPS.",9f,MUTED))
-        val candidates=listOf(
+        val allCandidates=listOf(
             Triple("01","MUSTAKIM","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-1.jpg"),
             Triple("02","SUTIMAN, SH","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-2.jpg"),
             Triple("03","GUPRAN, A.Md.Kep","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-3.jpg"),
             Triple("04","LL HERMAN SUGANDI, ST.SH","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-4.jpg"),
             Triple("05","LALU SUDI, S.Pd","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-5.jpg")
         )
+        val assignedCode=user.optString("calon_kode")
+        val candidates=if(assignedCode.isBlank())allCandidates else allCandidates.filter{it.first==assignedCode}
         val table=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;background=bg(Color.WHITE,8);setPadding(dp(2),dp(3),dp(2),dp(3))}
         val header=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         header.addView(TextView(this).apply{text="TPS";textSize=9f;setTypeface(typeface,Typeface.BOLD);setTextColor(NAVY);gravity=Gravity.CENTER},LinearLayout.LayoutParams(0,dp(76),1.05f))
