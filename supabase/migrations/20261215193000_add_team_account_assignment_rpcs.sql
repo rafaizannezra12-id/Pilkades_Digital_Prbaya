@@ -24,8 +24,8 @@ declare
   v_status text := case when p_status = 'Nonaktif' then 'Nonaktif' else 'Aktif' end;
 begin
   select * into v_actor from public.petugas where id = p_actor_id and lower(status) = 'aktif';
-  if not found or lower(regexp_replace(btrim(v_actor.peran), '\s+', ' ', 'g')) <> 'admin pusat' then
-    raise exception 'admin_pusat_required';
+  if not found or lower(regexp_replace(btrim(v_actor.peran), '\s+', ' ', 'g')) not in ('admin pusat', 'administrator panitia', 'admin panitia') then
+    raise exception 'administrator_panitia_or_admin_pusat_required';
   end if;
   if nullif(btrim(p_nama), '') is null or p_password is null or char_length(p_password) < 6 then
     raise exception 'nama_and_password_required';
@@ -87,8 +87,8 @@ declare
   v_status text := case when p_status = 'Nonaktif' then 'Nonaktif' else 'Aktif' end;
 begin
   select * into v_actor from public.petugas where id = p_actor_id and lower(status) = 'aktif';
-  if not found or lower(regexp_replace(btrim(v_actor.peran), '\s+', ' ', 'g')) <> 'admin pusat' then
-    raise exception 'admin_pusat_required';
+  if not found or lower(regexp_replace(btrim(v_actor.peran), '\s+', ' ', 'g')) not in ('admin pusat', 'administrator panitia', 'admin panitia') then
+    raise exception 'administrator_panitia_or_admin_pusat_required';
   end if;
   if nullif(btrim(p_nama), '') is null or nullif(btrim(p_petugas_id), '') is null then
     raise exception 'petugas_and_nama_required';
