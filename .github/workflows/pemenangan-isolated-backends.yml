@@ -144,7 +144,7 @@ jobs:
             supabase/migrations/20261215220000_fix_scoped_account_update.sql \
             supabase/migrations/20261215221000_fix_scoped_account_tps_regex.sql \
             supabase/migrations/20261215222000_exclude_legacy_candidate_from_pcalon_limit.sql \
-            supabase/migrations/20261215223000_prevent_monitor_candidate_reassignment.sql \\
+            supabase/migrations/20261215223000_prevent_monitor_candidate_reassignment.sql \
             supabase/migrations/20261215224000_keep_inactive_scoped_account_assignment.sql
           do
             psql -v ON_ERROR_STOP=1 -f "$migration"
