@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "review_password") {
-      const callerRole = String(caller.peran || "").trim().toLowerCase().replace(/\\s+/g, " ");
+      const callerRole = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
       if (!["admin pusat", "admin", "administrator panitia", "admin panitia"].includes(callerRole)) {
         return reply({ error: "Hanya Admin Pusat atau Administrator Panitia yang dapat meninjau password akun." }, 403);
       }
