@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Validate staging secret target without printing credentials
+      - name: Validate staging session-pooler secret without printing credentials
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
         run: |
@@ -30,14 +30,18 @@ jobs:
           from urllib.parse import urlparse
           value = os.environ["STAGING_DATABASE_URL"]
           parsed = urlparse(value)
-          expected = "db.wbrpesdzlyfooblmubdn.supabase.co"
+          expected_user = "postgres.wbrpesdzlyfooblmubdn"
           if parsed.scheme not in ("postgres", "postgresql"):
               raise SystemExit("::error::STAGING_DATABASE_URL must use postgres:// or postgresql://")
-          if parsed.hostname != expected:
-              raise SystemExit("::error::STAGING_DATABASE_URL host does not match the approved staging project.")
-          if not parsed.username or not parsed.password or not parsed.path or parsed.path == "/":
+          if not parsed.hostname or not parsed.hostname.endswith(".pooler.supabase.com"):
+              raise SystemExit("::error::Use the Supabase staging Session pooler hostname; direct database hosts are not accepted.")
+          if parsed.username != expected_user:
+              raise SystemExit("::error::STAGING_DATABASE_URL username does not match the approved staging project.")
+          if parsed.port != 5432:
+              raise SystemExit("::error::Use Session pooler port 5432.")
+          if not parsed.password or parsed.path != "/postgres":
               raise SystemExit("::error::STAGING_DATABASE_URL is missing required connection components.")
-          print("Staging host guard passed. Credentials were not displayed.")
+          print("Staging Session pooler guard passed. Credentials were not displayed.")
           PY
 
       - name: Install PostgreSQL client
