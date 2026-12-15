@@ -42,7 +42,7 @@ on conflict (id) do nothing;
     ('dpt_aktif','VOTER-002','{"tpsId":"TPS-002"}'::jsonb);
 
   v_created := public.pilkades_admin_create_team_account(
-    'ADMIN-TEST','Team Uji 01',v_calon_1,'TPS-001',null,'password-uji','Aktif'
+    'ADMIN-PANITIA-TEST','Team Uji 01',v_calon_1,'TPS-001',null,'password-uji','Aktif'
   );
   v_id := v_created->>'id';
   if v_created->>'username' <> 'team01-1' then
