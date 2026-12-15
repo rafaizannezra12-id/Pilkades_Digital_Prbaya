@@ -59,5 +59,15 @@ begin
   'ADMIN-PANITIA-TEST',v_saksi_id,'Saksi Uji Diperbarui','saksi',v_calon_1,'TPS-001','',null,'Aktif'
  );
  if v_result->>'username'<>'saksi01-1' then raise exception 'username Saksi berubah saat edit'; end if;
+ v_failed:=false;
+ begin
+  perform public.pilkades_admin_save_scoped_account(
+   'ADMIN-PANITIA-TEST','COORD-01','Koordinator Legacy','koordinator_team_pemenangan',
+   '665ba219-39ae-4f97-b5b7-88f0ca2aa2d4',null,'',null,'Aktif'
+  );
+ exception when others then
+  if sqlerrm='candidate_reassignment_requires_new_account' then v_failed:=true; else raise; end if;
+ end;
+ if not v_failed then raise exception 'legacy coordinator candidate mapping must remain fixed'; end if;
 end;
 $test$;
