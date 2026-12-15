@@ -139,12 +139,17 @@ jobs:
             supabase/migrations/20261215200000_reserve_team_usernames.sql \
             supabase/migrations/20261215203000_add_team_login_rate_limit.sql \
             supabase/migrations/20261215210000_assign_existing_team_coordinators.sql \
-            supabase/migrations/20261215213000_assign_existing_candidate_account.sql
+            supabase/migrations/20261215213000_assign_existing_candidate_account.sql \
+            supabase/migrations/20261215215000_add_saksi_candidate_monitor_username_registry.sql \
+            supabase/migrations/20261215220000_fix_scoped_account_update.sql \
+            supabase/migrations/20261215221000_fix_scoped_account_tps_regex.sql
           do
             psql -v ON_ERROR_STOP=1 -f "$migration"
           done
       - name: Verify assignment, scope, audit, and username invariants
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/team-isolation-assertions.sql
+      - name: Verify Saksi and candidate monitor account rules
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/scoped-account-assertions.sql
 
   android-builds:
     runs-on: ubuntu-latest
