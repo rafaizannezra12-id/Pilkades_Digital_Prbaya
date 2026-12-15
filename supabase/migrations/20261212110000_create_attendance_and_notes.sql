@@ -45,7 +45,7 @@ begin
       add constraint pilkades_catatan_pemilih_status_check
       check (status in ('Menunggu Tinjauan', 'Diproses', 'Selesai', 'Ditolak')) not valid;
   end if;
-end
+end;
 $;
 
 alter table public.pilkades_catatan_pemilih
