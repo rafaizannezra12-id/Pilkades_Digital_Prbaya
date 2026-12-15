@@ -9820,8 +9820,40 @@ async function handlePageSave(pageKey, shouldClose){
       if (passVal && passVal.length < 8) { alert("Password minimal 8 karakter."); b.disabled = false; return; }
       const isCalonAccount = /calon|pemantau/i.test(peranVal);
       const item = { id: flt.editId || "", nama: nama, username: (isScopedAccount && !isLegacyTeam) ? "" : username, password: passVal, peran: peranVal, calon_id: calonId || null, tps_id: tpsId || null, mode: isMonitorAccount ? "pemantau-pemenangan" : (isSaksiAccount ? "saksi" : (isTeamPemenangan ? "team-pemenangan" : (isKppsAccount ? "kpps" : (isCalonAccount ? "calon" : "office")))), wilayah: wilVal, kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(), status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif" };
-      try { const savedResult = await akunCloud("save", { petugas: item }); await akunMuatDariServer(); const savedUsername = (savedResult.petugas && savedResult.petugas.username) || item.username || username; if (passVal) window.__ptgLastSavedCredential = { username: savedUsername, password: passVal }; flt.editId = null; window.__ptgEditPassword = ""; window.__ptgFormOpen = false; infoMsg = "Akun @" + savedUsername + " berhasil disimpan ke database." + (passVal ? " Password baru ditampilkan di bawah agar dapat disalin." : " Password tidak diubah; password sebelumnya tetap berlaku."); }
-      catch(err) { infoMsg = "Gagal menyimpan akun: " + err.message; }
+      b.textContent = "Menyimpan...";
+      try {
+        const savedResult = await akunCloud("save", { petugas: item });
+        const savedAccount = savedResult && savedResult.petugas;
+        const savedUsername = (savedAccount && savedAccount.username) || item.username || username;
+        // Respons sukses dari endpoint save adalah bukti penyimpanan. Perbarui daftar lokal
+        // segera; jangan menahan konfirmasi karena pemuatan ulang daftar/pilihan calon-TPS.
+        if (savedAccount) {
+          const currentRows = loadAcc();
+          const normalizedSaved = normalizeAcc(Object.assign({}, savedAccount, { password: "" }));
+          const savedIndex = currentRows.findIndex(function (a) { return String(a.id) === String(normalizedSaved.id); });
+          if (savedIndex >= 0) currentRows[savedIndex] = normalizedSaved;
+          else currentRows.push(normalizedSaved);
+          saveAcc(currentRows);
+          cloudLoaded = true;
+        }
+        if (passVal) window.__ptgLastSavedCredential = { username: savedUsername, password: passVal };
+        flt.editId = null;
+        window.__ptgEditPassword = "";
+        window.__ptgFormOpen = false;
+        infoMsg = "Akun @" + savedUsername + " berhasil disimpan ke database." +
+          (passVal ? " Password baru ditampilkan di bawah agar dapat disalin." : " Password tidak diubah; password sebelumnya tetap berlaku.");
+        drawKelolaAkun();
+        // Sinkronisasi ulang berjalan di belakang layar. Kegagalannya tidak boleh
+        // membatalkan atau menyamarkan hasil save yang sudah dikonfirmasi server.
+        akunMuatDariServer().then(function () {
+          if (isKelolaAkunSelected()) drawKelolaAkun();
+        }).catch(function (refreshError) {
+          console.warn("Penyegaran daftar akun setelah penyimpanan gagal:", refreshError);
+        });
+        return;
+      } catch(err) {
+        infoMsg = "Gagal menyimpan akun: " + err.message;
+      }
       drawKelolaAkun(); return;
     }
   }, false);
