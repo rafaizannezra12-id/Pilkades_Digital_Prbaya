@@ -173,7 +173,7 @@ Deno.serve(async (req: Request) => {
       const password = typeof a.password === "string" ? a.password : "";
       const peran = String(a.peran || "").trim();
       const normalizedRole = peran.toLowerCase().replace(/\s+/g, " ");
-      const allowedRoles = new Set(["admin pusat", "admin", "petugas kpps", "calon kepala desa", "pemantau", "tim pemenangan", "koordinator team pemenangan"]);
+      const allowedRoles = new Set(["admin pusat", "admin", "petugas kpps", "saksi", "calon kepala desa", "pemantau", "pemantau calon", "tim pemenangan", "koordinator team pemenangan"]);
       if (!allowedRoles.has(normalizedRole)) return reply({ error: "Peran akun tidak termasuk pilihan yang diizinkan." }, 400);
       const isTeam = normalizedRole === "tim pemenangan";
       const mode = String(a.mode || (/koordinator team pemenangan/i.test(peran) ? "pemantau-pemenangan" : (/petugas kpps/i.test(peran) ? "kpps" : (isTeam ? "team-pemenangan" : (/calon|pemantau/i.test(peran) ? "calon" : "office")))));
