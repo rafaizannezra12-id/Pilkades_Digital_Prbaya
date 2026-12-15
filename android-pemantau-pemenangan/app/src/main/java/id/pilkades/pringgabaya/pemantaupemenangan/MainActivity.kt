@@ -148,7 +148,7 @@ class MainActivity : Activity() {
     private fun login(message:String="") {
         val page=LinearLayout(this).apply { orientation=1; gravity=Gravity.CENTER; setPadding(dp(26),dp(24),dp(26),dp(24)); setBackgroundColor(BG) }
         page.addView(label("PILKADES DIGITAL",12f,BLUE,true)); page.addView(label("PEMANTAU PEMENANGAN",23f,NAVY,true))
-        page.addView(label("Login Admin Pusat, Calon Kepala Desa, atau Koordinator",12f,MUTED))
+        page.addView(label("Login Admin Pusat, Calon Kepala Desa, Pemantau Calon, atau Koordinator",12f,MUTED))
         val u=EditText(this).apply{hint="Username";setSingleLine();background=bg(Color.WHITE);setPadding(dp(14),dp(10),dp(14),dp(10))}
         val p=EditText(this).apply{
             hint="Password"
@@ -201,7 +201,7 @@ class MainActivity : Activity() {
     private fun requireMonitorRole(p:JSONObject) {
         val role=p.optString("peran").trim().lowercase(Locale.ROOT)
         val mode=p.optString("mode").trim().lowercase(Locale.ROOT)
-        if(!(role=="admin pusat" || role=="calon kepala desa" || role=="koordinator team pemenangan" || mode=="pemantau-pemenangan"))
+        if(!(role=="admin pusat" || role=="calon kepala desa" || role=="koordinator team pemenangan" || role=="pemantau calon" || mode=="pemantau-pemenangan"))
             throw Exception("Aplikasi ini khusus akun Pemantau Pemenangan.")
     }
     private fun verify(){io.execute{try{user=post(IDENTITY,JSONObject().put("action","me"),token).getJSONObject("petugas");user=post(DATA,JSONObject().put("action","session"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
