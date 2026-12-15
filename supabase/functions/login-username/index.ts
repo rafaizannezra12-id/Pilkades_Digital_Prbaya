@@ -267,8 +267,12 @@ Deno.serve(async (req: Request) => {
         const { data: currentAccount, error: currentAccountError } = await db.from("petugas")
           .select("id,username,peran").eq("id", id).maybeSingle();
         if (currentAccountError) return reply({ error: "Gagal memeriksa peran akun lama." }, 500);
+        const currentRole = String(currentAccount?.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
+        if (currentAccount && ["saksi", "pemantau calon", "koordinator team pemenangan"].includes(currentRole) && normalizedRole !== currentRole) {
+          return reply({ error: "Akun Saksi/Pemantau/Koordinator tidak dapat diubah menjadi jenis akun lain. Buat akun baru sesuai perannya." }, 409);
+        }
         if (currentAccount && (
-          String(currentAccount.peran || "").trim().toLowerCase() === "tim pemenangan" ||
+          currentRole === "tim pemenangan" ||
           ["team01","team02"].includes(String(currentAccount.username || "").toLowerCase())
         )) {
           return reply({ error: "Akun Team Pemenangan/legacy tidak dapat diubah menjadi peran lain. Buat akun baru sesuai penugasannya." }, 409);
