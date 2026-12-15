@@ -106,19 +106,6 @@ Deno.serve(async (req: Request) => {
     const canManageOperationalAccounts = role === "admin pusat" || role === "administrator panitia" || role === "admin panitia";
     if (!canManageOperationalAccounts) return reply({ error: "Hanya Administrator Panitia atau Admin Pusat yang boleh mengelola akun petugas." }, 403);
 
-    if (action === "reveal_password") {
-      const id = String(body?.id || "").trim();
-      if (!id) return reply({ error: "ID akun wajib diisi." }, 400);
-      const { data: password, error } = await db.rpc("ambil_password_petugas_terenkripsi", {
-        p_petugas_id: id,
-      });
-      if (error) {
-        console.error("Ambil password terenkripsi:", error.message);
-        return reply({ error: "Password akun gagal dibaca dari penyimpanan terenkripsi." }, 500);
-      }
-      return reply({ password: typeof password === "string" ? password : null });
-    }
-
     if (action === "team_options") {
       const { data: calonRows, error: calonError } = await db.from("pilkades_operational_data")
         .select("record_key,data").eq("dataset_key", "data_calon").eq("is_deleted", false);
@@ -178,7 +165,7 @@ Deno.serve(async (req: Request) => {
       const password = typeof a.password === "string" ? a.password : "";
       const peran = String(a.peran || "").trim();
       const normalizedRole = peran.toLowerCase().replace(/\s+/g, " ");
-      const allowedRoles = new Set(["admin pusat", "admin", "petugas kpps", "saksi", "calon kepala desa", "pemantau", "pemantau calon", "tim pemenangan", "koordinator team pemenangan"]);
+      const allowedRoles = new Set(["admin pusat", "admin", "administrator panitia", "admin panitia", "petugas kpps", "saksi", "calon kepala desa", "pemantau", "pemantau calon", "tim pemenangan", "koordinator team pemenangan"]);
       if (!allowedRoles.has(normalizedRole)) return reply({ error: "Peran akun tidak termasuk pilihan yang diizinkan." }, 400);
       const isTeam = normalizedRole === "tim pemenangan";
       const mode = String(a.mode || (/koordinator team pemenangan/i.test(peran) ? "pemantau-pemenangan" : (/petugas kpps/i.test(peran) ? "kpps" : (isTeam ? "team-pemenangan" : (/calon|pemantau/i.test(peran) ? "calon" : "office")))));
@@ -195,7 +182,7 @@ Deno.serve(async (req: Request) => {
           const calonId = String(a.calon_id || "").trim();
           const tpsId = String(a.tps_id || "").trim();
           if (!calonId || !tpsId || !password) return reply({ error: "Calon, TPS, dan password wajib dipilih untuk akun Team Pemenangan baru." }, 400);
-          if (password.length < 6) return reply({ error: "Password minimal 6 karakter." }, 400);
+          if (password.length < 8) return reply({ error: "Password minimal 6 karakter." }, 400);
           const { data: saved, error: createError } = await db.rpc("pilkades_admin_create_team_account", {
             p_actor_id: caller.id, p_nama: nama, p_calon_id: calonId, p_tps_id: tpsId,
             p_kontak: kontak, p_password: password, p_status: status
@@ -230,7 +217,7 @@ Deno.serve(async (req: Request) => {
         const calonId = String(a.calon_id || "").trim();
         const tpsId = String(a.tps_id || "").trim();
         if (!calonId || !tpsId) return reply({ error: "Calon dan TPS wajib dipilih." }, 400);
-        if (password && password.length < 6) return reply({ error: "Password minimal 6 karakter." }, 400);
+        if (password && password.length < 8) return reply({ error: "Password minimal 6 karakter." }, 400);
         const { data: saved, error: updateAssignmentError } = await db.rpc("pilkades_admin_update_team_assignment", {
           p_actor_id: caller.id, p_petugas_id: id, p_nama: nama, p_calon_id: calonId,
           p_tps_id: tpsId, p_kontak: kontak, p_password: password || null, p_status: status
@@ -252,8 +239,8 @@ Deno.serve(async (req: Request) => {
         if (!calonId || (scopedRoleKey === "saksi" && !tpsId)) {
           return reply({ error: scopedRoleKey === "saksi" ? "Calon dan TPS wajib dipilih untuk akun Saksi." : "Calon wajib dipilih untuk akun pemantau." }, 400);
         }
-        if (!id && (!password || password.length < 6)) return reply({ error: "Password minimal 6 karakter wajib diisi untuk akun baru." }, 400);
-        if (password && password.length < 6) return reply({ error: "Password minimal 6 karakter." }, 400);
+        if (!id && (!password || password.length < 8)) return reply({ error: "Password minimal 6 karakter wajib diisi untuk akun baru." }, 400);
+        if (password && password.length < 8) return reply({ error: "Password minimal 6 karakter." }, 400);
         const { data: saved, error: saveError } = await db.rpc("pilkades_admin_save_scoped_account", {
           p_actor_id: caller.id, p_petugas_id: id || null, p_nama: nama, p_role_key: scopedRoleKey,
           p_calon_id: calonId, p_tps_id: tpsId || null, p_kontak: kontak,
