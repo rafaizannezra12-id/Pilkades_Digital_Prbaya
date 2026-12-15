@@ -57,6 +57,7 @@ $password$;
 insert into public.petugas(id,nama,username,peran,mode,wilayah,status)
 values
   ('ADMIN-TEST','Admin Uji','admin-test','Admin Pusat','office','Kantor Panitia','Aktif'),
+  ('ADMIN-PANITIA-TEST','Administrator Panitia Uji','admin-panitia-test','Administrator Panitia','office','Kantor Panitia','Aktif'),
   ('COORD-01','Koordinator Calon 01','koord01','Koordinator Team Pemenangan','pemantau-pemenangan','Seluruh TPS','Aktif'),
   ('COORD-02','Koordinator Calon 02','koord02','Koordinator Team Pemenangan','pemantau-pemenangan','Seluruh TPS','Aktif'),
   ('CALON-01','Calon Kepala Desa 01','calon01','Calon Kepala Desa','calon','Seluruh TPS','Aktif');
