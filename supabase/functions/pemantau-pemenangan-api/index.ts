@@ -26,7 +26,7 @@ async function allRows(db:any,table:string,select:string,filters:(q:any)=>any= q
 async function loadScope(db:any,caller:any){
   const role=String(caller.peran||"").trim().toLowerCase().replace(/\s+/g," ");
   if(role==="admin pusat")return {admin:true,candidateIds:Object.keys(CANDIDATES),candidateId:null,role};
-  if(!["koordinator team pemenangan","calon kepala desa"].includes(role))throw new Error("monitor_role_required");
+  if(!["koordinator team pemenangan","calon kepala desa","pemantau calon"].includes(role))throw new Error("monitor_role_required");
   const {data,error}=await db.from("pilkades_petugas_penugasan_calon")
     .select("calon_id,tps_id,jenis_penugasan,status").eq("petugas_id",caller.id).eq("status","Aktif");
   if(error)throw error;
