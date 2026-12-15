@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Login TEST — Pilkades Digital Staging</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#eef3f9;color:#24364b;font:14px "Segoe UI",Arial,sans-serif}
+.card{width:min(100%,420px);background:#fff;border:1px solid #dce5f0;border-radius:18px;padding:28px;box-shadow:0 12px 36px #17345412}
+h1{margin:0 0 7px;font-size:22px;color:#17375d}.sub{color:#77879b;font-size:12px;line-height:1.6;margin-bottom:22px}
+label{display:block;font-size:12px;font-weight:700;margin:14px 0 6px}
+input{width:100%;padding:12px;border:1px solid #dce5f0;border-radius:9px;font:inherit;outline:none}
+input:focus{border-color:#3978e8;box-shadow:0 0 0 3px #3978e81c}
+button{width:100%;margin-top:20px;border:0;border-radius:9px;padding:13px;background:#2867c7;color:#fff;font-weight:800;font-size:13px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+#message{display:none;margin-top:14px;padding:11px;border-radius:8px;background:#fff0f1;color:#a52b36;font-size:12px;line-height:1.5}
+.tag{display:inline-block;margin-bottom:14px;padding:5px 8px;border-radius:20px;background:#e8f6ef;color:#20724f;font-size:10px;font-weight:800;letter-spacing:.5px}
+footer{margin-top:18px;color:#8b99aa;font-size:10px;text-align:center}
+</style>
+</head>
+<body>
+<main class="card">
+<div class="tag">LINGKUNGAN UJI · SUPABASE STAGING</div>
+<h1>Pilkades Digital TEST</h1>
+<div class="sub">Masuk ke aplikasi pengujian. Halaman ini menggunakan Supabase STAGING dan tidak memakai akun produksi.</div>
+<form id="loginForm">
+<label for="username">Username</label>
+<input id="username" name="username" autocomplete="username" required>
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+<button id="submit" type="submit">MASUK KE DASHBOARD TEST</button>
+<div id="message" role="alert"></div>
+</form>
+<footer>SI-PILKADES PRINGGABAYA · TEST ONLY</footer>
+</main>
+<script>
+const SUPABASE_URL = "https://wbrpesdzlyfooblmubdn.supabase.co";
+const SUPABASE_KEY = "sb_publishable_kIniJFu7UWBgnfQ3MTX20A_RqKiewbf";
+const APP_URL = "Template_Pilkades_QuickCount_DPT_Stats_Compact_TotalPemilih_RESTORED_V13_TEST.html";
+const form = document.getElementById("loginForm");
+const button = document.getElementById("submit");
+const message = document.getElementById("message");
+form.addEventListener("submit", async function(event) {
+  event.preventDefault();
+  button.disabled = true;
+  button.textContent = "MEMERIKSA AKUN…";
+  message.style.display = "none";
+  try {
+    const response = await fetch(SUPABASE_URL + "/functions/v1/login-username", {
+      method: "POST",
+      headers: {"Content-Type":"application/json","apikey":SUPABASE_KEY},
+      body: JSON.stringify({
+        action:"login",
+        username:document.getElementById("username").value.trim(),
+        password:document.getElementById("password").value
+      }),
+      cache:"no-store"
+    });
+    const result = await response.json();
+    if (!response.ok || !result.token || !result.petugas) {
+      throw new Error(result.error || "Login gagal. Periksa username dan password.");
+    }
+    sessionStorage.setItem("pilkades_session_token", result.token);
+    sessionStorage.setItem("pilkades_petugas_session_v1", result.token);
+    sessionStorage.removeItem("pilkades_last_page");
+    window.location.replace(new URL(APP_URL, window.location.href).href);
+  } catch (error) {
+    message.textContent = error && error.message ? error.message : "Koneksi ke Supabase staging gagal.";
+    message.style.display = "block";
+    button.disabled = false;
+    button.textContent = "MASUK KE DASHBOARD TEST";
+  }
+});
+</script>
+</body>
+</html>
