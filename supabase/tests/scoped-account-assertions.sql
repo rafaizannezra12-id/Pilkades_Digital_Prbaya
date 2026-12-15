@@ -69,5 +69,18 @@ begin
   if sqlerrm='candidate_reassignment_requires_new_account' then v_failed:=true; else raise; end if;
  end;
  if not v_failed then raise exception 'legacy coordinator candidate mapping must remain fixed'; end if;
+ v_result:=public.pilkades_admin_save_scoped_account(
+  'ADMIN-PANITIA-TEST',null,'Saksi Nonaktif','saksi',v_calon_1,'TPS-002','', 'password-uji','Nonaktif'
+ );
+ if v_result->>'username'<>'saksi01-2' or v_result->>'status'<>'Nonaktif' then
+  raise exception 'akun Saksi nonaktif tidak tersimpan dengan benar: %',v_result;
+ end if;
+ if not exists(select 1 from public.pilkades_petugas_penugasan_calon where petugas_id=v_result->>'id' and status='Nonaktif' and jenis_penugasan='saksi') then
+  raise exception 'assignment akun Saksi nonaktif tidak tersimpan';
+ end if;
+ v_result:=public.pilkades_admin_save_scoped_account(
+  'ADMIN-PANITIA-TEST',v_result->>'id','Saksi Nonaktif','saksi',v_calon_1,'TPS-002','',null,'Aktif'
+ );
+ if v_result->>'status'<>'Aktif' then raise exception 'reaktivasi akun Saksi gagal'; end if;
 end;
 $test$;
