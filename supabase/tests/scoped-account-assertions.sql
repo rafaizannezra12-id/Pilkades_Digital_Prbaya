@@ -37,7 +37,8 @@ begin
  end;
  if not v_failed then raise exception 'batas lima Pemantau Calon tidak ditegakkan'; end if;
 
- for i in 1..5 loop
+ -- koord01 legacy account already occupies one of the five candidate slots.
+ for i in 1..4 loop
   v_result:=public.pilkades_admin_save_scoped_account(
    'ADMIN-PANITIA-TEST',null,'Koordinator Team '||i,'koordinator_team_pemenangan',v_calon_1,null,'','password-uji','Aktif'
   );
