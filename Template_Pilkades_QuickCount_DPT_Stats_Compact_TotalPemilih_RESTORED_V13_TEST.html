@@ -9759,7 +9759,9 @@ async function handlePageSave(pageKey, shouldClose){
       }
       return;
     }
-    if (act === "copycredential") { const saved = window.__ptgLastSavedCredential; if (saved) { const textValue = "Username: " + saved.username + "\\nPassword: " + saved.password; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(textValue).then(function(){ infoMsg = "Kredensial berhasil disalin."; drawKelolaAkun(); }).catch(function(){ alert(textValue); }); else alert(textValue); } return; }\n    if (act === "dismisscredential") { window.__ptgLastSavedCredential = null; drawKelolaAkun(); return; }\n    if (act === "togglepass") {
+    if (act === "copycredential") { const saved = window.__ptgLastSavedCredential; if (saved) { const textValue = "Username: " + saved.username + "\\nPassword: " + saved.password; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(textValue).then(function(){ infoMsg = "Kredensial berhasil disalin."; drawKelolaAkun(); }).catch(function(){ alert(textValue); }); else alert(textValue); } return; }
+    if (act === "dismisscredential") { window.__ptgLastSavedCredential = null; drawKelolaAkun(); return; }
+    if (act === "togglepass") {
       const input = document.getElementById("fPass");
       if (input) input.type = input.type === "password" ? "text" : "password";
       return;
