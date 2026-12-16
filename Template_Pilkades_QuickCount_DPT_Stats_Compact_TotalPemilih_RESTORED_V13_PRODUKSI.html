@@ -9434,6 +9434,8 @@ async function handlePageSave(pageKey, shouldClose){
   let infoMsg = "";
   let cloudLoaded = false;
   let cloudLoading = false;
+  let teamOptions = null;
+  let teamOptionsLoading = false;
   function normalizeAcc(a, idx) {
     const peran = a.peran || ((a.mode === "kpps") ? "Ketua KPPS" : "Administrator Panitia");
     const isTeamPemenangan = String(a.mode || "").toLowerCase() === "team-pemenangan" || /tim pemenangan/i.test(peran);
@@ -9446,7 +9448,9 @@ async function handlePageSave(pageKey, shouldClose){
       mode: isTeamPemenangan ? "team-pemenangan" : (isTps ? "kpps" : "office"),
       wilayah: String(a.wilayah || (isTps ? "TPS 001" : "Admin")).trim(),
       kontak: String(a.kontak || "").trim(),
-      status: (a.status === "Nonaktif") ? "Nonaktif" : "Aktif"
+      status: (a.status === "Nonaktif") ? "Nonaktif" : "Aktif",
+      calon_id: String(a.calon_id || ""),
+      tps_id: String(a.tps_id || "")
     };
   }
   function loadAcc() {
@@ -9488,6 +9492,12 @@ async function handlePageSave(pageKey, shouldClose){
     saveAcc(normalized);
     cloudLoaded = true;
     return normalized;
+  }
+  async function akunMuatPilihanTeam() {
+    if (teamOptions || teamOptionsLoading) return teamOptions;
+    teamOptionsLoading = true;
+    try { teamOptions = await akunCloud("team_options"); return teamOptions; }
+    finally { teamOptionsLoading = false; }
   }
   function closeLoginOverlay(form) {
     let cur = form;
@@ -9637,8 +9647,11 @@ async function handlePageSave(pageKey, shouldClose){
       const tpsCnt = list.filter(function (a) { return /^TPS\b/i.test(a.wilayah) || a.mode === "kpps"; }).length;
       const nonaktifCnt = list.length - aktifCnt;
       const ed = flt.editId ? (list.find(function (a) { return a.id === flt.editId; }) || null) : null;
+      if (ed && /tim pemenangan/i.test(ed.peran) && !teamOptions && !teamOptionsLoading) akunMuatPilihanTeam().then(function(){ drawKelolaAkun(); }).catch(function(err){ infoMsg = "Gagal memuat pilihan calon/TPS: " + err.message; drawKelolaAkun(); });
       const peranList = ["Admin Pusat","Admin","Petugas KPPS","Calon Kepala Desa","Pemantau","Tim Pemenangan","Koordinator Team Pemenangan"];
       const daftarTpsAkun = monitoringDaftarTps();
+      const pilihanCalonTeam = teamOptions && Array.isArray(teamOptions.calon) ? teamOptions.calon : [];
+      const pilihanTpsTeam = teamOptions && Array.isArray(teamOptions.tps) ? teamOptions.tps : [];
       const bodyRows = rows.length ? rows.map(function (a, i) {
         const stStyle = a.status === "Aktif" ? "background:#dcfce7;color:#166534;border:1px solid #86efac;" : "background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;";
         return "<tr>" +
@@ -9658,10 +9671,12 @@ async function handlePageSave(pageKey, shouldClose){
         "<div style=\x27background:#fff;border:1px solid #93c5fd;border-radius:10px;padding:16px;margin-bottom:14px;\x27>" +
           "<div style=\x27font-weight:700;font-size:15px;color:#0f172a;margin-bottom:10px;\x27>" + (ed ? "Atur Akun Login (" + esc(ed.nama) + " · " + esc(ed.id) + ")" : "Tambah Akun Petugas") + "</div>" +
           "<div style=\x27display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;\x27>" +
-            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Nama Lengkap *</label><input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
-            "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Username Login *</label><input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
+            "<div> id=\x27fUserWrap\x27<label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Nama Lengkap *</label><input id=\x27fNama\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.nama : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
+            "<div id=\x27fUserWrap\x27><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Username Login *</label><input id=\x27fUser\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.username : "") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Password Login " + (ed ? "(password tersimpan; kosongkan jika tidak diubah)" : "*") + "</label><div style=\x27display:flex;gap:6px;\x27><input id=\x27fPass\x27 type=\x27password\x27 value=\x27" + esc(ed ? (window.__ptgEditPassword || "") : "") + "\x27 placeholder=\x27" + (ed ? "Password akun" : "6 karakter") + "\x27 style=\x27flex:1;min-width:0;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;\x27><button type=\x27button\x27 data-ptg=\x27togglepass\x27 style=\x27padding:7px 9px;border:1px solid #cbd5e1;background:#fff;border-radius:7px;cursor:pointer;white-space:nowrap;\x27 title=\x27Lihat atau sembunyikan password\x27>◉</button><button type=\x27button\x27 data-ptg=\x27generate\x27 style=\x27padding:7px 9px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:7px;cursor:pointer;white-space:nowrap;\x27>Generate Password</button></div></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Peran / Hak Akses</label><select id=\x27fPeran\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27>" + peranList.map(function (p) { return "<option value=\x27" + esc(p) + "\x27" + ((ed && ed.peran === p) || (!ed && p === "Admin") ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + (ed && !peranList.includes(ed.peran) ? "<option value=\x27" + esc(ed.peran) + "\x27 selected>" + esc(ed.peran) + "</option>" : "") + "</select></div>" +
+            "<div id=\x27fTeamCalonWrap\x27 style=\x27display:" + (ed && /tim pemenangan/i.test(ed.peran) ? "block" : "none") + ";\x27><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Calon Penugasan *</label><select id=\x27fTeamCalon\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27\x27>Pilih calon</option>" + pilihanCalonTeam.map(function(x){return "<option value=\x27"+esc(x.id)+"\x27"+((ed&&ed.calon_id===x.id)?" selected":"")+">Calon "+esc(x.kode)+" · "+esc(x.nama)+"</option>";}).join("") + "</select></div>" +
+            "<div id=\x27fTeamTpsWrap\x27 style=\x27display:" + (ed && /tim pemenangan/i.test(ed.peran) ? "block" : "none") + ";\x27><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>TPS Penugasan *</label><select id=\x27fTeamTps\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;\x27><option value=\x27\x27>Pilih TPS</option>" + pilihanTpsTeam.map(function(x){return "<option value=\x27"+esc(x.id)+"\x27"+((ed&&ed.tps_id===x.id)?" selected":"")+">"+esc(x.label)+"</option>";}).join("") + "</select></div>" +
             "<div><label style=\x27display:block;font-size:11px;font-weight:600;color:#475569;margin-bottom:3px;\x27>Penugasan Wilayah / TPS</label>" +
             "<input id=\x27fWil\x27 type=\x27text\x27 value=\x27" + esc(ed ? ed.wilayah : "TPS 001") + "\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;display:" + (ed && (ed.mode === "kpps" || (/kpps|quick count|tim pemenangan/i.test(ed.peran) && !/koordinator/i.test(ed.peran))) ? "none" : "block") + ";\x27>" +
             "<select id=\x27fWilTps\x27 style=\x27width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;display:" + (ed && (ed.mode === "kpps" || (/kpps|quick count|tim pemenangan/i.test(ed.peran) && !/koordinator/i.test(ed.peran))) ? "block" : "none") + ";\x27>" +
@@ -9782,7 +9797,8 @@ async function handlePageSave(pageKey, shouldClose){
       b.disabled = true;
       const nama = (((document.getElementById("fNama") && document.getElementById("fNama").value) || "")).trim();
       const username = (((document.getElementById("fUser") && document.getElementById("fUser").value) || "")).trim();
-      if (!nama || !username) { alert("Nama lengkap dan username login wajib diisi."); b.disabled = false; return; }
+      const isTeamRole = /tim pemenangan/i.test((document.getElementById("fPeran") && document.getElementById("fPeran").value) || "");
+      if (!nama || (!isTeamRole && !username)) { alert(isTeamRole ? "Nama lengkap wajib diisi." : "Nama lengkap dan username login wajib diisi."); b.disabled = false; return; }
       const oldItem = flt.editId ? list.find(function (a) { return a.id === flt.editId; }) : null;
       const passVal = (((document.getElementById("fPass") && document.getElementById("fPass").value) || "")).trim();
       const peranVal = (document.getElementById("fPeran") && document.getElementById("fPeran").value) || "Admin";
@@ -9793,10 +9809,13 @@ async function handlePageSave(pageKey, shouldClose){
       const wilVal = isMonitorAccount ? "Seluruh TPS" : (isTpsAssignment ? (((document.getElementById("fWilTps") && document.getElementById("fWilTps").value) || "")).trim() : (((document.getElementById("fWil") && document.getElementById("fWil").value) || "TPS 001")).trim());
       if (isTpsAssignment && !wilVal) { alert("Pilih TPS penugasan akun."); b.disabled = false; return; }
       if (!oldItem && !passVal) { alert("Password wajib diisi untuk akun baru."); b.disabled = false; return; }
-      if (passVal && passVal.length < 6) { alert("Password minimal 6 karakter."); b.disabled = false; return; }
+      if (passVal && passVal.length < (isTeamPemenangan ? 8 : 6)) { alert(isTeamPemenangan ? "Password akun Team Pemenangan minimal 8 karakter." : "Password minimal 6 karakter."); b.disabled = false; return; }
+      const calonIdTeam = isTeamPemenangan ? (((document.getElementById("fTeamCalon") && document.getElementById("fTeamCalon").value) || "")).trim() : "";
+      const tpsIdTeam = isTeamPemenangan ? (((document.getElementById("fTeamTps") && document.getElementById("fTeamTps").value) || "")).trim() : "";
+      if (isTeamPemenangan && (!calonIdTeam || !tpsIdTeam || (!oldItem && !passVal))) { alert("Pilih calon, TPS, dan isi password minimal 8 karakter untuk akun Team Pemenangan baru."); b.disabled = false; return; }
       const isCalonAccount = /calon|pemantau/i.test(peranVal);
-      const item = { id: flt.editId || "", nama: nama, username: username, password: passVal, peran: peranVal, mode: isMonitorAccount ? "pemantau-pemenangan" : (isTeamPemenangan ? "team-pemenangan" : (isKppsAccount ? "kpps" : (isCalonAccount ? "calon" : "office")) ), wilayah: wilVal, kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(), status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif" };
-      try { await akunCloud("save", { petugas: item }); await akunMuatDariServer(); flt.editId = null; window.__ptgEditPassword = ""; window.__ptgFormOpen = false; infoMsg = "Akun @" + item.username + " berhasil disimpan ke database dengan mode " + item.mode.toUpperCase() + "."; }
+      const item = { id: flt.editId || "", nama: nama, username: isTeamPemenangan ? "" : username, password: passVal, calon_id: calonIdTeam, tps_id: tpsIdTeam, peran: peranVal, mode: isMonitorAccount ? "pemantau-pemenangan" : (isTeamPemenangan ? "team-pemenangan" : (isKppsAccount ? "kpps" : (isCalonAccount ? "calon" : "office")) ), wilayah: wilVal, kontak: (((document.getElementById("fHp") && document.getElementById("fHp").value) || "")).trim(), status: (document.getElementById("fSt") && document.getElementById("fSt").value) || "Aktif" };
+      try { const hasilSimpan = await akunCloud("save", { petugas: item }); await akunMuatDariServer(); flt.editId = null; window.__ptgEditPassword = ""; window.__ptgFormOpen = false; const usernameTersimpan = hasilSimpan && hasilSimpan.petugas ? hasilSimpan.petugas.username : item.username; infoMsg = "Akun @" + usernameTersimpan + " berhasil disimpan ke database dengan mode " + item.mode.toUpperCase() + "."; }
       catch(err) { infoMsg = "Gagal menyimpan akun: " + err.message; }
       drawKelolaAkun(); return;
     }
@@ -9804,7 +9823,15 @@ async function handlePageSave(pageKey, shouldClose){
   document.addEventListener("change", function (ev) {
     if (!ev.target || ev.target.id !== "fPeran") return;
     const isMonitor = /koordinator team pemenangan/i.test(ev.target.value);
+    const isTeam = /tim pemenangan/i.test(ev.target.value) && !isMonitor;
     const isKpps = !isMonitor && /kpps|quick count|tim pemenangan/i.test(ev.target.value);
+    const userWrap = document.getElementById("fUserWrap");
+    if (userWrap) userWrap.style.display = isTeam ? "none" : "block";
+    const calonWrap = document.getElementById("fTeamCalonWrap");
+    const teamTpsWrap = document.getElementById("fTeamTpsWrap");
+    if (calonWrap) calonWrap.style.display = isTeam ? "block" : "none";
+    if (teamTpsWrap) teamTpsWrap.style.display = isTeam ? "block" : "none";
+    if (isTeam && !teamOptions && !teamOptionsLoading) akunMuatPilihanTeam().then(function(opts){ const calonEl=document.getElementById("fTeamCalon"); const tpsEl=document.getElementById("fTeamTps"); if(calonEl) calonEl.innerHTML="<option value=\"\">Pilih calon</option>"+(opts.calon||[]).map(function(x){return "<option value=\""+esc(x.id)+"\">Calon "+esc(x.kode)+" · "+esc(x.nama)+"</option>";}).join(""); if(tpsEl) tpsEl.innerHTML="<option value=\"\">Pilih TPS</option>"+(opts.tps||[]).map(function(x){return "<option value=\""+esc(x.id)+"\">"+esc(x.label)+"</option>";}).join(""); }).catch(function(err){ infoMsg = "Gagal memuat pilihan calon/TPS: " + err.message; });
     const wilInput = document.getElementById("fWil");
     const wilSelect = document.getElementById("fWilTps");
     if (wilInput) wilInput.style.display = isKpps ? "none" : "block";
