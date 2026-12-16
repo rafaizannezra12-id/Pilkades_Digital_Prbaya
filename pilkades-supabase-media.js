@@ -1,8 +1,8 @@
 (function(w){
   "use strict";
   if(w.PilkadesSupabaseMedia)return;
-  const endpoint="https://wbrpesdzlyfooblmubdn.supabase.co/functions/v1/pilkades-media-storage";
-  const key="sb_publishable_kIniJFu7UWBgnfQ3MTX20A_RqKiewbf";
+  const endpoint="https://ynvxmbxkxqsrwtnrdyhp.supabase.co/functions/v1/pilkades-media-storage";
+  const key="sb_publishable_08YHRSUcnnksORSL-mluzw_MfAtrxJE";
   async function request(operation,path,body,mime){
     const token=sessionStorage.getItem("pilkades_session_token")||"";
     if(!token)throw new Error("Sesi petugas tidak tersedia.");
