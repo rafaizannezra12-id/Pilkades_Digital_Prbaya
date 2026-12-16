@@ -290,10 +290,22 @@ Deno.serve(async (req: Request) => {
           return reply({ error: "Akun Team Pemenangan/legacy tidak dapat diubah menjadi peran lain. Buat akun baru sesuai penugasannya." }, 409);
         }
       }
-      const { data: duplicate, error: duplicateError } = await db.from("petugas")
-        .select("id").ilike("username", username).maybeSingle();
-      if (duplicateError) return reply({ error: "Gagal memeriksa username." }, 500);
-      if (duplicate && duplicate.id !== id) return reply({ error: "Username sudah digunakan." }, 409);
+      // Username disimpan dalam huruf kecil. Gunakan exact equality, bukan ILIKE:
+      // ILIKE memperlakukan "_" dan "%" sebagai wildcard sehingga bisa menolak
+      // username berbeda yang kebetulan cocok dengan pola.
+      let duplicateQuery = db.from("petugas")
+        .select("id,nama,username")
+        .eq("username", username);
+      if (id) duplicateQuery = duplicateQuery.neq("id", id);
+      const { data: duplicate, error: duplicateError } = await duplicateQuery.limit(1).maybeSingle();
+      if (duplicateError) {
+        console.error("Username duplicate check:", duplicateError.message);
+        return reply({ error: "Gagal memeriksa username." }, 500);
+      }
+      if (duplicate) return reply({
+        error: "Username sudah digunakan oleh akun " + String(duplicate.nama || duplicate.username || "lain") + ". Gunakan username berbeda.",
+        duplicate_id: duplicate.id
+      }, 409);
       const record = { nama, username, peran, mode, wilayah, kontak, status, diperbarui_pada: new Date().toISOString() };
       let saved;
       if (id) {
