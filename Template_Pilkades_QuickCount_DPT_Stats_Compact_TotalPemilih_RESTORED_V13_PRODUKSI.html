@@ -9647,6 +9647,7 @@ async function handlePageSave(pageKey, shouldClose){
       const tpsCnt = list.filter(function (a) { return /^TPS\b/i.test(a.wilayah) || a.mode === "kpps"; }).length;
       const nonaktifCnt = list.length - aktifCnt;
       const ed = flt.editId ? (list.find(function (a) { return a.id === flt.editId; }) || null) : null;
+      if (ed && /tim pemenangan/i.test(ed.peran) && !teamOptions && !teamOptionsLoading) akunMuatPilihanTeam().then(function(){ drawKelolaAkun(); }).catch(function(err){ infoMsg = "Gagal memuat pilihan calon/TPS: " + err.message; drawKelolaAkun(); });
       const peranList = ["Admin Pusat","Admin","Petugas KPPS","Calon Kepala Desa","Pemantau","Tim Pemenangan","Koordinator Team Pemenangan"];
       const daftarTpsAkun = monitoringDaftarTps();
       const pilihanCalonTeam = teamOptions && Array.isArray(teamOptions.calon) ? teamOptions.calon : [];
@@ -9824,6 +9825,8 @@ async function handlePageSave(pageKey, shouldClose){
     const isMonitor = /koordinator team pemenangan/i.test(ev.target.value);
     const isTeam = /tim pemenangan/i.test(ev.target.value) && !isMonitor;
     const isKpps = !isMonitor && /kpps|quick count|tim pemenangan/i.test(ev.target.value);
+    const userWrap = document.getElementById("fUserWrap");
+    if (userWrap) userWrap.style.display = isTeam ? "none" : "block";
     const calonWrap = document.getElementById("fTeamCalonWrap");
     const teamTpsWrap = document.getElementById("fTeamTpsWrap");
     if (calonWrap) calonWrap.style.display = isTeam ? "block" : "none";
