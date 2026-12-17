@@ -251,6 +251,16 @@ Deno.serve(async (req: Request) => {
 
       }
 
+      if (id && normalizedRole === "koordinator team pemenangan") {
+        const { data: previousAccount, error: previousAccountError } = await db.from("petugas")
+          .select("peran").eq("id", id).maybeSingle();
+        if (previousAccountError) return reply({ error: "Gagal memeriksa jenis akun sebelumnya." }, 500);
+        const previousRole = String(previousAccount?.peran || "").trim().toLowerCase().replace(/\\s+/g, " ");
+        if (previousRole === "tim pemenangan") {
+          return reply({ error: "Akun Team Pemenangan tidak dapat diubah menjadi Koordinator. Buat akun Koordinator baru agar username menggunakan pola koord." }, 409);
+        }
+      }
+
       const scopedRoleKey = normalizedRole === "saksi" ? "saksi" :
         normalizedRole === "pemantau calon" ? "pemantau_calon" :
         normalizedRole === "koordinator team pemenangan" ? "koordinator_team_pemenangan" : "";
