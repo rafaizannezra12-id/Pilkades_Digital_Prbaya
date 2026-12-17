@@ -9694,7 +9694,7 @@ async function handlePageSave(pageKey, shouldClose){
       const bannerHtml = infoMsg ? ("<div style=\x27background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;\x27>" + esc(infoMsg) + "</div>") : "";
       c.innerHTML = "<div data-akun-v17=\x271\x27 style=\x27padding:4px 0 20px;\x27>" +
         "<div style=\x27display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;\x27>" +
-          "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun Panitia, KPPS, dan Calon Kepala Desa. Admin Pusat dapat menetapkan atau mengganti password login.</div></div>" +
+          "<div><div style=\x27font-size:18px;font-weight:700;color:#0f172a;\x27>Kelola Akun Petugas</div><div style=\x27font-size:13px;color:#64748b;\x27>Manajemen akun Panitia, KPPS, Calon, Team Pemenangan, dan Koordinator. Admin Pusat dapat menetapkan atau mengganti password login.</div></div>" +
           "<button type=\x27button\x27 data-ptg=\x27add\x27 style=\x27padding:8px 14px;border:none;background:#2563eb;color:#fff;font-weight:600;border-radius:8px;cursor:pointer;\x27>+ Tambah Akun Petugas</button>" +
         "</div>" +
         bannerHtml +
@@ -9810,7 +9810,7 @@ async function handlePageSave(pageKey, shouldClose){
       const wilVal = isMonitorAccount ? "Seluruh TPS" : (isTpsAssignment ? (((document.getElementById("fWilTps") && document.getElementById("fWilTps").value) || "")).trim() : (((document.getElementById("fWil") && document.getElementById("fWil").value) || "TPS 001")).trim());
       if (isTpsAssignment && !wilVal) { alert("Pilih TPS penugasan akun."); b.disabled = false; return; }
       if (!oldItem && !passVal) { alert("Password wajib diisi untuk akun baru."); b.disabled = false; return; }
-      if (passVal && passVal.length < (isTeamPemenangan ? 8 : 6)) { alert(isTeamPemenangan ? "Password akun Team Pemenangan minimal 8 karakter." : "Password minimal 6 karakter."); b.disabled = false; return; }
+      if (passVal && passVal.length < ((isTeamPemenangan || isMonitorAccount) ? 8 : 6)) { alert((isTeamPemenangan || isMonitorAccount) ? "Password akun Team/Koordinator minimal 8 karakter." : "Password minimal 6 karakter."); b.disabled = false; return; }
       const calonIdTeam = (isTeamPemenangan || isMonitorAccount) ? (((document.getElementById("fTeamCalon") && document.getElementById("fTeamCalon").value) || "")).trim() : "";
       const tpsIdTeam = isTeamPemenangan ? (((document.getElementById("fTeamTps") && document.getElementById("fTeamTps").value) || "")).trim() : "";
       if (isTeamPemenangan && (!calonIdTeam || !tpsIdTeam || (!oldItem && !passVal))) { alert("Pilih calon, TPS, dan isi password minimal 8 karakter untuk akun Team Pemenangan baru."); b.disabled = false; return; }
