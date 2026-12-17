@@ -193,7 +193,8 @@ Deno.serve(async (req: Request) => {
       const kontak = String(a.kontak || "").trim();
       const status = a.status === "Nonaktif" ? "Nonaktif" : "Aktif";
       if (!nama || !peran) return reply({ error: "Nama dan peran wajib diisi." }, 400);
-      if (!isTeam && (!requestedUsername || !/^[a-z0-9._-]{3,40}$/.test(requestedUsername))) {
+      const isGeneratedScopedRole = ["saksi", "pemantau calon", "koordinator team pemenangan"].includes(normalizedRole);
+      if (!isTeam && !isGeneratedScopedRole && (!requestedUsername || !/^[a-z0-9._-]{3,40}$/.test(requestedUsername))) {
         return reply({ error: "Username harus 3-40 karakter." }, 400);
       }
 
