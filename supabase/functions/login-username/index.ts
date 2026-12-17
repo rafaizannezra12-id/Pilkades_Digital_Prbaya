@@ -364,10 +364,6 @@ Deno.serve(async (req: Request) => {
       const { data: target, error: targetError } = await db.from("petugas")
         .select("id,username,peran").eq("id", id).maybeSingle();
       if (targetError || !target) return reply({ error: "Akun petugas tidak ditemukan." }, 404);
-      const targetRole = String(target.peran || "").trim().toLowerCase().replace(/\\s+/g, " ");
-      if (targetRole === "tim pemenangan" && ["team01", "team02"].includes(String(target.username || "").toLowerCase())) {
-        return reply({ error: "Akun legacy Team Pemenangan dipertahankan dan tidak dapat dihapus." }, 409);
-      }
       await db.from("pilkades_petugas_penugasan_calon").update({
         status: "Nonaktif", berakhir_pada: new Date().toISOString()
       }).eq("petugas_id", id).eq("status", "Aktif");
