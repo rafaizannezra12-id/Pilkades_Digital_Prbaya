@@ -9437,6 +9437,7 @@ async function handlePageSave(pageKey, shouldClose){
   let teamOptions = null;
   let teamOptionsLoading = false;
   let teamOptionsPromise = null;
+  let teamOptionsLoadFailed = false;
   function normalizeAcc(a, idx) {
     const peran = a.peran || ((a.mode === "kpps") ? "Ketua KPPS" : "Administrator Panitia");
     const isTeamPemenangan = String(a.mode || "").toLowerCase() === "team-pemenangan" || /tim pemenangan/i.test(peran);
@@ -9494,13 +9495,22 @@ async function handlePageSave(pageKey, shouldClose){
     cloudLoaded = true;
     return normalized;
   }
-  function akunMuatPilihanTeam() {
-    if (teamOptions) return Promise.resolve(teamOptions);
+  function akunMuatPilihanTeam(forceReload) {
+    if (!forceReload && teamOptions && Array.isArray(teamOptions.calon) && teamOptions.calon.length > 0) return Promise.resolve(teamOptions);
+    if (!forceReload && teamOptionsLoadFailed) return Promise.resolve(teamOptions || { calon: [], tps: [] });
     if (teamOptionsPromise) return teamOptionsPromise;
     teamOptionsLoading = true;
+    teamOptionsLoadFailed = false;
     teamOptionsPromise = akunCloud("team_options").then(function(opts) {
-      teamOptions = { calon: Array.isArray(opts && opts.calon) ? opts.calon : [], tps: Array.isArray(opts && opts.tps) ? opts.tps : [] };
+      const calon = Array.isArray(opts && opts.calon) ? opts.calon : [];
+      const tps = Array.isArray(opts && opts.tps) ? opts.tps : [];
+      if (!calon.length) throw new Error("Server tidak mengirim daftar calon. Coba muat ulang pilihan calon.");
+      teamOptions = { calon: calon, tps: tps };
       return teamOptions;
+    }).catch(function(err) {
+      teamOptions = null;
+      teamOptionsLoadFailed = true;
+      throw err;
     }).finally(function() { teamOptionsLoading = false; teamOptionsPromise = null; });
     return teamOptionsPromise;
   }
@@ -9652,7 +9662,7 @@ async function handlePageSave(pageKey, shouldClose){
       const tpsCnt = list.filter(function (a) { return /^TPS\b/i.test(a.wilayah) || a.mode === "kpps"; }).length;
       const nonaktifCnt = list.length - aktifCnt;
       const ed = flt.editId ? (list.find(function (a) { return a.id === flt.editId; }) || null) : null;
-      if (ed && /(tim pemenangan|koordinator team pemenangan)/i.test(ed.peran) && !teamOptions && !teamOptionsLoading) akunMuatPilihanTeam().then(function(){ drawKelolaAkun(); }).catch(function(err){ infoMsg = "Gagal memuat pilihan calon/TPS: " + err.message; drawKelolaAkun(); });
+      if (ed && /(tim pemenangan|koordinator team pemenangan)/i.test(ed.peran) && (!teamOptions || !Array.isArray(teamOptions.calon) || !teamOptions.calon.length) && !teamOptionsLoading && !teamOptionsLoadFailed) akunMuatPilihanTeam().then(function(){ drawKelolaAkun(); }).catch(function(err){ infoMsg = "Gagal memuat pilihan calon/TPS: " + err.message; drawKelolaAkun(); });
       const peranList = ["Admin Pusat","Admin","Petugas KPPS","Calon Kepala Desa","Pemantau","Tim Pemenangan","Koordinator Team Pemenangan"];
       const daftarTpsAkun = monitoringDaftarTps();
       const pilihanCalonTeam = teamOptions && Array.isArray(teamOptions.calon) ? teamOptions.calon : [];
@@ -9766,6 +9776,7 @@ async function handlePageSave(pageKey, shouldClose){
     if (act === "cancel") { flt.editId = null; window.__ptgEditPassword = ""; window.__ptgFormOpen = false; drawKelolaAkun(); return; }
     if (act === "edit") {
       flt.editId = id; window.__ptgFormOpen = true;
+      teamOptionsLoadFailed = false;
       window.__ptgEditPassword = "";
       const target = list.find(function (a) { return a.id === id; });
       infoMsg = target ? ("Mengambil password tersimpan untuk akun @" + target.username + "…") : ("Mengedit akun " + id);
@@ -9838,7 +9849,7 @@ async function handlePageSave(pageKey, shouldClose){
     const teamTpsWrap = document.getElementById("fTeamTpsWrap");
     if (calonWrap) calonWrap.style.display = (isTeam || isMonitor) ? "block" : "none";
     if (teamTpsWrap) teamTpsWrap.style.display = isTeam ? "block" : "none";
-    if (isTeam || isMonitor) akunMuatPilihanTeam().then(function(opts){ const calonEl=document.getElementById("fTeamCalon"); const tpsEl=document.getElementById("fTeamTps"); if(calonEl){ const selected=calonEl.value; calonEl.innerHTML="<option value=\"\">Pilih calon</option>"+(opts.calon||[]).map(function(x){return "<option value=\""+esc(x.id)+"\""+(selected===x.id?" selected":"")+">Calon "+esc(x.kode)+" · "+esc(x.nama)+"</option>";}).join(""); } if(tpsEl){ const selectedTps=tpsEl.value; tpsEl.innerHTML="<option value=\"\">Pilih TPS</option>"+(opts.tps||[]).map(function(x){return "<option value=\""+esc(x.id)+"\""+(selectedTps===x.id?" selected":"")+">"+esc(x.label)+"</option>";}).join(""); } }).catch(function(err){ infoMsg = "Gagal memuat pilihan calon/TPS: " + err.message; const calonEl=document.getElementById("fTeamCalon"); if(calonEl) calonEl.innerHTML="<option value=\"\">Gagal memuat calon — buka ulang form</option>"; });
+    if (isTeam || isMonitor) akunMuatPilihanTeam(true).then(function(opts){ const calonEl=document.getElementById("fTeamCalon"); const tpsEl=document.getElementById("fTeamTps"); if(calonEl){ const selected=calonEl.value; calonEl.innerHTML="<option value=\"\">Pilih calon</option>"+(opts.calon||[]).map(function(x){return "<option value=\""+esc(x.id)+"\""+(selected===x.id?" selected":"")+">Calon "+esc(x.kode)+" · "+esc(x.nama)+"</option>";}).join(""); } if(tpsEl){ const selectedTps=tpsEl.value; tpsEl.innerHTML="<option value=\"\">Pilih TPS</option>"+(opts.tps||[]).map(function(x){return "<option value=\""+esc(x.id)+"\""+(selectedTps===x.id?" selected":"")+">"+esc(x.label)+"</option>";}).join(""); } }).catch(function(err){ infoMsg = "Gagal memuat pilihan calon/TPS: " + err.message; const calonEl=document.getElementById("fTeamCalon"); if(calonEl) calonEl.innerHTML="<option value=\"\">Gagal memuat calon — buka ulang form</option>"; });
     const wilInput = document.getElementById("fWil");
     const wilSelect = document.getElementById("fWilTps");
     if (wilInput) wilInput.style.display = isKpps ? "none" : "block";
