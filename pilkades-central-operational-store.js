@@ -306,19 +306,50 @@
     var isKpps = mode === "kpps" || ["kpps", "ketua kpps", "petugas rekap / quick count"].indexOf(role) >= 0;
     var isLimitedRole = ["calon kepala desa", "calon", "calon kades", "pemantau"].indexOf(role) >= 0 ||
       mode === "calon" || mode === "pemantau";
-    var results = await Promise.all([
+    // Muat data yang dibutuhkan dashboard lebih dahulu. Dataset arsip dan
+    // hasil pendataan yang besar dimuat setelah dashboard pertama tampil.
+    var coreResults = await Promise.all([
       api.listAll("daftar_tps", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dptb", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow }),
-      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 500, sessionToken: tokenNow }),
-      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 500, sessionToken: tokenNow }),
-      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("quick_count", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dpt_koreksi", { pageSize: 500, sessionToken: tokenNow }),
-      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 500, sessionToken: tokenNow }),
       isKpps
         ? api.request({ action: "assignment" }, tokenNow)
         : isLimitedRole ? Promise.resolve(null) : api.get("penugasan_petugas", "current", { sessionToken: tokenNow })
+    ]);
+    if (generation !== initializationGeneration || readSessionToken() !== tokenNow) {
+      throw new Error("Sesi petugas berubah saat data dimuat. Silakan buka ulang aplikasi.");
+    }
+    if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(coreResults[0], "daftar_tps");
+    dptbRows = unpack(coreResults[1], "dptb");
+    dptbMap = new Map((coreResults[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
+    if (typeof daftarDptData !== "undefined") daftarDptData = unpack(coreResults[2], "dpt_aktif");
+    dptActiveMap = new Map((coreResults[2] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
+    quickCountMap = {};
+    unpack(coreResults[3], "quick_count").forEach(function (row) {
+      if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = {
+        hasil: row.hasil && typeof row.hasil === "object" ? row.hasil : {},
+        jadwal: row.jadwal && typeof row.jadwal === "object" ? row.jadwal : {}
+      };
+    });
+    dptCorrectionsRows = unpack(coreResults[4], "dpt_koreksi");
+    assignmentState = !isKpps && coreResults[5] && coreResults[5].data && typeof coreResults[5].data === "object" ? coreResults[5].data : null;
+    kppsAssignmentState = isKpps && coreResults[5] && coreResults[5].assignment && coreResults[5].assignment.tps
+      ? coreResults[5].assignment : null;
+    if (isKpps && (!kppsAssignmentState || !kppsAssignmentState.tps.id)) {
+      throw new Error("Penugasan TPS KPPS belum berhasil diverifikasi dari Supabase.");
+    }
+    if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
+    // Render dashboard sekarang; halaman berat tetap menunggu sampai dataset
+    // sekundernya selesai dimuat. Store belum dinyatakan siap untuk operasi tulis.
+    if (typeof w.render === "function") w.render();
+
+    var secondaryResults = await Promise.all([
+      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("dpt_arsip", { pageSize: 500, sessionToken: tokenNow }),
+      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("dpt_riwayat", { pageSize: 500, sessionToken: tokenNow }),
+      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("dpt_jurnal", { pageSize: 500, sessionToken: tokenNow }),
+      (isKpps || isLimitedRole) ? Promise.resolve([]) : api.listAll("hasil_pendataan", { pageSize: 500, sessionToken: tokenNow })
     ]);
     if (generation !== initializationGeneration || readSessionToken() !== tokenNow) {
       throw new Error("Sesi petugas berubah saat data dimuat. Silakan buka ulang aplikasi.");
@@ -328,25 +359,10 @@
     dptbMap = new Map((results[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
     if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
     dptActiveMap = new Map((results[2] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
-    dptArsipRows = unpack(results[3], "dpt_arsip");
-    dptRiwayatRows = unpack(results[4], "dpt_riwayat");
-    dptJurnalRows = unpack(results[5], "dpt_jurnal");
-    dptCorrectionsRows = unpack(results[7], "dpt_koreksi");
-    pendataanState = loadPendataanChunks(results[8]);
-    assignmentState = !isKpps && results[9] && results[9].data && typeof results[9].data === "object" ? results[9].data : null;
-    kppsAssignmentState = isKpps && results[9] && results[9].assignment && results[9].assignment.tps
-      ? results[9].assignment : null;
-    if (isKpps && (!kppsAssignmentState || !kppsAssignmentState.tps.id)) {
-      throw new Error("Penugasan TPS KPPS belum berhasil diverifikasi dari Supabase.");
-    }
-    quickCountMap = {};
-    unpack(results[6], "quick_count").forEach(function (row) {
-      if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = {
-        hasil: row.hasil && typeof row.hasil === "object" ? row.hasil : {},
-        jadwal: row.jadwal && typeof row.jadwal === "object" ? row.jadwal : {}
-      };
-    });
-    if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
+    dptArsipRows = unpack(secondaryResults[0], "dpt_arsip");
+    dptRiwayatRows = unpack(secondaryResults[1], "dpt_riwayat");
+    dptJurnalRows = unpack(secondaryResults[2], "dpt_jurnal");
+    pendataanState = loadPendataanChunks(secondaryResults[3]);
     ready = true;
     initializedToken = tokenNow;
     initializedUserId = String(user && (user.id || user.petugas_id || user.username) || "");
