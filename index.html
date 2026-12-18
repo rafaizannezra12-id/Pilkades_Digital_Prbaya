@@ -635,7 +635,17 @@
         async function panggilApi(url, options = {}) {
             const headers = { "Content-Type": "application/json", "apikey": SUPABASE_KEY, ...(options.headers || {}) };
             if (options.token || tokenPetugas) headers.Authorization = "Bearer " + (options.token || tokenPetugas);
-            const response = await fetch(url, { ...options, headers });
+            const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const timeout = controller ? setTimeout(() => controller.abort(), 12000) : null;
+            let response;
+            try {
+                response = await fetch(url, { ...options, headers, signal: controller ? controller.signal : options.signal });
+            } catch (error) {
+                if (error && error.name === "AbortError") throw new Error("Server data publik melewati batas 12 detik. Coba segarkan halaman.");
+                throw error;
+            } finally {
+                if (timeout !== null) clearTimeout(timeout);
+            }
             const payload = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(payload.error || "Permintaan ke penyimpanan pusat gagal.");
             return payload;
@@ -669,9 +679,8 @@
                 if (match && match.foto) c.foto = match.foto;
             });
             dataTpsPusat = (data.daftar_tps || []).map(x => x.data || {});
-            // Polling publik memakai Google Apps Script tersendiri, tidak membaca Quick Count.
+            // Polling publik dijalankan mandiri saat halaman dibuka, tidak menunggu data Supabase.
             renderKartuPolling();
-            sinkronkanRekapPolling();
         }
         async function muatDptPusat() {
             const rows = [];
@@ -1603,9 +1612,16 @@
         }
 
         window.addEventListener("DOMContentLoaded", async () => {
+            // Tampilkan kartu dan mulai polling Google Apps Script langsung.
+            // Jangan biarkan lambatnya Supabase menahan tampilan polling publik.
             renderKartuPolling();
-            await muatPengaturanMenuPublik();
-            try { await muatDataPublik(); } catch (e) { console.error("Data publik:", e); }
+            sinkronkanRekapPolling();
+            const menuTask = muatPengaturanMenuPublik();
+            const dataTask = muatDataPublik().catch(e => {
+                console.error("Data publik:", e);
+                tampilkanToast(e && e.message ? e.message : "Data publik belum dapat dimuat.");
+            });
+            await Promise.allSettled([menuTask, dataTask]);
             await pulihkanSesiPetugas();
             sinkronkanRekap();
         });
