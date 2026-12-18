@@ -880,7 +880,26 @@
             if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Rekap data belum terindikasi anomali';
         }
 
+        function ambilIdentitasPerangkatPolling() {
+            const key = "pilkades_poll_device_id_v1";
+            try {
+                let id = localStorage.getItem(key);
+                if (!id) {
+                    id = (window.crypto && typeof window.crypto.randomUUID === "function")
+                        ? window.crypto.randomUUID()
+                        : "dev-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+                    localStorage.setItem(key, id);
+                }
+                return id;
+            } catch (_) {
+                return "session-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+            }
+        }
+
         async function kirimSuaraPolling(calon) {
+            const requestId = (window.crypto && typeof window.crypto.randomUUID === "function")
+                ? window.crypto.randomUUID()
+                : "req-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
             try {
                 await fetch(POLL_ENDPOINT, {
                     method: "POST",
@@ -891,7 +910,9 @@
                         calonId: calon.id,
                         calonNama: calon.nama,
                         src: "web-polling",
-                        ua: navigator.userAgent
+                        ua: navigator.userAgent,
+                        requestId: requestId,
+                        deviceId: ambilIdentitasPerangkatPolling()
                     })
                 });
             } catch (error) {
