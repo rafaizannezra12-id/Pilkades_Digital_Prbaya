@@ -857,9 +857,14 @@
                 return;
             }
             dataRekapPollingTerakhir = data;
-            // Tampilan publik memakai data yang BELUM TERINDIKASI anomali.
-            // Data mentah dan arsip tetap tersimpan di Google Sheets.
-            const countsPublik = data.verifiedCounts || data.counts;
+            // Jangan pernah tampilkan hitungan mentah pada halaman publik.
+            // Jika Apps Script belum mengirim verifiedCounts, tahan pembaruan
+            // dan tampilkan status menunggu; jangan jatuh kembali ke data mentah.
+            if (!data.verifiedCounts || typeof data.verifiedCounts !== "object") {
+                if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Rekap tersaring belum tersedia';
+                return;
+            }
+            const countsPublik = data.verifiedCounts;
             const nextCounts = { "calon-1":0, "calon-2":0, "calon-3":0, "calon-4":0, "calon-5":0 };
             Object.keys(countsPublik).forEach((key) => {
                 const id = normalisasiCalonId(key, "");
