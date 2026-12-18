@@ -79,14 +79,18 @@ Deno.serve(async (req: Request) => {
       }
       await db.rpc("pilkades_login_attempt_clear", { p_bucket_key: bucketKey });
 
-      // One active device per account: replace the previous session on every successful login.
+      // Reject a second device while this account already has an active session.
+      // A primary-key insert makes the check atomic under concurrent login attempts.
       const sessionId = crypto.randomUUID();
-      const { error: sessionError } = await db.from("pilkades_petugas_sessions").upsert({
+      const { error: sessionError } = await db.from("pilkades_petugas_sessions").insert({
         petugas_id: petugas.id,
         session_id: sessionId,
         updated_at: new Date().toISOString(),
-      }, { onConflict: "petugas_id" });
+      });
       if (sessionError) {
+        if (sessionError.code === "23505") {
+          return reply({ error: "Akun ini sedang aktif di perangkat lain. Keluar dari perangkat tersebut terlebih dahulu sebelum login di perangkat baru." }, 409);
+        }
         console.error("Create single-device session:", sessionError.message);
         return reply({ error: "Sesi perangkat gagal dibuat. Coba login kembali." }, 500);
       }
