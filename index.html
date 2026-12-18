@@ -741,6 +741,35 @@
             return idStr;
         }
 
+        const POLL_VOTER_KEY = "pilkades_poll_voter_key_v1";
+        const POLL_REQUEST_KEY = "pilkades_poll_request_id_v1";
+
+        function buatIdPolling() {
+            if (window.crypto && typeof window.crypto.randomUUID === "function") {
+                return window.crypto.randomUUID();
+            }
+            const bytes = new Uint8Array(16);
+            if (window.crypto && window.crypto.getRandomValues) {
+                window.crypto.getRandomValues(bytes);
+            } else {
+                for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+            }
+            return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+        }
+
+        function ambilIdentitasPolling() {
+            try {
+                let voterKey = localStorage.getItem(POLL_VOTER_KEY) || "";
+                if (!/^[a-f0-9-]{32,36}$/i.test(voterKey)) {
+                    voterKey = buatIdPolling();
+                    localStorage.setItem(POLL_VOTER_KEY, voterKey);
+                }
+                return voterKey;
+            } catch (_) {
+                return "";
+            }
+        }
+
         function ambilPilihanLokal() {
             try { return localStorage.getItem(STORAGE_CHOICE_KEY) || ""; }
             catch (_) { return ""; }
@@ -867,8 +896,10 @@
             if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Tersinkron ke Server Polling';
         }
 
-        async function kirimSuaraPolling(calon) {
+        async function kirimSuaraPolling(calon, voterKey, requestId) {
             try {
+                // no-cors tidak memungkinkan browser membaca jawaban server.
+                // Penguncian definitif dilakukan Apps Script berdasarkan voterKey/requestId.
                 await fetch(POLL_ENDPOINT, {
                     method: "POST",
                     mode: "no-cors",
@@ -878,31 +909,50 @@
                         calonId: calon.id,
                         calonNama: calon.nama,
                         src: "web-polling",
-                        ua: navigator.userAgent
+                        ua: navigator.userAgent,
+                        voterKey,
+                        requestId
                     })
                 });
+                return true;
             } catch (error) {
-                console.error("Gagal mengirim suara polling:", error);
+                console.error("Pengiriman polling tidak dapat dipastikan:", error);
+                return false;
+            } finally {
+                setTimeout(sinkronkanRekapPolling, 1500);
             }
-            setTimeout(sinkronkanRekapPolling, 1000);
         }
 
         async function pilihCalonPolling(calonId) {
             if (pollingSedangMengirim) return;
             if (ambilPilihanLokal()) {
-                tampilkanToast("Anda sudah memberikan pilihan polling pada perangkat ini.");
+                tampilkanToast("Perangkat/browser ini sudah pernah mengirim pilihan polling.");
                 renderKartuPolling();
                 return;
             }
             const calon = DAFTAR_CALON.find(c => c.id === calonId);
             if (!calon) return;
+
+            const voterKey = ambilIdentitasPolling();
+            if (!voterKey) {
+                tampilkanToast("Penyimpanan browser tidak tersedia. Polling tidak dikirim agar tidak terjadi pengiriman ganda.");
+                return;
+            }
+
             pollingSedangMengirim = true;
+            const requestId = buatIdPolling();
+            try {
+                localStorage.setItem(POLL_REQUEST_KEY, requestId);
+            } catch (_) {}
             simpanPilihanLokal(calon.id);
             renderKartuPolling();
-            tampilkanToast("Pilihan polling Anda sedang dikirim.");
+            tampilkanToast("Pilihan polling sedang dikirim. Mohon jangan menekan tombol kembali atau memilih ulang.");
+
             try {
-                await kirimSuaraPolling(calon);
-                tampilkanToast("Pilihan polling berhasil dikirim. Pilihan pada perangkat ini telah dikunci.");
+                const terkirim = await kirimSuaraPolling(calon, voterKey, requestId);
+                tampilkanToast(terkirim
+                    ? "Permintaan polling telah dikirim. Rekap akan diperbarui setelah server memprosesnya."
+                    : "Koneksi terputus saat mengirim. Status penerimaan belum dapat dipastikan; pilihan tetap dikunci untuk mencegah kiriman ganda.");
             } finally {
                 pollingSedangMengirim = false;
                 renderKartuPolling();
