@@ -23,10 +23,11 @@ async function signingKey(secret: string): Promise<CryptoKey> {
   );
 }
 
-export async function createPetugasToken(petugasId: string, secret: string): Promise<string> {
+export async function createPetugasToken(petugasId: string, secret: string, sessionId?: string): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const payload = base64UrlEncode(encoder.encode(JSON.stringify({
     sub: petugasId,
+    sid: sessionId || null,
     iat: now,
     exp: now + 7 * 24 * 60 * 60,
   })));
@@ -38,7 +39,7 @@ export async function createPetugasToken(petugasId: string, secret: string): Pro
 export async function verifyPetugasToken(
   token: string,
   secret: string,
-): Promise<{ sub: string; exp: number } | null> {
+): Promise<{ sub: string; exp: number; sid?: string | null } | null> {
   if (!token || token.length > 2048) return null;
   const parts = token.split(".");
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
