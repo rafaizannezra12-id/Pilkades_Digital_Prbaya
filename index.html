@@ -857,14 +857,17 @@
                 return;
             }
             dataRekapPollingTerakhir = data;
+            // Tampilan publik memakai data yang BELUM TERINDIKASI anomali.
+            // Data mentah dan arsip tetap tersimpan di Google Sheets.
+            const countsPublik = data.verifiedCounts || data.counts;
             const nextCounts = { "calon-1":0, "calon-2":0, "calon-3":0, "calon-4":0, "calon-5":0 };
-            Object.keys(data.counts).forEach((key) => {
+            Object.keys(countsPublik).forEach((key) => {
                 const id = normalisasiCalonId(key, "");
-                if (id in nextCounts) nextCounts[id] += Number(data.counts[key]) || 0;
+                if (id in nextCounts) nextCounts[id] += Number(countsPublik[key]) || 0;
             });
             stateCounts = nextCounts;
             renderKartuPolling();
-            if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Tersinkron ke Server Polling';
+            if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Rekap data belum terindikasi anomali';
         }
 
         async function kirimSuaraPolling(calon) {
