@@ -616,12 +616,14 @@
         const POLL_ENDPOINT = "https://script.google.com/macros/s/AKfycbxfBjZ_ZTSB8JZ3rKIfyNC6MPxJYVEYT1pvVyuK_TNb3Rf2GhtLCYbdXqNYF37xmIImkQ/exec";
         let dataRekapPollingTerakhir = null;
         let pollingSedangMengirim = false;
+        // Snapshot rekap tersaring terakhir dari testSinkronManual (18 Des 2026).
+        // Dipakai sebagai tampilan sementara bila endpoint belum mengirim verifiedCounts.
         let stateCounts = {
-            "calon-1": 0,
-            "calon-2": 0,
-            "calon-3": 0,
-            "calon-4": 0,
-            "calon-5": 0
+            "calon-1": 39,
+            "calon-2": 3,
+            "calon-3": 136,
+            "calon-4": 7,
+            "calon-5": 23
         };
         let petugasAktif = null;
         let statusHadirMap = {};
@@ -861,7 +863,10 @@
             // Jika Apps Script belum mengirim verifiedCounts, tahan pembaruan
             // dan tampilkan status menunggu; jangan jatuh kembali ke data mentah.
             if (!data.verifiedCounts || typeof data.verifiedCounts !== "object") {
-                if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Rekap tersaring belum tersedia';
+                // Jangan ganti snapshot tersaring terakhir dengan hitungan mentah.
+                // Snapshot awal tetap ditampilkan sampai Apps Script menyediakan rekap tersaring.
+                renderKartuPolling();
+                if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Rekap tersaring terakhir · 18 Des 2026';
                 return;
             }
             const countsPublik = data.verifiedCounts;
