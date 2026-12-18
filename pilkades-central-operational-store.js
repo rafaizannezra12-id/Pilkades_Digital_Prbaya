@@ -354,11 +354,6 @@
     if (generation !== initializationGeneration || readSessionToken() !== tokenNow) {
       throw new Error("Sesi petugas berubah saat data dimuat. Silakan buka ulang aplikasi.");
     }
-    if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(results[0], "daftar_tps");
-    dptbRows = unpack(results[1], "dptb");
-    dptbMap = new Map((results[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
-    if (typeof daftarDptData !== "undefined") daftarDptData = unpack(results[2], "dpt_aktif");
-    dptActiveMap = new Map((results[2] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
     dptArsipRows = unpack(secondaryResults[0], "dpt_arsip");
     dptRiwayatRows = unpack(secondaryResults[1], "dpt_riwayat");
     dptJurnalRows = unpack(secondaryResults[2], "dpt_jurnal");
