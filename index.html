@@ -621,8 +621,8 @@
         let stateCounts = {
             "calon-1": 39,
             "calon-2": 3,
-            "calon-3": 136,
-            "calon-4": 7,
+            "calon-3": 137,
+            "calon-4": 6,
             "calon-5": 23
         };
         let petugasAktif = null;
@@ -854,30 +854,47 @@
         async function sinkronkanRekapPolling() {
             const badge = document.getElementById("pollSyncBadge");
             const data = await muatRekapPollingJSONP();
-            if (!data || !data.ok || !data.counts) {
+
+            if (!data || data.ok !== true || !data.counts || typeof data.counts !== "object") {
                 if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Rekap polling belum dapat dimuat';
-                return;
-            }
-            dataRekapPollingTerakhir = data;
-            // Jangan pernah tampilkan hitungan mentah pada halaman publik.
-            // Jika Apps Script belum mengirim verifiedCounts, tahan pembaruan
-            // dan tampilkan status menunggu; jangan jatuh kembali ke data mentah.
-            if (!data.verifiedCounts || typeof data.verifiedCounts !== "object") {
-                // Jangan ganti snapshot tersaring terakhir dengan hitungan mentah.
-                // Snapshot awal tetap ditampilkan sampai Apps Script menyediakan rekap tersaring.
                 renderKartuPolling();
-                if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Rekap tersaring terakhir · 18 Des 2026';
                 return;
             }
-            const countsPublik = data.verifiedCounts;
+
+            dataRekapPollingTerakhir = data;
+
+            // Publik hanya menerima hitungan tersaring. Jangan pernah jatuh ke counts mentah.
+            if (!data.verifiedCounts || typeof data.verifiedCounts !== "object") {
+                renderKartuPolling();
+                if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Menampilkan rekap tersaring terakhir';
+                return;
+            }
+
             const nextCounts = { "calon-1":0, "calon-2":0, "calon-3":0, "calon-4":0, "calon-5":0 };
-            Object.keys(countsPublik).forEach((key) => {
-                const id = normalisasiCalonId(key, "");
-                if (id in nextCounts) nextCounts[id] += Number(countsPublik[key]) || 0;
+            let jumlahTerpetakan = 0;
+            Object.entries(data.verifiedCounts).forEach(([key, value]) => {
+                const keyNormal = String(key || "").trim().toLowerCase();
+                const id = /^calon[-_\\s]*[1-5]$/.test(keyNormal) ? "calon-" + keyNormal.match(/[1-5]$/)[0] : normalisasiCalonId(key, "");
+                const angka = Number(value);
+                if (id in nextCounts && Number.isFinite(angka) && angka >= 0) {
+                    nextCounts[id] += angka;
+                    jumlahTerpetakan += angka;
+                }
             });
+
+            // Jika totalWajar server positif tetapi tak satu pun angka berhasil dipetakan,
+            // payload/format key tidak cocok. Pertahankan angka terakhir, jangan tampilkan nol palsu.
+            const totalWajarServer = Number(data.totalWajar);
+            if (jumlahTerpetakan === 0 && totalWajarServer > 0) {
+                console.error("Format verifiedCounts tidak cocok dengan ID calon.", data.verifiedCounts);
+                renderKartuPolling();
+                if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Format rekap server tidak cocok; angka terakhir dipertahankan';
+                return;
+            }
+
             stateCounts = nextCounts;
             renderKartuPolling();
-            if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Rekap data belum terindikasi anomali';
+            if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Rekap tersaring berhasil disinkronkan';
         }
 
         function ambilIdentitasPerangkatPolling() {
