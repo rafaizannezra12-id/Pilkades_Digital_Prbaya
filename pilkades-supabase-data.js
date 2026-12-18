@@ -17,16 +17,29 @@
   async function request(payload, sessionTokenOverride) {
     var sessionToken = typeof sessionTokenOverride === "string" ? sessionTokenOverride : token();
     if (!sessionToken) throw new Error("Sesi petugas tidak tersedia. Silakan login kembali.");
-    var response = await fetch(API, {
-      method: "POST",
-      cache: "no-store",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": KEY,
-        "Authorization": "Bearer " + sessionToken
-      },
-      body: JSON.stringify(payload)
-    });
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 30000) : null;
+    var response;
+    try {
+      response = await fetch(API, {
+        method: "POST",
+        cache: "no-store",
+        signal: controller ? controller.signal : undefined,
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": KEY,
+          "Authorization": "Bearer " + sessionToken
+        },
+        body: JSON.stringify(payload)
+      });
+    } catch (fetchError) {
+      if (fetchError && fetchError.name === "AbortError") {
+        throw new Error("Pemuatan data pusat melewati batas 30 detik. Periksa koneksi lalu coba muat ulang.");
+      }
+      throw fetchError;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
     var result;
     try { result = await response.json(); }
     catch (_) { throw new Error("Respons penyimpanan pusat tidak dapat dibaca."); }
