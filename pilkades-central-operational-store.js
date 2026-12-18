@@ -306,12 +306,15 @@
     var isKpps = mode === "kpps" || ["kpps", "ketua kpps", "petugas rekap / quick count"].indexOf(role) >= 0;
     var isLimitedRole = ["calon kepala desa", "calon", "calon kades", "pemantau"].indexOf(role) >= 0 ||
       mode === "calon" || mode === "pemantau";
-    // Muat data yang dibutuhkan dashboard lebih dahulu. Dataset arsip dan
-    // hasil pendataan yang besar dimuat setelah dashboard pertama tampil.
+
+    // Render kerangka navigasi/dashboard tanpa menunggu jaringan atau ribuan
+    // baris DPT. Ini juga memastikan menu tetap terlihat saat data pusat lambat.
+    if (typeof w.nav === "function") w.nav();
+    if (typeof w.render === "function") w.render();
+
     var coreResults = await Promise.all([
       api.listAll("daftar_tps", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dptb", { pageSize: 500, sessionToken: tokenNow }),
-      api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("quick_count", { pageSize: 500, sessionToken: tokenNow }),
       api.listAll("dpt_koreksi", { pageSize: 500, sessionToken: tokenNow }),
       isKpps
@@ -324,25 +327,33 @@
     if (typeof daftarTpsData !== "undefined") daftarTpsData = unpack(coreResults[0], "daftar_tps");
     dptbRows = unpack(coreResults[1], "dptb");
     dptbMap = new Map((coreResults[1] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
-    if (typeof daftarDptData !== "undefined") daftarDptData = unpack(coreResults[2], "dpt_aktif");
-    dptActiveMap = new Map((coreResults[2] || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
     quickCountMap = {};
-    unpack(coreResults[3], "quick_count").forEach(function (row) {
+    unpack(coreResults[2], "quick_count").forEach(function (row) {
       if (row && row.tpsId != null) quickCountMap[String(row.tpsId)] = {
         hasil: row.hasil && typeof row.hasil === "object" ? row.hasil : {},
         jadwal: row.jadwal && typeof row.jadwal === "object" ? row.jadwal : {}
       };
     });
-    dptCorrectionsRows = unpack(coreResults[4], "dpt_koreksi");
-    assignmentState = !isKpps && coreResults[5] && coreResults[5].data && typeof coreResults[5].data === "object" ? coreResults[5].data : null;
-    kppsAssignmentState = isKpps && coreResults[5] && coreResults[5].assignment && coreResults[5].assignment.tps
-      ? coreResults[5].assignment : null;
+    dptCorrectionsRows = unpack(coreResults[3], "dpt_koreksi");
+    assignmentState = !isKpps && coreResults[4] && coreResults[4].data && typeof coreResults[4].data === "object" ? coreResults[4].data : null;
+    kppsAssignmentState = isKpps && coreResults[4] && coreResults[4].assignment && coreResults[4].assignment.tps
+      ? coreResults[4].assignment : null;
     if (isKpps && (!kppsAssignmentState || !kppsAssignmentState.tps.id)) {
       throw new Error("Penugasan TPS KPPS belum berhasil diverifikasi dari Supabase.");
     }
+
+    // Data TPS dan navigasi sudah siap. Dashboard menampilkan angka DPT sebagai
+    // "—" sampai dataset pemilih selesai diambil; menu tetap bisa digunakan.
+    if (typeof w.nav === "function") w.nav();
+    if (typeof w.render === "function") w.render();
+
+    var activeDptRows = await api.listAll("dpt_aktif", { pageSize: 500, sessionToken: tokenNow });
+    if (generation !== initializationGeneration || readSessionToken() !== tokenNow) {
+      throw new Error("Sesi petugas berubah saat data DPT dimuat. Silakan buka ulang aplikasi.");
+    }
+    if (typeof daftarDptData !== "undefined") daftarDptData = unpack(activeDptRows, "dpt_aktif");
+    dptActiveMap = new Map((activeDptRows || []).map(function (row) { return [String(row.record_key), { record_key: String(row.record_key), data: cloneData(row.data), version: Number(row.version) || 0, is_deleted: !!row.is_deleted }]; }));
     if (typeof dptDataSiap !== "undefined") dptDataSiap = true;
-    // Render dashboard sekarang; halaman berat tetap menunggu sampai dataset
-    // sekundernya selesai dimuat. Store belum dinyatakan siap untuk operasi tulis.
     if (typeof w.render === "function") w.render();
 
     var secondaryResults = await Promise.all([
