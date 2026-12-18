@@ -79,7 +79,18 @@ Deno.serve(async (req: Request) => {
       }
       await db.rpc("pilkades_login_attempt_clear", { p_bucket_key: bucketKey });
 
-      const token = await createPetugasToken(petugas.id, serviceKey);
+      // One active device per account: replace the previous session on every successful login.
+      const sessionId = crypto.randomUUID();
+      const { error: sessionError } = await db.from("pilkades_petugas_sessions").upsert({
+        petugas_id: petugas.id,
+        session_id: sessionId,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "petugas_id" });
+      if (sessionError) {
+        console.error("Create single-device session:", sessionError.message);
+        return reply({ error: "Sesi perangkat gagal dibuat. Coba login kembali." }, 500);
+      }
+      const token = await createPetugasToken(petugas.id, serviceKey, sessionId);
       return reply({ token, petugas });
     }
 
@@ -88,13 +99,22 @@ Deno.serve(async (req: Request) => {
     const identity = await verifyPetugasToken(token, serviceKey);
     if (!identity) return reply({ error: "Token login tidak valid atau telah kedaluwarsa. Silakan login kembali." }, 401);
 
+    if (!identity.sid) return reply({ error: "Sesi perangkat sudah digantikan oleh login lain. Silakan login kembali." }, 401);
+    const { data: activeSession, error: sessionCheckError } = await db.from("pilkades_petugas_sessions")
+      .select("session_id").eq("petugas_id", identity.sub).maybeSingle();
+    if (sessionCheckError || !activeSession || activeSession.session_id !== identity.sid) {
+      return reply({ error: "Akun ini telah login di perangkat lain. Sesi pada perangkat ini sudah berakhir." }, 401);
+    }
     const { data: caller, error: callerError } = await db.from("petugas")
       .select("id, nama, username, peran, mode, wilayah, kontak, status")
       .eq("id", identity.sub).maybeSingle();
     if (callerError || !caller || String(caller.status || "").toLowerCase() !== "aktif") {
       return reply({ error: "Sesi tidak valid atau akun tidak aktif." }, 401);
     }
-    if (action === "logout") return reply({ success: true });
+    if (action === "logout") {
+      await db.from("pilkades_petugas_sessions").delete().eq("petugas_id", identity.sub).eq("session_id", identity.sid);
+      return reply({ success: true });
+    }
     if (action === "me") {
       const { data: assignment } = await db.from("pilkades_petugas_penugasan_calon")
         .select("calon_id,tps_id,jenis_penugasan,status")
