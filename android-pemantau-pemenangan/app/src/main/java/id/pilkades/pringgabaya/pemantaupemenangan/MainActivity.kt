@@ -126,6 +126,11 @@ class MainActivity : Activity() {
         httpClient.newCall(request).execute().use { response ->
             val raw=response.body?.string()?.trim().orEmpty()
             if(!response.isSuccessful) {
+                if(response.code==429) {
+                    val retry=response.header("Retry-After")?.toLongOrNull()
+                    val wait=retry?.let { if(it>=60) " sekitar "+((it+59)/60)+" menit" else " "+it+" detik" } ?: ""
+                    throw Exception("Terlalu banyak percobaan login. Coba lagi"+wait+".")
+                }
                 val detail=try{JSONObject(raw).optString("error").ifBlank{raw.take(180)}}catch(_:Exception){raw.take(180)}
                 throw Exception("Layanan menolak permintaan (HTTP " + response.code + "): " + detail.ifBlank{"tanpa keterangan"})
             }
