@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS identity_accounts (
   mode TEXT,
   wilayah TEXT,
   status TEXT NOT NULL,
+  candidate_code TEXT,
   updated_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS identity_accounts_username_ci ON identity_accounts(lower(username));
