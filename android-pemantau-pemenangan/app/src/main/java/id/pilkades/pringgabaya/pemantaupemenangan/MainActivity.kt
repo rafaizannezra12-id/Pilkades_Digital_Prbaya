@@ -578,9 +578,10 @@ class MainActivity : Activity() {
         val allOptions=listOf("Semua Calon","01 — MUSTAKIM","02 — SUTIMAN, SH","03 — GUPRAN, A.Md.Kep","04 — LL HERMAN SUGANDI, ST.SH","05 — LALU SUDI, S.Pd")
         val allValues=listOf("semua","01","02","03","04","05")
         val assignedCode=user.optString("candidate_code")
-        val options=if(assignedCode.isBlank())allOptions else allOptions.filterIndexed{index,_->index==allValues.indexOf(assignedCode)}
-        val values=if(assignedCode.isBlank())allValues else listOf(assignedCode)
-        if(assignedCode.isNotBlank()&&reviewCandidate!=assignedCode)reviewCandidate=assignedCode
+        val isGlobalScope=assignedCode.isBlank()||assignedCode=="semua"
+        val options=if(isGlobalScope)allOptions else allOptions.filterIndexed{index,_->index==allValues.indexOf(assignedCode)}
+        val values=if(isGlobalScope)allValues else listOf(assignedCode)
+        if(!isGlobalScope&&reviewCandidate!=assignedCode)reviewCandidate=assignedCode
         val picker=Spinner(this)
         picker.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,options)
         picker.setSelection(values.indexOf(reviewCandidate).coerceAtLeast(0),false)
