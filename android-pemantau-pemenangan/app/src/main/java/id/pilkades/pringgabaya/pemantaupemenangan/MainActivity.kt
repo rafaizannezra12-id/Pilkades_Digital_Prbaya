@@ -184,14 +184,12 @@ class MainActivity : Activity() {
         passwordRow.addView(passwordToggle,LinearLayout.LayoutParams(-2,-1))
         val info=label(message,12f,RED); page.addView(u,LinearLayout.LayoutParams(-1,dp(52)))
         page.addView(passwordRow,LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(9)}); page.addView(info)
-        val loginButton = button("Masuk",NAVY){
+        lateinit var loginButton: Button
+        loginButton = button("Masuk",NAVY){
             if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return@button}
             // Prevent rapid repeated taps from queuing multiple authentication requests.
-            loginButtonEnabled@ run {
-                it@run
-            }
+            loginButton.isEnabled = false
             info.text="Memverifikasi akun..."
-            isEnabled = false
             io.execute{try{
                 val res=post(IDENTITY.trimEnd('/')+"/v1/login",JSONObject().put("username",u.text.toString().trim()).put("password",p.text.toString()).put("app","monitor"),"")
                 token=res.getString("token")
@@ -201,7 +199,7 @@ class MainActivity : Activity() {
                 runOnUiThread{loadData()}
             }catch(e:Exception){runOnUiThread{
                 info.text=networkMessage(e)
-                isEnabled = true
+                loginButton.isEnabled = true
             }}}
         }
         page.addView(loginButton,LinearLayout.LayoutParams(-1,dp(50)).apply{topMargin=dp(12)})
