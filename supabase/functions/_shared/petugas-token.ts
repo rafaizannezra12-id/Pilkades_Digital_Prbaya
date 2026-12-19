@@ -58,7 +58,10 @@ export async function verifyPetugasToken(
       typeof payload?.sub !== "string" || !payload.sub.trim() ||
       !Number.isSafeInteger(payload?.exp) || payload.exp <= Math.floor(Date.now() / 1000)
     ) return null;
-    return { sub: payload.sub, exp: payload.exp };
+    // Preserve the signed single-device session id so authenticated requests and logout
+    // can verify/revoke the exact session created during login.
+    const sid = typeof payload?.sid === "string" && payload.sid.trim() ? payload.sid : null;
+    return { sub: payload.sub, exp: payload.exp, sid };
   } catch {
     return null;
   }
