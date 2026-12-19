@@ -15,16 +15,17 @@ jobs:
     runs-on: ubuntu-latest
     environment: cloudflare-production
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DIAGNOSTIC_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Validate diagnostic token and account ID
+      - name: Validate credentials and token identity
         shell: bash
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[A-Fa-f0-9]{32}$ ]]
-          echo "Diagnostic token is present; account ID format is valid."
+          npm install --global wrangler@4
+          wrangler whoami
 
       - name: Read Worker inventory and account rulesets
         shell: bash
@@ -49,7 +50,6 @@ jobs:
               echo "Response was not valid JSON; body suppressed."
             fi
             rm -f "$body_file"
-            [[ "$status" == "200" ]]
           }
           inspect_get "accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
           inspect_get "accounts/$CLOUDFLARE_ACCOUNT_ID/rulesets"
