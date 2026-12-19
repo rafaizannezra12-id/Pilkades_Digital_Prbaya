@@ -186,6 +186,37 @@ export default {
    if(body.complete)await publishSnapshot(env);
    return reply(req,env,{success:true,updated:records.length,complete:!!body.complete});
   }
+  if(path==="/internal/monitor/summary"){
+   const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
+   const body=JSON.parse(raw) as {candidate?:string};
+   const candidate=String(body.candidate||"semua");
+   if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
+   const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();
+   if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
+   const voters=await env.DB.prepare("SELECT record_key,tps_id,data_json FROM voters ORDER BY record_key").all<{record_key:string;tps_id:string;data_json:string}>();
+   const choices=await env.DB.prepare("SELECT record_key,candidate,tps_id FROM team_choices"+(candidate==="semua"?"":" WHERE candidate=?")).bind(...(candidate==="semua"?[]:[candidate])).all<{record_key:string;candidate:string;tps_id:string}>();
+   const tpsRows=await env.DB.prepare("SELECT tps_id,tps_number,tps_label FROM tps_reference ORDER BY tps_number").all<{tps_id:string;tps_number:number;tps_label:string}>();
+   const voterByKey=new Map(voters.results.map(v=>[v.record_key,v]));
+   const choiceByKey=new Map(choices.results.map(c=>[c.record_key,c]));
+   const totals:Record<string,number>={"01":0,"02":0,"03":0,"04":0,"05":0};
+   const tps=tpsRows.results.map(t=>{
+    const pool=voters.results.filter(v=>v.tps_id===t.tps_id);
+    const counts:Record<string,number>={"01":0,"02":0,"03":0,"04":0,"05":0};
+    let terdataL=0,terdataP=0;
+    for(const v of pool){const c=choiceByKey.get(v.record_key);if(!c)continue;const g=String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase();if(g==="L")terdataL++;if(g==="P")terdataP++;counts[c.candidate]=(counts[c.candidate]||0)+1;totals[c.candidate]=(totals[c.candidate]||0)+1;}
+    const unique=pool.filter(v=>choiceByKey.has(v.record_key)).length;
+    const l=pool.filter(v=>String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="L").length;
+    const p=pool.filter(v=>String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="P").length;
+    return {id:t.tps_id,label:t.tps_label,total_pemilih:pool.length,sudah_didata:unique,belum_didata:Math.max(0,pool.length-unique),progres:pool.length?Number((unique*100/pool.length).toFixed(1)):0,pemilih_l:l,pemilih_p:p,terdata_l:terdataL,terdata_p:terdataP,calon_counts:counts};
+   });
+   const total=voters.results.length,done=choices.results.length;
+   const allL=voters.results.filter(v=>String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="L").length;
+   const allP=voters.results.filter(v=>String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="P").length;
+   const doneKeys=new Set(choices.results.map(c=>c.record_key));
+   const terdataL=voters.results.filter(v=>doneKeys.has(v.record_key)&&String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="L").length;
+   const terdataP=voters.results.filter(v=>doneKeys.has(v.record_key)&&String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="P").length;
+   return reply(req,env,{candidate,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Number((done*100/total).toFixed(1)):0,total_laki:allL,total_perempuan:allP,terdata_laki:terdataL,terdata_perempuan:terdataP,tps_terdata:tps.filter(x=>x.sudah_didata>0).length,tps_selesai:tps.filter(x=>x.progres===100).length,jumlah_tps:tps.length,tps,calon:Object.keys(totals).map(c=>({calon:c,jumlah:totals[c],persentase:done?Number((totals[c]*100/done).toFixed(1)):0}))});
+  }
   if(path==="/internal/monitor/candidate-voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
    const body=JSON.parse(raw) as {candidate?:string;limit?:number;offset?:number};
