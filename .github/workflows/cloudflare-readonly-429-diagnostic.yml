@@ -1,0 +1,56 @@
+name: Cloudflare read-only login 429 diagnostic
+
+on:
+  push:
+    branches:
+      - diagnostic/cloudflare-readonly-429
+    paths:
+      - .github/workflows/cloudflare-readonly-429-diagnostic.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Validate credentials and token identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[A-Fa-f0-9]{32}$ ]]
+          npm install --global wrangler@4
+          wrangler whoami
+
+      - name: Read Worker inventory and account rulesets
+        shell: bash
+        run: |
+          set -euo pipefail
+          inspect_get() {
+            local endpoint="$1"
+            local body_file status
+            body_file="$(mktemp)"
+            status="$(curl --silent --show-error --output "$body_file" --write-out '%{http_code}' \
+              --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              --header "Content-Type: application/json" \
+              "https://api.cloudflare.com/client/v4/$endpoint")"
+            echo "===== GET $endpoint (HTTP $status) ====="
+            if jq -e . "$body_file" >/dev/null 2>&1; then
+              if [[ "$status" == "200" ]]; then
+                jq -c '.result[]? | {id, name, phase, kind, version}' "$body_file"
+              else
+                jq -c '.errors[]? | {code, message}' "$body_file"
+              fi
+            else
+              echo "Response was not valid JSON; body suppressed."
+            fi
+            rm -f "$body_file"
+          }
+          inspect_get "accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
+          inspect_get "accounts/$CLOUDFLARE_ACCOUNT_ID/rulesets"
+          echo "READ-ONLY: no Worker, ruleset, account, session, or Supabase data was changed."
