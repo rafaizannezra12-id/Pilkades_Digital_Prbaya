@@ -6,7 +6,7 @@ interface Env {
   DB:D1; IDENTITY:ServiceBinding; MONITOR:ServiceBinding;
   TEAM_IMPORT_SECRET:string; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string;
 }
-type Session={id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null};
+type Session={id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null;candidate_code:string|null};
 const enc=new TextEncoder();
 const hex=(a:ArrayBuffer)=>[...new Uint8Array(a)].map(x=>x.toString(16).padStart(2,"0")).join("");
 async function sign(raw:string,secret:string){const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return hex(await crypto.subtle.sign("HMAC",k,enc.encode(raw)));}
@@ -42,8 +42,8 @@ async function makeSummary(env:Env){
  sum(CASE WHEN c.record_key IS NOT NULL AND json_extract(v.data_json,'$.jenisKelamin')='L' THEN 1 ELSE 0 END) terdata_l,
  sum(CASE WHEN c.record_key IS NOT NULL AND json_extract(v.data_json,'$.jenisKelamin')='P' THEN 1 ELSE 0 END) terdata_p
  FROM tps_reference r LEFT JOIN voters v ON v.tps_id=r.tps_id LEFT JOIN team_choices c ON c.record_key=v.record_key GROUP BY r.tps_id,r.tps_label,r.tps_number ORDER BY r.tps_number`).all<Record<string,number|string>>();
- const petugas=await env.DB.prepare(`SELECT actor_id id,actor_name nama,actor_username username,actor_region wilayah,count(DISTINCT record_key) sudah_didata,count(*) jumlah_perubahan,max(changed_at) terakhir_aktivitas
- FROM team_activity GROUP BY actor_id,actor_name,actor_username,actor_region ORDER BY terakhir_aktivitas DESC LIMIT 100`).all<Record<string,unknown>>();
+ const petugas=await env.DB.prepare(`SELECT actor_id id,actor_name nama,actor_username username,actor_region wilayah,candidate,count(DISTINCT record_key) sudah_didata,count(*) jumlah_perubahan,max(changed_at) terakhir_aktivitas
+ FROM team_activity GROUP BY actor_id,actor_name,actor_username,actor_region,candidate ORDER BY terakhir_aktivitas DESC LIMIT 100`).all<Record<string,unknown>>();
  const total=Number(totals?.total||0), selected=Number(picked?.total||0);
  const tpsRows=tps.results.map(x=>{const all=Number(x.total_pemilih||0),done=Number(x.sudah_didata||0);const calonCounts:Record<string,number>={"01":0,"02":0,"03":0,"04":0,"05":0};for(const row of candTps.results)if(row.tps_id===x.tps_id)calonCounts[row.calon]=Number(row.jumlah||0);return {id:x.tps_id,label:x.label,total_pemilih:all,sudah_didata:done,belum_didata:all-done,progres:all?Number((done/all*100).toFixed(1)):0,pemilih_l:Number(x.pemilih_l||0),pemilih_p:Number(x.pemilih_p||0),terdata_l:Number(x.terdata_l||0),terdata_p:Number(x.terdata_p||0),calon_counts:calonCounts};});
  const petugasRows=petugas.results.map(x=>({...x,terakhir_aktivitas:new Date(Number(x.terakhir_aktivitas||0)*1000).toISOString()}));
@@ -69,7 +69,7 @@ async function publishSnapshot(env:Env){const summary=await makeSummary(env);awa
 async function updateCachedSummary(env:Env,session:Session,tpsId:string,oldCandidate:string|null,newCandidate:string,isNew:boolean,previousActorId:string|null,voterGender:string){const row=await env.DB.prepare("SELECT summary_json FROM team_summary WHERE snapshot_id=1").first<{summary_json:string}>();if(!row)throw new Error("summary_snapshot_not_ready");const s=JSON.parse(row.summary_json) as Record<string,any>;if(isNew){
     if(isNew&&voterGender==="L"){s.terdata_laki=Number(s.terdata_laki||0)+1;const t=s.tps.find((x:any)=>x.id===tpsId);if(t)t.terdata_l=Number(t.terdata_l||0)+1;}
     if(isNew&&voterGender==="P"){s.terdata_perempuan=Number(s.terdata_perempuan||0)+1;const t=s.tps.find((x:any)=>x.id===tpsId);if(t)t.terdata_p=Number(t.terdata_p||0)+1;}
-    s.sudah_didata=Number(s.sudah_didata||0)+1;s.belum_didata=Math.max(0,Number(s.total_pemilih||0)-s.sudah_didata);}if(oldCandidate!==newCandidate){const old=s.calon.find((x:any)=>x.calon===oldCandidate);if(old)old.jumlah=Math.max(0,Number(old.jumlah||0)-1);const next=s.calon.find((x:any)=>x.calon===newCandidate);if(next)next.jumlah=Number(next.jumlah||0)+1;}const tpsSummary=s.tps.find((x:any)=>x.id===tpsId);if(tpsSummary){if(!tpsSummary.calon_counts)tpsSummary.calon_counts={"01":0,"02":0,"03":0,"04":0,"05":0};if(oldCandidate)tpsSummary.calon_counts[oldCandidate]=Math.max(0,Number(tpsSummary.calon_counts[oldCandidate]||0)-1);tpsSummary.calon_counts[newCandidate]=Number(tpsSummary.calon_counts[newCandidate]||0)+1;}const selected=Number(s.sudah_didata||0),total=Number(s.total_pemilih||0);s.progres=total?Number((selected/total*100).toFixed(1)):0;s.belum_memilih=Math.max(0,total-selected);for(const x of s.calon)x.persentase=selected?Number((Number(x.jumlah||0)/selected*100).toFixed(1)):0;const t=s.tps.find((x:any)=>x.id===tpsId);if(t&&isNew){t.sudah_didata=Number(t.sudah_didata||0)+1;t.belum_didata=Math.max(0,Number(t.total_pemilih||0)-t.sudah_didata);t.progres=t.total_pemilih?Number((t.sudah_didata/t.total_pemilih*100).toFixed(1)):0;}s.tps_selesai=s.tps.filter((x:any)=>x.progres===100).length;s.tps_terdata=s.tps.filter((x:any)=>Number(x.sudah_didata||0)>0).length;const actor=s.petugas.find((x:any)=>x.id===session.id);const now=new Date().toISOString();if(actor){actor.jumlah_perubahan=Number(actor.jumlah_perubahan||0)+1;actor.sudah_didata=Number(actor.sudah_didata||0)+((isNew||previousActorId!==session.id)?1:0);actor.terakhir_aktivitas=now;}else{s.petugas.push({id:session.id,nama:session.nama,username:session.username,wilayah:session.wilayah,sudah_didata:isNew?1:0,jumlah_perubahan:1,terakhir_aktivitas:now});}s.updated_at=now;await env.DB.prepare("UPDATE team_summary SET summary_json=?,updated_at=unixepoch() WHERE snapshot_id=1").bind(JSON.stringify(s)).run();return s;}
+    s.sudah_didata=Number(s.sudah_didata||0)+1;s.belum_didata=Math.max(0,Number(s.total_pemilih||0)-s.sudah_didata);}if(oldCandidate!==newCandidate){const old=s.calon.find((x:any)=>x.calon===oldCandidate);if(old)old.jumlah=Math.max(0,Number(old.jumlah||0)-1);const next=s.calon.find((x:any)=>x.calon===newCandidate);if(next)next.jumlah=Number(next.jumlah||0)+1;}const tpsSummary=s.tps.find((x:any)=>x.id===tpsId);if(tpsSummary){if(!tpsSummary.calon_counts)tpsSummary.calon_counts={"01":0,"02":0,"03":0,"04":0,"05":0};if(oldCandidate)tpsSummary.calon_counts[oldCandidate]=Math.max(0,Number(tpsSummary.calon_counts[oldCandidate]||0)-1);tpsSummary.calon_counts[newCandidate]=Number(tpsSummary.calon_counts[newCandidate]||0)+1;}const selected=Number(s.sudah_didata||0),total=Number(s.total_pemilih||0);s.progres=total?Number((selected/total*100).toFixed(1)):0;s.belum_memilih=Math.max(0,total-selected);for(const x of s.calon)x.persentase=selected?Number((Number(x.jumlah||0)/selected*100).toFixed(1)):0;const t=s.tps.find((x:any)=>x.id===tpsId);if(t&&isNew){t.sudah_didata=Number(t.sudah_didata||0)+1;t.belum_didata=Math.max(0,Number(t.total_pemilih||0)-t.sudah_didata);t.progres=t.total_pemilih?Number((t.sudah_didata/t.total_pemilih*100).toFixed(1)):0;}s.tps_selesai=s.tps.filter((x:any)=>x.progres===100).length;s.tps_terdata=s.tps.filter((x:any)=>Number(x.sudah_didata||0)>0).length;const actor=s.petugas.find((x:any)=>x.id===session.id&&x.candidate===session.candidate_code);const now=new Date().toISOString();if(actor){actor.jumlah_perubahan=Number(actor.jumlah_perubahan||0)+1;actor.sudah_didata=Number(actor.sudah_didata||0)+((isNew||previousActorId!==session.id)?1:0);actor.terakhir_aktivitas=now;}else{s.petugas.push({id:session.id,nama:session.nama,username:session.username,wilayah:session.wilayah,candidate:session.candidate_code,sudah_didata:isNew?1:0,jumlah_perubahan:1,terakhir_aktivitas:now});}s.updated_at=now;await env.DB.prepare("UPDATE team_summary SET summary_json=?,updated_at=unixepoch() WHERE snapshot_id=1").bind(JSON.stringify(s)).run();return s;}
 export default {
  async scheduled(_controller:unknown,env:Env):Promise<void>{
   try{
@@ -191,6 +191,10 @@ export default {
    const body=JSON.parse(raw) as {candidate?:string};
    const candidate=String(body.candidate||"semua");
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
+   const staffWhere=candidate==="semua"?"":" WHERE candidate=?";
+   const staffQuery=env.DB.prepare("SELECT actor_id id,actor_name nama,actor_username username,actor_region wilayah,candidate,count(DISTINCT record_key) sudah_didata,count(*) jumlah_perubahan,max(changed_at) terakhir_aktivitas FROM team_activity"+staffWhere+" GROUP BY actor_id,actor_name,actor_username,actor_region,candidate ORDER BY terakhir_aktivitas DESC LIMIT 100");
+   const staffRows=await (candidate==="semua"?staffQuery.bind():staffQuery.bind(candidate)).all<Record<string,unknown>>();
+   const petugas=staffRows.results.map(x=>({...x,terakhir_aktivitas:new Date(Number(x.terakhir_aktivitas||0)*1000).toISOString()}));
    const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();
    if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
    const voters=await env.DB.prepare("SELECT record_key,tps_id,data_json FROM voters ORDER BY record_key").all<{record_key:string;tps_id:string;data_json:string}>();
@@ -215,7 +219,7 @@ export default {
    const doneKeys=new Set(choices.results.map(c=>c.record_key));
    const terdataL=voters.results.filter(v=>doneKeys.has(v.record_key)&&String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="L").length;
    const terdataP=voters.results.filter(v=>doneKeys.has(v.record_key)&&String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="P").length;
-   return reply(req,env,{candidate,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Number((done*100/total).toFixed(1)):0,total_laki:allL,total_perempuan:allP,terdata_laki:terdataL,terdata_perempuan:terdataP,tps_terdata:tps.filter(x=>x.sudah_didata>0).length,tps_selesai:tps.filter(x=>x.progres===100).length,jumlah_tps:tps.length,tps,calon:Object.keys(totals).map(c=>({calon:c,jumlah:totals[c],persentase:done?Number((totals[c]*100/done).toFixed(1)):0}))});
+   return reply(req,env,{candidate,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Number((done*100/total).toFixed(1)):0,total_laki:allL,total_perempuan:allP,terdata_laki:terdataL,terdata_perempuan:terdataP,tps_terdata:tps.filter(x=>x.sudah_didata>0).length,tps_selesai:tps.filter(x=>x.progres===100).length,jumlah_tps:tps.length,tps,calon:Object.keys(totals).map(c=>({calon:c,jumlah:totals[c],persentase:done?Number((totals[c]*100/done).toFixed(1)):0})),petugas});
   }
   if(path==="/internal/monitor/candidate-voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
@@ -231,18 +235,21 @@ export default {
   }
   if(path==="/internal/monitor/team-voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
-   const body=JSON.parse(raw) as {actor_id?:string;limit?:number;offset?:number;search?:string;from_date?:string;to_date?:string};
-   const actorId=String(body.actor_id||"").trim(),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
+   const body=JSON.parse(raw) as {actor_id?:string;candidate?:string;limit?:number;offset?:number;search?:string;from_date?:string;to_date?:string};
+   const actorId=String(body.actor_id||"").trim(),candidate=String(body.candidate||""),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
    const search=String(body.search||"").trim().slice(0,80),fromDate=String(body.from_date||""),toDate=String(body.to_date||"");
-   if(!actorId||actorId.length>300||!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)||!/^\d{4}-\d{2}-\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
-   const where=" FROM team_choices c JOIN voters v ON v.record_key=c.record_key WHERE c.actor_id=? AND date(c.updated_at,'unixepoch','+7 hours') BETWEEN ? AND ?";
+   if(!actorId||actorId.length>300||!["semua","01","02","03","04","05"].includes(candidate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(fromDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
+   const candidateSql=candidate==="semua"?"":" AND c.candidate=?";
+   const where=" FROM team_choices c JOIN voters v ON v.record_key=c.record_key WHERE c.actor_id=?"+candidateSql+" AND date(c.updated_at,'unixepoch','+7 hours') BETWEEN ? AND ?";
    const pattern=search?"%"+search.replace(/[%_]/g," ")+"%":"";
    const searchSql=search?" AND v.data_json LIKE ?":"";
    const countQuery=env.DB.prepare("SELECT count(*) total"+where+searchSql);
-   const count=await (search?countQuery.bind(actorId,fromDate,toDate,pattern):countQuery.bind(actorId,fromDate,toDate)).first<{total:number}>();
-   const rowsQuery=env.DB.prepare("SELECT c.updated_at,v.data_json FROM team_choices c JOIN voters v ON v.record_key=c.record_key WHERE c.actor_id=? AND date(c.updated_at,'unixepoch') BETWEEN ? AND ?"+searchSql+" ORDER BY c.updated_at DESC,v.record_key LIMIT ? OFFSET ?");
-   const rows=await (search?rowsQuery.bind(actorId,fromDate,toDate,pattern,limit,offset):rowsQuery.bind(actorId,fromDate,toDate,limit,offset)).all<{updated_at:number;data_json:string}>();
-   return reply(req,env,{actor_id:actorId,total:Number(count?.total||0),limit,offset,records:rows.results.map((row,index)=>({nomor_urut:offset+index+1,data:JSON.parse(row.data_json),changed_at:new Date(Number(row.updated_at)*1000).toISOString()}))});
+   const countArgs=candidate==="semua"?[actorId,fromDate,toDate]:[actorId,candidate,fromDate,toDate];
+   const count=await (search?countQuery.bind(...countArgs,pattern):countQuery.bind(...countArgs)).first<{total:number}>();
+   const rowsQuery=env.DB.prepare("SELECT c.updated_at,v.data_json FROM team_choices c JOIN voters v ON v.record_key=c.record_key WHERE c.actor_id=?"+candidateSql+" AND date(c.updated_at,'unixepoch','+7 hours') BETWEEN ? AND ?"+searchSql+" ORDER BY c.updated_at DESC,v.record_key LIMIT ? OFFSET ?");
+   const rowsArgs=candidate==="semua"?[actorId,fromDate,toDate]:[actorId,candidate,fromDate,toDate];
+   const rows=await (search?rowsQuery.bind(...rowsArgs,pattern,limit,offset):rowsQuery.bind(...rowsArgs,limit,offset)).all<{updated_at:number;data_json:string}>();
+   return reply(req,env,{actor_id:actorId,candidate,total:Number(count?.total||0),limit,offset,records:rows.results.map((row,index)=>({nomor_urut:offset+index+1,data:JSON.parse(row.data_json),changed_at:new Date(Number(row.updated_at)*1000).toISOString()}))});
   }
   if(path==="/internal/monitor/voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
@@ -277,8 +284,8 @@ export default {
    }
    if(body.dataset==="team_pemenangan_data"){
     const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
-    const count=await env.DB.prepare("SELECT count(*) total FROM team_choices WHERE tps_id=?").bind(assigned.tps_id).first<{total:number}>();
-    const rows=await env.DB.prepare("SELECT record_key,candidate,tps_id,version FROM team_choices WHERE tps_id=? ORDER BY record_key LIMIT ? OFFSET ?").bind(assigned.tps_id,limit,offset).all<{record_key:string;candidate:string;tps_id:string;version:number}>();
+    const count=await env.DB.prepare("SELECT count(*) total FROM team_choices WHERE tps_id=? AND candidate=?").bind(assigned.tps_id,session.candidate_code).first<{total:number}>();
+    const rows=await env.DB.prepare("SELECT record_key,candidate,tps_id,version FROM team_choices WHERE tps_id=? AND candidate=? ORDER BY record_key LIMIT ? OFFSET ?").bind(assigned.tps_id,session.candidate_code,limit,offset).all<{record_key:string;candidate:string;tps_id:string;version:number}>();
     return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({record_key:x.record_key,data:{calon:x.candidate,simulasi:true,tpsId:x.tps_id},version:x.version}))});
    }
    return reply(req,env,{error:"dataset_not_allowed"},400);
@@ -292,17 +299,19 @@ export default {
    for(const item of body.records){
     const key=String(item.record_key||"").trim(),candidate=String(item.data?.calon||""),expected=Number(item.expected_version);
     if(!key||!/^0[1-5]$/.test(candidate)||item.data?.simulasi!==true||!Number.isSafeInteger(expected)||expected<0)return reply(req,env,{error:"simulation_choice_required"},400);
+    if(!session.candidate_code||candidate!==session.candidate_code)return reply(req,env,{error:"candidate_scope_forbidden"},403);
     const voter=await env.DB.prepare("SELECT tps_id,data_json FROM voters WHERE record_key=?").bind(key).first<{tps_id:string;data_json:string}>();
     if(!voter)return reply(req,env,{error:"voter_not_found"},404);if(voter.tps_id!==assigned.tps_id)return reply(req,env,{error:"voter_outside_assigned_tps"},403);
     const current=await env.DB.prepare("SELECT version,candidate,actor_id FROM team_choices WHERE record_key=?").bind(key).first<{version:number;candidate:string;actor_id:string}>();
     const version=Number(current?.version||0);
+    if(current&&current.candidate!==session.candidate_code)return reply(req,env,{error:"voter_record_belongs_to_another_candidate"},403);
     if(version!==expected){conflicts.push({record_key:key,expected_version:expected,current_version:version,reason:"version_conflict"});continue;}
     const next=version+1;
     const write=await env.DB.prepare(`INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at) VALUES(?,?,?,?,?,?,unixepoch())
     ON CONFLICT(record_key) DO UPDATE SET candidate=excluded.candidate,tps_id=excluded.tps_id,actor_id=excluded.actor_id,actor_name=excluded.actor_name,version=excluded.version,updated_at=unixepoch() WHERE team_choices.version=?`).bind(key,candidate,voter.tps_id,session.id,session.nama,next,expected).run() as {meta?:{changes?:number}};
     if(Number(write.meta?.changes||0)===0){const actual=await env.DB.prepare("SELECT version FROM team_choices WHERE record_key=?").bind(key).first<{version:number}>();conflicts.push({record_key:key,expected_version:expected,current_version:Number(actual?.version||0),reason:"version_conflict"});continue;}
-    const eventId=crypto.randomUUID();await env.DB.prepare("INSERT INTO team_activity(event_id,actor_id,actor_name,actor_username,actor_region,action,record_key,tps_id,changed_at) VALUES(?,?,?,?,?,?,?,?,unixepoch())").bind(eventId,session.id,session.nama,session.username,session.wilayah,"pilihan_simulasi_diperbarui",key,voter.tps_id).run();
-    await queueMonitor(env,{type:"activity.append",activity:{event_id:eventId,actor_name:session.nama,actor_region:session.wilayah,action:"pilihan_simulasi_diperbarui",tps_id:voter.tps_id,changed_at:Math.floor(Date.now()/1000)}});
+    const eventId=crypto.randomUUID();await env.DB.prepare("INSERT INTO team_activity(event_id,actor_id,actor_name,actor_username,actor_region,action,record_key,tps_id,candidate,changed_at) VALUES(?,?,?,?,?,?,?,?,?,unixepoch())").bind(eventId,session.id,session.nama,session.username,session.wilayah,"pilihan_simulasi_diperbarui",key,voter.tps_id,session.candidate_code).run();
+    await queueMonitor(env,{type:"activity.append",activity:{event_id:eventId,actor_name:session.nama,actor_region:session.wilayah,candidate:session.candidate_code,action:"pilihan_simulasi_diperbarui",tps_id:voter.tps_id,changed_at:Math.floor(Date.now()/1000)}});
     let latest:Record<string,any>;
     try{latest=await updateCachedSummary(env,session,voter.tps_id,current?.candidate??null,candidate,!current,current?.actor_id??null,String((JSON.parse(voter.data_json||"{}") as Record<string,unknown>).jenisKelamin||""));}catch{latest=await makeSummary(env);await env.DB.prepare("INSERT INTO team_summary(snapshot_id,summary_json,updated_at) VALUES(1,?,unixepoch()) ON CONFLICT(snapshot_id) DO UPDATE SET summary_json=excluded.summary_json,updated_at=unixepoch()").bind(JSON.stringify(latest)).run();}
     await queueMonitor(env,{type:"summary.snapshot",summary:latest});

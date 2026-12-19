@@ -3,7 +3,7 @@ interface Statement { bind(...values:unknown[]):Statement; first<T=Record<string
 interface D1 { prepare(sql:string):Statement; }
 interface ServiceBinding { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; }
 interface Env { DB:D1; IDENTITY:ServiceBinding; TEAM:ServiceBinding; MONITOR_EVENT_SECRET:string; ALLOWED_ORIGINS?:string; }
-type Session={petugas_id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null};
+type Session={petugas_id:string;nama:string;username:string;peran:string;mode:string|null;wilayah:string|null;candidate_code:string|null};
 class ApiFailure extends Error { constructor(readonly code:string,readonly status:number){super(code);} }
 const enc=new TextEncoder();
 const hex=(a:ArrayBuffer)=>[...new Uint8Array(a)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -11,6 +11,7 @@ async function sign(raw:string,secret:string){const k=await crypto.subtle.import
 async function validSig(raw:string,sig:string,secret:string){if(!secret||!/^[a-f0-9]{64}$/i.test(sig))return false;const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);return crypto.subtle.verify("HMAC",k,Uint8Array.from(sig.match(/../g)!,x=>parseInt(x,16)),enc.encode(raw));}
 function cors(req:Request,env:Env){const origin=req.headers.get("Origin")||"";const allowed=(env.ALLOWED_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);const h=new Headers({"Vary":"Origin","Access-Control-Allow-Headers":"authorization,content-type,x-monitor-signature","Access-Control-Allow-Methods":"POST,OPTIONS"});if(allowed.includes(origin))h.set("Access-Control-Allow-Origin",origin);return h;}
 function reply(req:Request,env:Env,data:unknown,status=200){const h=cors(req,env);h.set("content-type","application/json; charset=utf-8");h.set("cache-control","no-store");const ray=req.headers.get("cf-ray");if(ray)h.set("x-cloudflare-ray",ray);return new Response(JSON.stringify(data),{status,headers:h});}
+function candidateAllowed(session:Session,candidate:string){const assigned=String(session.candidate_code||"");return assigned==="semua"||assigned===candidate;}
 async function readSession(req:Request,env:Env):Promise<Session|null>{
  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();if(!token)return null;
  let r:Response;
@@ -39,7 +40,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(event.type==="summary.snapshot"&&event.summary&&typeof event.summary==="object"){
     await env.DB.prepare("INSERT INTO monitor_snapshots(snapshot_id,summary_json,updated_at) VALUES(1,?,unixepoch()) ON CONFLICT(snapshot_id) DO UPDATE SET summary_json=excluded.summary_json,updated_at=unixepoch()").bind(JSON.stringify(event.summary)).run();
    }else if(event.type==="activity.append"&&event.activity){
-    const a=event.activity;await env.DB.prepare("INSERT OR IGNORE INTO monitor_activity(event_id,actor_name,actor_region,action,tps_id,changed_at) VALUES(?,?,?,?,?,?)").bind(event.event_id,String(a.actor_name||"Petugas"),String(a.actor_region||""),String(a.action||""),String(a.tps_id||""),Number(a.changed_at)||Math.floor(Date.now()/1000)).run();
+    const a=event.activity;await env.DB.prepare("INSERT OR IGNORE INTO monitor_activity(event_id,actor_name,actor_region,action,tps_id,candidate_code,changed_at) VALUES(?,?,?,?,?,?,?)").bind(event.event_id,String(a.actor_name||"Petugas"),String(a.actor_region||""),String(a.action||""),String(a.tps_id||""),String(a.candidate||""),Number(a.changed_at)||Math.floor(Date.now()/1000)).run();
    }else return reply(req,env,{error:"unsupported_event"},400);
    return reply(req,env,{success:true});
   }
@@ -58,10 +59,10 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    try{return reply(req,env,JSON.parse(raw));}catch(error){console.error("monitor-team-voters-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
   }
   if(body.action==="monitor_team_voters"){
-   const actorId=String((body as any).actor_id||"").trim(),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
+   const actorId=String((body as any).actor_id||"").trim(),candidate=session.candidate_code||"",limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
    const search=String(body.search||"").trim().slice(0,80),fromDate=String((body as any).from_date||"").trim(),toDate=String((body as any).to_date||"").trim();
-   if(!actorId||actorId.length>300||!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)||!/^\d{4}-\d{2}-\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
-   const internalBody=JSON.stringify({actor_id:actorId,limit,offset,search,from_date:fromDate,to_date:toDate});
+   if(!actorId||actorId.length>300||!candidate||!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)||!/^\d{4}-\d{2}-\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
+   const internalBody=JSON.stringify({actor_id:actorId,candidate,limit,offset,search,from_date:fromDate,to_date:toDate});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
    let upstream:Response;
    try{upstream=await env.TEAM.fetch("https://team.internal/internal/monitor/team-voters",{method:"POST",headers:{"content-type":"application/json","x-monitor-signature":signature},body:internalBody});}
@@ -71,8 +72,9 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    try{return reply(req,env,JSON.parse(raw));}catch(error){console.error("monitor-team-voters-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
   }
   if(body.action==="monitor_candidate_voters"){
-   const candidate=String(body.candidate||"semua"),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
+   const candidate=String(body.candidate||session.candidate_code||""),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
+   if(!candidateAllowed(session,candidate))return reply(req,env,{error:"candidate_scope_forbidden"},403);
    const internalBody=JSON.stringify({candidate,limit,offset});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
    let upstream:Response;
@@ -83,13 +85,9 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    try{return reply(req,env,JSON.parse(raw));}catch(error){console.error("monitor-candidate-voters-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
   }
   if(body.action==="monitor_summary"){
-   let cached:Record<string,unknown>={};
-   try{
-    const row=await env.DB.prepare("SELECT summary_json FROM monitor_snapshots WHERE snapshot_id=1").first<{summary_json:string}>();
-    if(row)cached=JSON.parse(row.summary_json) as Record<string,unknown>;
-   }catch(error){console.error("monitor-summary-cache-read-failed",error);throw new ApiFailure("monitor_storage_unavailable",503);}
-   const candidate=String(body.candidate||"semua");
+   const candidate=String(body.candidate||session.candidate_code||"");
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
+   if(!candidateAllowed(session,candidate))return reply(req,env,{error:"candidate_scope_forbidden"},403);
    const internalBody=JSON.stringify({candidate});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
    let upstream:Response;
@@ -99,13 +97,16 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(!upstream.ok){console.error("monitor-live-summary-rejected",{status:upstream.status,body:raw.slice(0,300)});throw new ApiFailure("team_summary_unavailable",upstream.status>=500?503:upstream.status);}
    let live:Record<string,unknown>;
    try{live=JSON.parse(raw) as Record<string,unknown>;}catch(error){console.error("monitor-live-summary-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
-   return reply(req,env,{...live,petugas:cached.petugas||[]});
+   return reply(req,env,{...live,petugas:Array.isArray(live.petugas)?live.petugas:[]});
   }
   if(body.action==="monitor_activity"){
    const limit=Math.max(1,Math.min(100,Number(body.limit)||50)),offset=Math.max(0,Number(body.offset)||0);
    try{
-    const count=await env.DB.prepare("SELECT count(*) total FROM monitor_activity").first<{total:number}>();
-    const rows=await env.DB.prepare("SELECT event_id,actor_name,actor_region,action,tps_id,changed_at FROM monitor_activity ORDER BY changed_at DESC LIMIT ? OFFSET ?").bind(limit,offset).all<Record<string,unknown>>();
+    const scoped=session.candidate_code!=="semua",where=scoped?" WHERE candidate_code=?":"";
+    const countQuery=env.DB.prepare("SELECT count(*) total FROM monitor_activity"+where);
+    const count=await (scoped?countQuery.bind(session.candidate_code):countQuery.bind()).first<{total:number}>();
+    const rowsQuery=env.DB.prepare("SELECT event_id,actor_name,actor_region,action,tps_id,changed_at FROM monitor_activity"+where+" ORDER BY changed_at DESC LIMIT ? OFFSET ?");
+    const rows=await (scoped?rowsQuery.bind(session.candidate_code,limit,offset):rowsQuery.bind(limit,offset)).all<Record<string,unknown>>();
     return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({event_id:x.event_id,actor:{nama:x.actor_name,wilayah:x.actor_region},action:x.action,tps_id:x.tps_id,changed_at:new Date(Number(x.changed_at)*1000).toISOString(),jumlah_data:1}))});
    }catch(error){console.error("monitor-activity-storage-read-failed",error);throw new ApiFailure("monitor_storage_unavailable",503);}
   }

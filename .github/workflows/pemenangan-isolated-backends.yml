@@ -37,8 +37,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: pemenangan-isolated-${{ github.ref }}
-  cancel-in-progress: true
+  group: pemenangan-isolated-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read

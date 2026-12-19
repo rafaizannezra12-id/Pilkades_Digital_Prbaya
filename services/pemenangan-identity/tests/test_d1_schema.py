@@ -114,6 +114,7 @@ class IdentityD1SchemaTests(unittest.TestCase):
         }
         forbidden = {"password", "password_hash", "password_secret_id", "password_plaintext"}
         self.assertTrue(columns.isdisjoint(forbidden))
+        self.assertIn("candidate_code", columns)
 
 
 if __name__ == "__main__":

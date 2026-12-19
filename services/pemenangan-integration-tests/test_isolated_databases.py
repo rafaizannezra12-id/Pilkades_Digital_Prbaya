@@ -37,6 +37,9 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         self.assertIn("team_summary", team)
         self.assertIn("monitor_snapshots", monitor)
         self.assertIn("monitor_activity", monitor)
+        self.assertIn("candidate_code", {r[1] for r in self.dbs["identity"].execute("PRAGMA table_info(identity_accounts)")})
+        self.assertIn("candidate", {r[1] for r in self.dbs["team"].execute("PRAGMA table_info(team_activity)")})
+        self.assertIn("candidate_code", {r[1] for r in self.dbs["monitor"].execute("PRAGMA table_info(monitor_activity)")})
         self.assertFalse({"voters", "team_choices", "monitor_activity"} & identity)
         self.assertFalse({"identity_accounts", "identity_sessions", "monitor_activity"} & team)
         self.assertFalse({"identity_accounts", "identity_sessions", "voters", "team_choices"} & monitor)
@@ -206,7 +209,7 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
 
     def test_identity_sessions_are_scoped_and_expiring(self):
         db = self.dbs["identity"]
-        db.execute("INSERT INTO identity_accounts VALUES('PTG-1','Nama','user01','Tim Pemenangan','team-pemenangan','TPS 001','Aktif',1)")
+        db.execute("INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,updated_at) VALUES('PTG-1','Nama','user01','Tim Pemenangan','team-pemenangan','TPS 001','Aktif',1)")
         db.execute("INSERT INTO identity_sessions VALUES('hash','PTG-1','team',9999999999,NULL)")
         self.assertEqual(db.execute("SELECT app FROM identity_sessions WHERE token_hash='hash'").fetchone()[0], "team")
         with self.assertRaises(sqlite3.IntegrityError):
@@ -214,9 +217,9 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
 
     def test_username_is_unique_case_insensitively(self):
         db = self.dbs["identity"]
-        db.execute("INSERT INTO identity_accounts VALUES('PTG-1','Nama','User01','Tim Pemenangan','team-pemenangan','TPS 001','Aktif',1)")
+        db.execute("INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,updated_at) VALUES('PTG-1','Nama','User01','Tim Pemenangan','team-pemenangan','TPS 001','Aktif',1)")
         with self.assertRaises(sqlite3.IntegrityError):
-            db.execute("INSERT INTO identity_accounts VALUES('PTG-2','Nama 2','user01','Tim Pemenangan','team-pemenangan','TPS 002','Aktif',1)")
+            db.execute("INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,updated_at) VALUES('PTG-2','Nama 2','user01','Tim Pemenangan','team-pemenangan','TPS 002','Aktif',1)")
 
 if __name__ == "__main__":
     unittest.main()
