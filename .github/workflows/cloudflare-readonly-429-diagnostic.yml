@@ -3,8 +3,7 @@ name: Cloudflare read-only login 429 diagnostic
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - .github/workflows/cloudflare-readonly-429-diagnostic.yml
 
@@ -19,7 +18,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Validate credentials and token identity
+      - name: Validate credentials
         shell: bash
         run: |
           set -euo pipefail
@@ -32,26 +31,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          inspect_get() {
-            local endpoint="$1"
-            local body_file status
-            body_file="$(mktemp)"
-            status="$(curl --silent --show-error --output "$body_file" --write-out '%{http_code}' \
-              --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-              --header "Content-Type: application/json" \
-              "https://api.cloudflare.com/client/v4/$endpoint")
-            echo "===== GET $endpoint (HTTP $status) ====="
-            if jq -e . "$body_file" >/dev/null 2>&1; then
-              if [[ "$status" == "200" ]]; then
-                jq -c '.result[]? | {id, name, phase, kind, version}' "$body_file"
-              else
-                jq -c '.errors[]? | {code, message}' "$body_file"
-              fi
-            else
-              echo "Response was not valid JSON; body suppressed."
-            fi
-            rm -f "$body_file"
-          }
-          inspect_get "accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
-          inspect_get "accounts/$CLOUDFLARE_ACCOUNT_ID/rulesets"
+          echo "===== Worker inventory ====="
+          curl --silent --show-error --fail-with-body \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts" \
+            | jq '{success, errors, result: [.result[]? | {id, handlers}]}'
+          echo "===== Account rulesets ====="
+          curl --silent --show-error \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/rulesets" \
+            | jq '{success, errors, result: [.result[]? | {id, name, phase, kind, version}]}'
           echo "READ-ONLY: no Worker, ruleset, account, session, or Supabase data was changed."
