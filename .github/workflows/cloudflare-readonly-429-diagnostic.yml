@@ -1,4 +1,4 @@
-name: Cloudflare read-only login 429 diagnostic (retry)
+name: Cloudflare read-only login 429 diagnostic 
 
 on:
   push:
