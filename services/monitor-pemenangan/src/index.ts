@@ -40,7 +40,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(event.type==="summary.snapshot"&&event.summary&&typeof event.summary==="object"){
     await env.DB.prepare("INSERT INTO monitor_snapshots(snapshot_id,summary_json,updated_at) VALUES(1,?,unixepoch()) ON CONFLICT(snapshot_id) DO UPDATE SET summary_json=excluded.summary_json,updated_at=unixepoch()").bind(JSON.stringify(event.summary)).run();
    }else if(event.type==="activity.append"&&event.activity){
-    const a=event.activity;await env.DB.prepare("INSERT OR IGNORE INTO monitor_activity(event_id,actor_name,actor_region,action,tps_id,changed_at) VALUES(?,?,?,?,?,?)").bind(event.event_id,String(a.actor_name||"Petugas"),String(a.actor_region||""),String(a.action||""),String(a.tps_id||""),Number(a.changed_at)||Math.floor(Date.now()/1000)).run();
+    const a=event.activity;await env.DB.prepare("INSERT OR IGNORE INTO monitor_activity(event_id,actor_name,actor_region,action,tps_id,candidate_code,changed_at) VALUES(?,?,?,?,?,?,?)").bind(event.event_id,String(a.actor_name||"Petugas"),String(a.actor_region||""),String(a.action||""),String(a.tps_id||""),String(a.candidate||""),Number(a.changed_at)||Math.floor(Date.now()/1000)).run();
    }else return reply(req,env,{error:"unsupported_event"},400);
    return reply(req,env,{success:true});
   }
@@ -102,13 +102,18 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(!upstream.ok){console.error("monitor-live-summary-rejected",{status:upstream.status,body:raw.slice(0,300)});throw new ApiFailure("team_summary_unavailable",upstream.status>=500?503:upstream.status);}
    let live:Record<string,unknown>;
    try{live=JSON.parse(raw) as Record<string,unknown>;}catch(error){console.error("monitor-live-summary-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
-   return reply(req,env,{...live,petugas:cached.petugas||[]});
+   const cachedStaff=Array.isArray(cached.petugas)?cached.petugas as Array<Record<string,unknown>>:[];
+   const visibleStaff=session.candidate_code==="semua"?cachedStaff:cachedStaff.filter(x=>x.candidate===session.candidate_code);
+   return reply(req,env,{...live,petugas:visibleStaff});
   }
   if(body.action==="monitor_activity"){
    const limit=Math.max(1,Math.min(100,Number(body.limit)||50)),offset=Math.max(0,Number(body.offset)||0);
    try{
-    const count=await env.DB.prepare("SELECT count(*) total FROM monitor_activity").first<{total:number}>();
-    const rows=await env.DB.prepare("SELECT event_id,actor_name,actor_region,action,tps_id,changed_at FROM monitor_activity ORDER BY changed_at DESC LIMIT ? OFFSET ?").bind(limit,offset).all<Record<string,unknown>>();
+    const scoped=session.candidate_code!=="semua",where=scoped?" WHERE candidate_code=?":"";
+    const countQuery=env.DB.prepare("SELECT count(*) total FROM monitor_activity"+where);
+    const count=await (scoped?countQuery.bind(session.candidate_code):countQuery.bind()).first<{total:number}>();
+    const rowsQuery=env.DB.prepare("SELECT event_id,actor_name,actor_region,action,tps_id,changed_at FROM monitor_activity"+where+" ORDER BY changed_at DESC LIMIT ? OFFSET ?");
+    const rows=await (scoped?rowsQuery.bind(session.candidate_code,limit,offset):rowsQuery.bind(limit,offset)).all<Record<string,unknown>>();
     return reply(req,env,{total:Number(count?.total||0),records:rows.results.map(x=>({event_id:x.event_id,actor:{nama:x.actor_name,wilayah:x.actor_region},action:x.action,tps_id:x.tps_id,changed_at:new Date(Number(x.changed_at)*1000).toISOString(),jumlah_data:1}))});
    }catch(error){console.error("monitor-activity-storage-read-failed",error);throw new ApiFailure("monitor_storage_unavailable",503);}
   }
