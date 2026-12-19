@@ -261,7 +261,7 @@ class MainActivity : Activity() {
             try{
                 // Ringkasan adalah data utama dashboard. Tampilkan segera setelah berhasil,
                 // jangan sembunyikan hanya karena endpoint riwayat sedang bermasalah.
-                summary=post(DATA,JSONObject().put("action","monitor_summary").put("candidate",user.optString("calon_kode").ifBlank{"semua"}),token)
+                summary=post(DATA,JSONObject().put("action","monitor_summary").put("candidate",user.optString("candidate_code").ifBlank{"semua"}),token)
                 activityLoadError=""
                 runOnUiThread{showApp()}
                 try{
@@ -282,7 +282,7 @@ class MainActivity : Activity() {
         val header=LinearLayout(this).apply{orientation=1;setPadding(dp(17),dp(13),dp(17),dp(13));setBackgroundColor(NAVY)}
         header.addView(label("PILKADES DIGITAL",10f,0xFFB9D2FF.toInt(),true));header.addView(label("PEMANTAU PEMENANGAN",18f,Color.WHITE,true))
         header.addView(label("${user.optString("nama")} • ${user.optString("peran")}",11f,0xFFE0E9F8.toInt()))
-        header.addView(label("CAKUPAN: SELURUH TPS  |  READ-ONLY",10f,0xFFB9D2FF.toInt(),true))
+        header.addView(label("CAKUPAN: ${user.optString("candidate_code").let { if(it=="semua"||it.isBlank()) "SELURUH CALON" else "CALON "+it }} • SELURUH TPS  |  READ-ONLY",10f,0xFFB9D2FF.toInt(),true))
         val headerActions=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
         val reload=button("Muat Ulang Data"){loadData()};headerActions.addView(reload,LinearLayout.LayoutParams(0,dp(34),1f).apply{rightMargin=dp(6)})
         val logout=button("Keluar",RED){logoutAndLogin()};logout.textSize=10f;logout.setPadding(dp(7),0,dp(7),0);headerActions.addView(logout,LinearLayout.LayoutParams(-2,dp(34)))
@@ -429,7 +429,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA,JSONObject().put("action","monitor_team_voters").put("actor_id",selectedPetugas.optString("id")).put("limit",100).put("offset",offset).put("search",teamSearch).put("from_date",teamFromDate).put("to_date",teamToDate),token)
+                val response=post(DATA,JSONObject().put("action","monitor_team_voters").put("actor_id",selectedPetugas.optString("id")).put("candidate",user.optString("candidate_code").ifBlank{"semua"}).put("limit",100).put("offset",offset).put("search",teamSearch).put("from_date",teamFromDate).put("to_date",teamToDate),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="team_detail"&&selectedPetugas.optString("id")==response.optString("actor_id")){
@@ -577,7 +577,7 @@ class MainActivity : Activity() {
         body.addView(label("Filter Calon",11f,NAVY,true))
         val allOptions=listOf("Semua Calon","01 — MUSTAKIM","02 — SUTIMAN, SH","03 — GUPRAN, A.Md.Kep","04 — LL HERMAN SUGANDI, ST.SH","05 — LALU SUDI, S.Pd")
         val allValues=listOf("semua","01","02","03","04","05")
-        val assignedCode=user.optString("calon_kode")
+        val assignedCode=user.optString("candidate_code")
         val options=if(assignedCode.isBlank())allOptions else allOptions.filterIndexed{index,_->index==allValues.indexOf(assignedCode)}
         val values=if(assignedCode.isBlank())allValues else listOf(assignedCode)
         if(assignedCode.isNotBlank()&&reviewCandidate!=assignedCode)reviewCandidate=assignedCode
@@ -635,7 +635,7 @@ class MainActivity : Activity() {
             Triple("04","LL HERMAN SUGANDI, ST.SH","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-4.jpg"),
             Triple("05","LALU SUDI, S.Pd","https://raw.githubusercontent.com/rafaizannezra12-id/Pilkades_Digital_Prbaya/main/calon-5.jpg")
         )
-        val assignedCode=user.optString("calon_kode")
+        val assignedCode=user.optString("candidate_code")
         val candidates=if(assignedCode.isBlank())allCandidates else allCandidates.filter{it.first==assignedCode}
         val table=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;background=bg(Color.WHITE,8);setPadding(dp(2),dp(3),dp(2),dp(3))}
         val header=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
