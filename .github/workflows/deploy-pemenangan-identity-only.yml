@@ -62,6 +62,17 @@ jobs:
           fi
           echo "database_id=$db_id" >> "$GITHUB_OUTPUT"
 
+      - name: Apply Identity D1 migrations
+        shell: bash
+        env:
+          DB_ID: ${{ steps.d1.outputs.database_id }}
+        run: |
+          set -euo pipefail
+          cd services/pemenangan-identity
+          cp wrangler.toml.example wrangler.toml
+          sed -i "s/REPLACE_WITH_IDENTITY_D1_DATABASE_ID/$DB_ID/g" wrangler.toml
+          wrangler d1 migrations apply pilkades-pemenangan-identity --remote
+
       - name: Deploy Identity Worker without touching D1 data
         shell: bash
         env:
