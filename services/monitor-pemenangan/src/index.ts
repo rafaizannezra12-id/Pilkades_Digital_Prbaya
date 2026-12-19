@@ -90,8 +90,9 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
     const row=await env.DB.prepare("SELECT summary_json FROM monitor_snapshots WHERE snapshot_id=1").first<{summary_json:string}>();
     if(row)cached=JSON.parse(row.summary_json) as Record<string,unknown>;
    }catch(error){console.error("monitor-summary-cache-read-failed",error);throw new ApiFailure("monitor_storage_unavailable",503);}
-   const candidate=String(body.candidate||"semua");
+   const candidate=String(body.candidate||session.candidate_code||"");
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
+   if(!candidateAllowed(session,candidate))return reply(req,env,{error:"candidate_scope_forbidden"},403);
    const internalBody=JSON.stringify({candidate});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
    let upstream:Response;
