@@ -101,7 +101,7 @@ async function verifyPassword(env: Env, id: string, password: string) {
   return (await r.json()) === true;
 }
 async function syncAccount(env: Env, account: Account, candidateCode?: string | null) {
-  const previous = await env.DB.prepare("SELECT nama,username,peran,mode,wilayah,status FROM identity_accounts WHERE petugas_id=?")
+  const previous = await env.DB.prepare("SELECT nama,username,peran,mode,wilayah,status,candidate_code FROM identity_accounts WHERE petugas_id=?")
     .bind(account.id).first<Record<string, unknown>>();
   const changed = (!!previous && ["nama","username","peran","mode","wilayah","status"].some(key => String(previous[key] ?? "") !== String((account as unknown as Record<string, unknown>)[key] ?? ""))) || (!!previous && candidateCode !== undefined && String(previous.candidate_code ?? "") !== String(candidateCode ?? ""));
   await env.DB.prepare(`INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,candidate_code,updated_at)
