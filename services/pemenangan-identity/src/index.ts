@@ -25,6 +25,32 @@ type Account = {
 const encoder = new TextEncoder();
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
 async function sha256(value: string) { return hex(await crypto.subtle.digest("SHA-256", encoder.encode(value))); }
+
+// Rate-limit failed password attempts by normalized username and Cloudflare client IP.
+// The D1 table is created by migration 0002_login_rate_limit.sql.
+async function loginBucket(req: Request, username: string) {
+  const ip = req.headers.get("cf-connecting-ip") || "unknown";
+  return await sha256(username.toLowerCase() + "\\n" + ip);
+}
+async function loginBlocked(env: Env, bucket: string) {
+  const row = await env.DB.prepare("SELECT blocked_until FROM identity_login_attempts WHERE bucket_key=?")
+    .bind(bucket).first<{ blocked_until: number }>();
+  const remaining = Number(row?.blocked_until || 0) - Math.floor(Date.now() / 1000);
+  return Math.max(0, remaining);
+}
+async function recordLoginFailure(env: Env, bucket: string) {
+  await env.DB.prepare(`INSERT INTO identity_login_attempts(bucket_key,window_started_at,failures,blocked_until)
+    VALUES(?,unixepoch(),1,0)
+    ON CONFLICT(bucket_key) DO UPDATE SET
+      failures=CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-900 THEN 1 ELSE identity_login_attempts.failures+1 END,
+      window_started_at=CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-900 THEN unixepoch() ELSE identity_login_attempts.window_started_at END,
+      blocked_until=CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-900 THEN 0
+        WHEN identity_login_attempts.failures+1>=8 THEN unixepoch()+900 ELSE identity_login_attempts.blocked_until END`)
+    .bind(bucket).run();
+}
+async function clearLoginFailures(env: Env, bucket: string) {
+  await env.DB.prepare("DELETE FROM identity_login_attempts WHERE bucket_key=?").bind(bucket).run();
+}
 function cors(req: Request, env: Env) {
   const origin = req.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
@@ -87,19 +113,29 @@ export default {
       if (url.pathname === "/v1/login") {
         const body = await req.json() as { username?: string; password?: string; app?: string; takeover?: boolean };
         const username = String(body.username || "").trim().toLowerCase();
-        // Generated petugas passwords are alphanumeric; discard accidental surrounding whitespace from mobile input.
-        const password = typeof body.password === "string" ? body.password.trim() : "";
+        // Passwords are opaque credentials: preserve every character exactly as entered.
+        const password = typeof body.password === "string" ? body.password : "";
         const app = body.app === "team" || body.app === "monitor" ? body.app : "";
         if (!/^[a-z0-9._-]{3,40}$/.test(username) || !password || !app) return response(req, env, { error: "credentials_and_app_required" }, 400);
+        const bucket = await loginBucket(req, username);
+        const retryAfter = await loginBlocked(env, bucket);
+        if (retryAfter > 0) {
+          const limited = response(req, env, { error: "login_rate_limited", message: "Terlalu banyak percobaan login. Coba lagi beberapa menit." }, 429);
+          limited.headers.set("Retry-After", String(retryAfter));
+          return limited;
+        }
         const account = await supabaseAccount(env, username);
         if (!account || normalize(account.status) !== "aktif") {
+          await recordLoginFailure(env, bucket);
+          return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
+        }
+        if (!(await verifyPassword(env, account.id, password))) {
+          await recordLoginFailure(env, bucket);
           return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
         }
         const role = normalize(account.peran);
         if (appForRole(role) !== app) return response(req, env, { error: "role_not_allowed_for_app" }, 403);
-        if (!(await verifyPassword(env, account.id, password))) {
-          return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
-        }
+        await clearLoginFailures(env, bucket);
         await syncAccount(env, account);
         // Expired sessions do not occupy the account's single active-device slot.
         await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL AND expires_at<=unixepoch()").bind(account.id).run();
