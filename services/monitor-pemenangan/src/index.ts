@@ -85,11 +85,6 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    try{return reply(req,env,JSON.parse(raw));}catch(error){console.error("monitor-candidate-voters-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
   }
   if(body.action==="monitor_summary"){
-   let cached:Record<string,unknown>={};
-   try{
-    const row=await env.DB.prepare("SELECT summary_json FROM monitor_snapshots WHERE snapshot_id=1").first<{summary_json:string}>();
-    if(row)cached=JSON.parse(row.summary_json) as Record<string,unknown>;
-   }catch(error){console.error("monitor-summary-cache-read-failed",error);throw new ApiFailure("monitor_storage_unavailable",503);}
    const candidate=String(body.candidate||session.candidate_code||"");
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
    if(!candidateAllowed(session,candidate))return reply(req,env,{error:"candidate_scope_forbidden"},403);
@@ -102,9 +97,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(!upstream.ok){console.error("monitor-live-summary-rejected",{status:upstream.status,body:raw.slice(0,300)});throw new ApiFailure("team_summary_unavailable",upstream.status>=500?503:upstream.status);}
    let live:Record<string,unknown>;
    try{live=JSON.parse(raw) as Record<string,unknown>;}catch(error){console.error("monitor-live-summary-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
-   const cachedStaff=Array.isArray(cached.petugas)?cached.petugas as Array<Record<string,unknown>>:[];
-   const visibleStaff=session.candidate_code==="semua"?cachedStaff:cachedStaff.filter(x=>x.candidate===session.candidate_code);
-   return reply(req,env,{...live,petugas:visibleStaff});
+   return reply(req,env,{...live,petugas:Array.isArray(live.petugas)?live.petugas:[]});
   }
   if(body.action==="monitor_activity"){
    const limit=Math.max(1,Math.min(100,Number(body.limit)||50)),offset=Math.max(0,Number(body.offset)||0);
