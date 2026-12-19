@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS team_activity (
   action TEXT NOT NULL,
   record_key TEXT,
   tps_id TEXT,
+  candidate TEXT,
   changed_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS team_activity_changed ON team_activity(changed_at DESC);
