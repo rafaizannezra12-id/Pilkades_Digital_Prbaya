@@ -213,6 +213,31 @@ class MainActivity : Activity() {
     }
     private fun verify(){io.execute{try{user=post(IDENTITY.trimEnd('/')+"/v1/session/check",JSONObject().put("app","monitor"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
     private fun clearSession(){val oldToken=token;if(oldToken.isNotBlank())io.execute{try{post(IDENTITY.trimEnd('/')+"/v1/logout",JSONObject(),oldToken)}catch(_:Exception){}};token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
+    // User-initiated logout must be confirmed by the identity server before the app
+    // returns to the login screen. This prevents a discarded local token leaving the
+    // server-side single-device session active when the app is immediately closed.
+    private fun logoutAndLogin(){
+        val oldToken=token
+        if(oldToken.isBlank()){
+            clearSession(); user=JSONObject(); summary=JSONObject(); activityRows=JSONArray()
+            login("Anda telah keluar."); return
+        }
+        io.execute {
+            try {
+                post(IDENTITY.trimEnd('/')+"/v1/logout",JSONObject(),oldToken)
+                runOnUiThread {
+                    token=""
+                    getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()
+                    user=JSONObject(); summary=JSONObject(); activityRows=JSONArray()
+                    login("Anda telah keluar.")
+                }
+            } catch(e:Exception) {
+                runOnUiThread {
+                    Toast.makeText(this,"Logout ke server belum berhasil: "+(e.message ?: "koneksi gagal")+". Token tetap disimpan; coba lagi.",Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     private fun loadData(){
         message("Memuat ringkasan pemantauan...")
         io.execute{
@@ -243,7 +268,7 @@ class MainActivity : Activity() {
         header.addView(label("CAKUPAN: SELURUH TPS  |  READ-ONLY",10f,0xFFB9D2FF.toInt(),true))
         val headerActions=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
         val reload=button("Muat Ulang Data"){loadData()};headerActions.addView(reload,LinearLayout.LayoutParams(0,dp(34),1f).apply{rightMargin=dp(6)})
-        val logout=button("Keluar",RED){clearSession();user=JSONObject();summary=JSONObject();activityRows=JSONArray();login("Anda telah keluar.")};logout.textSize=10f;logout.setPadding(dp(7),0,dp(7),0);headerActions.addView(logout,LinearLayout.LayoutParams(-2,dp(34)))
+        val logout=button("Keluar",RED){logoutAndLogin()};logout.textSize=10f;logout.setPadding(dp(7),0,dp(7),0);headerActions.addView(logout,LinearLayout.LayoutParams(-2,dp(34)))
         header.addView(headerActions)
         root.addView(header)
         val scroll=ScrollView(this);scroll.isFillViewport=true;body=LinearLayout(this).apply{orientation=1;setPadding(if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13))};scroll.addView(body)
