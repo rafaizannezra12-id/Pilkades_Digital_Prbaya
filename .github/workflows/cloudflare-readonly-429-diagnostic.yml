@@ -42,4 +42,10 @@ jobs:
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/rulesets" \
             | jq '{success, errors, result: [.result[]? | {id, name, phase, kind, version}]}'
-          echo "READ-ONLY: no Worker, ruleset, account, session, or Supabase data was changed."
+          echo "===== Safe Identity Worker edge probe (dummy username; no account/session writes) ====="
+          curl --silent --show-error --max-time 20 --include \
+            --request POST \
+            --header "content-type: application/json" \
+            --data '{"username":"diagnostic-probe-no-account","password":"not-a-real-password","app":"monitor"}' \
+            "https://pilkades-pemenangan-identity.rafaizannezra12.workers.dev/v1/login" || true
+          echo "READ-ONLY: dummy username is not a real account; no Worker, ruleset, account, session, or Supabase data was changed."
