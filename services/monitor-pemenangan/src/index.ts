@@ -1,3 +1,4 @@
+// Shared-secret deployment: this Worker is deployed together with Team Worker so both use the same MONITOR_EVENT_SECRET.
 interface Statement { bind(...values:unknown[]):Statement; first<T=Record<string,unknown>>():Promise<T|null>; all<T=Record<string,unknown>>():Promise<{results:T[]}>; run():Promise<unknown>; }
 interface D1 { prepare(sql:string):Statement; }
 interface ServiceBinding { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; }
