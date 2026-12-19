@@ -18,38 +18,39 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Validate credentials are present
+      - name: Validate credentials and token identity
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Cloudflare API token secret is missing"; exit 1; }
-          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[A-Fa-f0-9]{32}$ ]] || { echo "::error::Cloudflare account ID is missing or malformed"; exit 1; }
-
-      - name: Verify token identity (read-only)
-        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[A-Fa-f0-9]{32}$ ]]
           npm install --global wrangler@4
           wrangler whoami
 
-      - name: Inspect account Worker scripts and account rulesets (read-only)
+      - name: Read Worker inventory and account rulesets
         shell: bash
         run: |
           set -euo pipefail
-          for endpoint in \
-            "accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts" \
-            "accounts/$CLOUDFLARE_ACCOUNT_ID/rulesets"; do
-            echo "===== GET $endpoint ====="
-            response="$(curl --silent --show-error --get \
+          inspect_get() {
+            local endpoint="$1"
+            local body_file status
+            body_file="$(mktemp)"
+            status="$(curl --silent --show-error --output "$body_file" --write-out '%{http_code}' \
               --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               --header "Content-Type: application/json" \
-              --write-out $'\\nHTTP_STATUS:%{http_code}' \
               "https://api.cloudflare.com/client/v4/$endpoint")"
-            status="${response##*HTTP_STATUS:}"
-            body="${response%$'\\n'HTTP_STATUS:*}"
-            echo "HTTP status: $status"
-            if [[ "$status" == "200" ]]; then
-              printf '%s' "$body" | jq -r '.result[]? | if has("id") then {id, name, phase, kind, version} else . end'
+            echo "===== GET $endpoint (HTTP $status) ====="
+            if jq -e . "$body_file" >/dev/null 2>&1; then
+              if [[ "$status" == "200" ]]; then
+                jq -c '.result[]? | {id, name, phase, kind, version}' "$body_file"
+              else
+                jq -c '.errors[]? | {code, message}' "$body_file"
+              fi
             else
-              printf '%s' "$body" | jq -r '.errors[]? | {code, message}'
+              echo "Response was not valid JSON; body suppressed."
             fi
-          done
+            rm -f "$body_file"
+          }
+          inspect_get "accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
+          inspect_get "accounts/$CLOUDFLARE_ACCOUNT_ID/rulesets"
           echo "READ-ONLY: no Worker, ruleset, account, session, or Supabase data was changed."
