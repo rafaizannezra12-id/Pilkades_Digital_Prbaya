@@ -16,6 +16,7 @@ on:
       - "supabase/functions/_shared/**"
       - "supabase/migrations/**"
       - "supabase/config.toml"
+      - ".github/workflows/supabase-deploy.yml"
   workflow_dispatch:
     inputs:
       apply_migrations:
