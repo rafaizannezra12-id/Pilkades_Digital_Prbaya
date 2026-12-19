@@ -85,7 +85,7 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname === "/v1/login") {
-        const body = await req.json() as { username?: string; password?: string; app?: string };
+        const body = await req.json() as { username?: string; password?: string; app?: string; takeover?: boolean };
         const username = String(body.username || "").trim().toLowerCase();
         // Generated petugas passwords are alphanumeric; discard accidental surrounding whitespace from mobile input.
         const password = typeof body.password === "string" ? body.password.trim() : "";
