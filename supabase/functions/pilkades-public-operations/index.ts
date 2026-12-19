@@ -66,7 +66,18 @@ Deno.serve(async (req: Request) => {
     }
 
     const action = String(body.action || "");
-    if (action === "logout") return reply({ logged_out: true });
+    if (action === "logout") {
+      // Revoke the single-device session in the same store used by login-username.
+      // Match both petugas_id and token session id so an old token cannot revoke a newer login.
+      if (!identity.sid) return reply({ error: "Sesi perangkat tidak valid." }, 401);
+      const { error: revokeError } = await db.from("pilkades_petugas_sessions")
+        .delete().eq("petugas_id", identity.sub).eq("session_id", identity.sid);
+      if (revokeError) {
+        console.error("Logout session revoke:", revokeError.message);
+        return reply({ error: "Sesi petugas gagal diakhiri di server." }, 500);
+      }
+      return reply({ logged_out: true });
+    }
 
     if (action === "dpt_list") {
       const limit = Math.min(500, Math.max(1, Number(body.limit || 500)));
