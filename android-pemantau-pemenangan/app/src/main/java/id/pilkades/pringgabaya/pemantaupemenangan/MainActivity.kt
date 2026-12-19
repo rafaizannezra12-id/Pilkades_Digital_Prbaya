@@ -188,9 +188,9 @@ class MainActivity : Activity() {
             if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return@button}
             info.text="Memverifikasi akun..."
             io.execute{try{
-                val res=post(IDENTITY,JSONObject().put("action","login").put("username",u.text.toString().trim()).put("password",p.text.toString()),"")
+                val res=post(IDENTITY.trimEnd('/')+"/v1/login",JSONObject().put("username",u.text.toString().trim()).put("password",p.text.toString()).put("app","monitor"),"")
                 token=res.getString("token")
-                val candidate=post(DATA,JSONObject().put("action","session"),token).getJSONObject("account")
+                val candidate=res.getJSONObject("account")
                 requireMonitorRole(candidate);user=candidate
                 getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().putString("token",token).apply()
                 runOnUiThread{loadData()}
@@ -204,8 +204,8 @@ class MainActivity : Activity() {
         if(!(role=="admin pusat" || role=="calon kepala desa" || role=="koordinator team pemenangan" || role=="pemantau calon" || mode=="pemantau-pemenangan"))
             throw Exception("Aplikasi ini khusus akun Pemantau Pemenangan.")
     }
-    private fun verify(){io.execute{try{user=post(IDENTITY,JSONObject().put("action","me"),token).getJSONObject("petugas");user=post(DATA,JSONObject().put("action","session"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
-    private fun clearSession(){val oldToken=token;if(oldToken.isNotBlank())io.execute{try{post(IDENTITY,JSONObject().put("action","logout"),oldToken)}catch(_:Exception){}};token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
+    private fun verify(){io.execute{try{user=post(IDENTITY.trimEnd('/')+"/v1/session/check",JSONObject().put("app","monitor"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
+    private fun clearSession(){val oldToken=token;if(oldToken.isNotBlank())io.execute{try{post(IDENTITY.trimEnd('/')+"/v1/logout",JSONObject(),oldToken)}catch(_:Exception){}};token="";getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().clear().apply()}
     private fun loadData(){
         message("Memuat ringkasan pemantauan...")
         io.execute{
