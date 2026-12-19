@@ -191,6 +191,10 @@ export default {
    const body=JSON.parse(raw) as {candidate?:string};
    const candidate=String(body.candidate||"semua");
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
+   const staffWhere=candidate==="semua"?"":" WHERE candidate=?";
+   const staffQuery=env.DB.prepare("SELECT actor_id id,actor_name nama,actor_username username,actor_region wilayah,candidate,count(DISTINCT record_key) sudah_didata,count(*) jumlah_perubahan,max(changed_at) terakhir_aktivitas FROM team_activity"+staffWhere+" GROUP BY actor_id,actor_name,actor_username,actor_region,candidate ORDER BY terakhir_aktivitas DESC LIMIT 100");
+   const staffRows=await (candidate==="semua"?staffQuery.bind():staffQuery.bind(candidate)).all<Record<string,unknown>>();
+   const petugas=staffRows.results.map(x=>({...x,terakhir_aktivitas:new Date(Number(x.terakhir_aktivitas||0)*1000).toISOString()}));
    const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();
    if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
    const voters=await env.DB.prepare("SELECT record_key,tps_id,data_json FROM voters ORDER BY record_key").all<{record_key:string;tps_id:string;data_json:string}>();
@@ -215,7 +219,7 @@ export default {
    const doneKeys=new Set(choices.results.map(c=>c.record_key));
    const terdataL=voters.results.filter(v=>doneKeys.has(v.record_key)&&String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="L").length;
    const terdataP=voters.results.filter(v=>doneKeys.has(v.record_key)&&String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="P").length;
-   return reply(req,env,{candidate,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Number((done*100/total).toFixed(1)):0,total_laki:allL,total_perempuan:allP,terdata_laki:terdataL,terdata_perempuan:terdataP,tps_terdata:tps.filter(x=>x.sudah_didata>0).length,tps_selesai:tps.filter(x=>x.progres===100).length,jumlah_tps:tps.length,tps,calon:Object.keys(totals).map(c=>({calon:c,jumlah:totals[c],persentase:done?Number((totals[c]*100/done).toFixed(1)):0}))});
+   return reply(req,env,{candidate,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Number((done*100/total).toFixed(1)):0,total_laki:allL,total_perempuan:allP,terdata_laki:terdataL,terdata_perempuan:terdataP,tps_terdata:tps.filter(x=>x.sudah_didata>0).length,tps_selesai:tps.filter(x=>x.progres===100).length,jumlah_tps:tps.length,tps,calon:Object.keys(totals).map(c=>({calon:c,jumlah:totals[c],persentase:done?Number((totals[c]*100/done).toFixed(1)):0})),petugas});
   }
   if(path==="/internal/monitor/candidate-voters"){
    const raw=await req.text();if(!(await validSig(raw,req.headers.get("x-monitor-signature")||"",env.MONITOR_EVENT_SECRET)))return reply(req,env,{error:"unauthorized"},401);
