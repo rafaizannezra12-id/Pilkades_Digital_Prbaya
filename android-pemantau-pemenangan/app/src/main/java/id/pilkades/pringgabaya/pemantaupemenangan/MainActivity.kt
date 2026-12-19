@@ -212,7 +212,7 @@ class MainActivity : Activity() {
             try{
                 // Ringkasan adalah data utama dashboard. Tampilkan segera setelah berhasil,
                 // jangan sembunyikan hanya karena endpoint riwayat sedang bermasalah.
-                summary=post(DATA,JSONObject().put("action","monitor_summary"),token)
+                summary=post(DATA,JSONObject().put("action","monitor_summary").put("candidate",user.optString("calon_kode").ifBlank{"semua"}),token)
                 activityLoadError=""
                 runOnUiThread{showApp()}
                 try{
@@ -240,7 +240,6 @@ class MainActivity : Activity() {
         header.addView(headerActions)
         root.addView(header)
         val scroll=ScrollView(this);scroll.isFillViewport=true;body=LinearLayout(this).apply{orientation=1;setPadding(if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13),if(tab=="riwayat")dp(5) else dp(13))};scroll.addView(body)
-        if(tab=="riwayat" || tab=="hasil")scroll.setOnTouchListener{_,_->true}
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val nav=LinearLayout(this).apply{setBackgroundColor(Color.WHITE);gravity=Gravity.CENTER}
         listOf("home" to "Beranda","tps" to "TPS","petugas" to "Petugas","riwayat" to "Rekap Hasil","hasil" to "Hasil").forEach{(k,t)->
@@ -496,7 +495,7 @@ class MainActivity : Activity() {
         }
         val separator=View(this).apply{setBackgroundColor(0xFFDCE4EF.toInt())}
         table.addView(separator,LinearLayout.LayoutParams(-1,dp(1)))
-        val totalPercent=if(allL+allP>0) "%.1f%%".format(Locale.ROOT,doneL*100.0/(allL+allP)) else ""
+        val totalPercent=if(allL+allP>0) "%.1f%%".format(Locale.ROOT,(doneL+doneP)*100.0/(allL+allP)) else ""
         dataRow(listOf("TOTAL",allL.toString(),allP.toString(),(allL+allP).toString(),doneL.toString(),doneP.toString(),(doneL+doneP).toString(),totalPercent),true)
         body.addView(table,LinearLayout.LayoutParams(-1,-2))
         body.addView(button("REVIEW"){tab="review";reviewRows=JSONArray();reviewTotal=0;reviewOffset=0;reviewError="";render();loadCandidateReview(true)},LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(9)})
