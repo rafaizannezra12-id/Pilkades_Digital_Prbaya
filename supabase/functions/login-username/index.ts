@@ -126,7 +126,9 @@ Deno.serve(async (req: Request) => {
       return reply({ petugas: { ...caller, calon_id: assignment?.calon_id || null, tps_id: assignment?.tps_id || null } });
     }
 
-    if (action === "review_password") {
+    // Backward-compatible alias: the Admin UI currently sends "reveal_password".
+    // Keep both names mapped to the same privileged password-review handler.
+    if (action === "review_password" || action === "reveal_password") {
       const callerRole = String(caller.peran || "").trim().toLowerCase().replace(/\s+/g, " ");
       if (!["admin pusat", "admin", "administrator panitia", "admin panitia"].includes(callerRole)) {
         return reply({ error: "Hanya Admin Pusat atau Administrator Panitia yang dapat meninjau password akun." }, 403);
