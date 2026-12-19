@@ -18,21 +18,28 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Query Identity Worker response statuses (read-only)
+      - name: Inspect account rate-limit rules and Worker response telemetry (read-only)
         shell: bash
         run: |
           set -euo pipefail
+          BASE="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
+          for phase in http_ratelimit http_request_firewall_custom http_request_firewall_managed; do
+            echo "===== ACCOUNT RULESET PHASE: $phase ====="
+            curl --silent --show-error --max-time 30 \
+              --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "$BASE/rulesets/phases/$phase/entrypoint" | jq '{success,errors,result:{id,name,phase,kind,version,rules}}'
+          done
+          echo "===== ACCOUNT RULESET INVENTORY ====="
+          curl --silent --show-error --max-time 30 \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "$BASE/rulesets" | jq '{success,errors,result:[.result[]? | {id,name,phase,kind,version}] }'
           START="$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
           QUERY='query { viewer { accounts(filter: { accountTag: "'"${CLOUDFLARE_ACCOUNT_ID}"'" }) { workersInvocationsAdaptive(limit: 1000, filter: { datetime_geq: "'"${START}"'", scriptName: "pilkades-pemenangan-identity" }) { sum { requests errors } dimensions { datetime scriptName status httpResponseStatus coloCode } } } } }'
-          RESPONSE="$(jq -n --arg query "$QUERY" '{query:$query}' | curl --silent --show-error --max-time 40 \
+          echo "===== WORKER INVOCATION TELEMETRY ====="
+          jq -n --arg query "$QUERY" '{query:$query}' | curl --silent --show-error --max-time 40 \
             --request POST \
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             --header "Content-Type: application/json" \
             --data-binary @- \
-            https://api.cloudflare.com/client/v4/graphql)"
-          echo "$RESPONSE" | jq .
-          if [[ "$(echo "$RESPONSE" | jq -r '(.errors // []) | length')" != "0" ]]; then
-            echo "Cloudflare GraphQL returned an error; inspect the message above."
-            exit 1
-          fi
-          echo "Read-only query complete. No user accounts, sessions, or Worker settings were changed."
+            https://api.cloudflare.com/client/v4/graphql | jq .
+          echo "Read-only inspection complete. No accounts, sessions, passwords, or Worker settings changed."
