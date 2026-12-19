@@ -3,6 +3,7 @@ name: Cloudflare read-only login 429 diagnostic
 on:
   push:
     branches:
+      - main
       - diagnostic/cloudflare-readonly-429
     paths:
       - .github/workflows/cloudflare-readonly-429-diagnostic.yml
