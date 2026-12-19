@@ -141,6 +141,26 @@ Deno.serve(async (req: Request) => {
         .select("id, nama, username, peran, mode, wilayah, kontak, status, auth_user_id")
         .single();
       if (saveError) return response({ error: "Gagal menyimpan profil petugas: " + saveError.message }, 500);
+
+      // Pemenangan Identity Worker verifies petugas_kredensial, while this
+      // function also manages Supabase Auth. Keep both password stores in sync
+      // whenever a Pemenangan account password is created or explicitly changed.
+      const isPemenanganAccount =
+        mode === "pemantau-pemenangan" ||
+        mode === "team-pemenangan" ||
+        /saksi|pemantau|team pemenangan/i.test(peran);
+      if (password && isPemenanganAccount) {
+        const { data: credentialUpdated, error: credentialError } = await admin.rpc(
+          "atur_password_petugas",
+          { p_petugas_id: saved.id, p_password: password },
+        );
+        if (credentialError || credentialUpdated !== true) {
+          console.error("kelola-akun-petugas: password identity sync failed", saved.id, credentialError);
+          return response({
+            error: "Profil akun tersimpan, tetapi password login aplikasi Pemenangan gagal disinkronkan. Jangan hapus akun; ulangi penyimpanan password setelah perbaikan server.",
+          }, 500);
+        }
+      }
       return response({ petugas: saved });
     }
 
