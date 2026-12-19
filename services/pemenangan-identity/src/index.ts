@@ -128,12 +128,24 @@ export default {
           await recordLoginFailure(env, bucketKey);
           return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
         }
-        await clearLoginFailures(env, bucketKey);
         await syncAccount(env, account);
+        // Expired sessions do not occupy the account's single active-device slot.
+        await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL AND expires_at<=unixepoch()").bind(account.id).run();
+        const active = await env.DB.prepare("SELECT app,expires_at FROM identity_sessions WHERE petugas_id=? AND revoked_at IS NULL AND expires_at>unixepoch() LIMIT 1").bind(account.id).first<{app:string;expires_at:number}>();
+        if (active) {
+          return response(req, env, { error: "account_active_on_another_device", message: "Akun sedang aktif di perangkat lain. Keluar dari perangkat tersebut sebelum login di perangkat baru.", active_app: active.app }, 409);
+        }
+        await clearLoginFailures(env, bucketKey);
         const token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
         const ttl = 12 * 60 * 60;
-        await env.DB.prepare("INSERT INTO identity_sessions (token_hash,petugas_id,app,expires_at) VALUES (?,?,?,unixepoch()+?)")
-          .bind(await sha256(token), account.id, app, ttl).run();
+        try {
+          await env.DB.prepare("INSERT INTO identity_sessions (token_hash,petugas_id,app,expires_at) VALUES (?,?,?,unixepoch()+?)")
+            .bind(await sha256(token), account.id, app, ttl).run();
+        } catch (error) {
+          // A unique active-session index closes the race between simultaneous device logins.
+          console.warn("identity-single-device-session-conflict", account.id, error);
+          return response(req, env, { error: "account_active_on_another_device", message: "Akun sedang aktif di perangkat lain. Percobaan login ini tidak membatalkan sesi perangkat aktif." }, 409);
+        }
         return response(req, env, { token, expires_in: ttl, account: { id: account.id, nama: account.nama, username: account.username, peran: account.peran, mode: account.mode, wilayah: account.wilayah, app } });
       }
       if (url.pathname === "/v1/session/check") {
