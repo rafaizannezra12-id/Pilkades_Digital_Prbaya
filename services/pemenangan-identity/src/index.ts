@@ -71,6 +71,27 @@ async function supabaseAccount(env: Env, username: string): Promise<Account | nu
   if (!Array.isArray(rows) || rows.length !== 1) return null;
   return rows[0];
 }
+const candidateCodes: Record<string,string> = {
+  "53c65692-4b7c-41f0-b1c9-9610110adf73": "01",
+  "665ba219-39ae-4f97-b5b7-88f0ca2aa2d4": "02",
+  "5be541cf-d088-4253-b624-ab47c5be017b": "03",
+  "ce94311f-fccd-4aef-867b-a4aebc592ea5": "04",
+  "6322e8c2-929e-4ffc-977d-2424825ef6ff": "05",
+};
+async function candidateCodeForAccount(env: Env, account: Account): Promise<string | null> {
+  const role = normalize(account.peran);
+  if (role === "admin pusat" || role === "pemantau" || role === "pemantau pemenangan") return "semua";
+  const expectedAssignment = role === "calon kepala desa" || role === "pemantau calon" ? "pemantau_calon" : role === "koordinator team pemenangan" ? "koordinator_team_pemenangan" : null;
+  if (!expectedAssignment) return null;
+  const base = env.SUPABASE_URL.replace(/\/$/, "");
+  const query = new URLSearchParams({ select: "calon_id,jenis_penugasan,tps_id", petugas_id: "eq." + account.id, status: "eq.Aktif", limit: "10" });
+  const r = await fetch(base + "/rest/v1/pilkades_petugas_penugasan_calon?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY } });
+  if (!r.ok) throw new Error("identity_assignment_lookup_failed");
+  const assignments = await r.json() as Array<{calon_id:string;jenis_penugasan:string;tps_id:string|null}>;
+  const scoped = assignments.filter(x => x.jenis_penugasan === expectedAssignment && x.tps_id === null);
+  const codes = [...new Set(scoped.map(x => candidateCodes[x.calon_id]).filter(Boolean))];
+  return codes.length === 1 && scoped.length === 1 ? codes[0] : null;
+}
 async function verifyPassword(env: Env, id: string, password: string) {
   const r = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/verifikasi_password_petugas", {
     method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "content-type": "application/json" },
@@ -79,15 +100,16 @@ async function verifyPassword(env: Env, id: string, password: string) {
   if (!r.ok) throw new Error("identity_source_verification_failed");
   return (await r.json()) === true;
 }
-async function syncAccount(env: Env, account: Account) {
+async function syncAccount(env: Env, account: Account, candidateCode?: string | null) {
   const previous = await env.DB.prepare("SELECT nama,username,peran,mode,wilayah,status FROM identity_accounts WHERE petugas_id=?")
     .bind(account.id).first<Record<string, unknown>>();
-  const changed = !!previous && ["nama","username","peran","mode","wilayah","status"].some(key => String(previous[key] ?? "") !== String((account as unknown as Record<string, unknown>)[key] ?? ""));
-  await env.DB.prepare(`INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,updated_at)
-    VALUES (?,?,?,?,?,?,?,unixepoch())
+  const changed = (!!previous && ["nama","username","peran","mode","wilayah","status"].some(key => String(previous[key] ?? "") !== String((account as unknown as Record<string, unknown>)[key] ?? ""))) || (!!previous && candidateCode !== undefined && String(previous.candidate_code ?? "") !== String(candidateCode ?? ""));
+  await env.DB.prepare(`INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,candidate_code,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,unixepoch())
     ON CONFLICT(petugas_id) DO UPDATE SET nama=excluded.nama,username=excluded.username,peran=excluded.peran,
-    mode=excluded.mode,wilayah=excluded.wilayah,status=excluded.status,updated_at=unixepoch()`)
-    .bind(account.id, account.nama, account.username, account.peran, account.mode, account.wilayah, account.status).run();
+    mode=excluded.mode,wilayah=excluded.wilayah,status=excluded.status,
+    candidate_code=CASE WHEN ? THEN excluded.candidate_code ELSE identity_accounts.candidate_code END,updated_at=unixepoch()`)
+    .bind(account.id, account.nama, account.username, account.peran, account.mode, account.wilayah, account.status, candidateCode ?? null, candidateCode !== undefined ? 1 : 0).run();
   if (changed || normalize(account.status) !== "aktif" || !appForRole(normalize(account.peran))) {
     await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL").bind(account.id).run();
   }
@@ -96,7 +118,7 @@ async function currentSession(req: Request, env: Env) {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token || token.length < 32 || token.length > 256) return null;
   const hash = await sha256(token);
-  const session = await env.DB.prepare(`SELECT s.petugas_id,s.app,s.expires_at,a.nama,a.username,a.peran,a.mode,a.wilayah,a.status
+  const session = await env.DB.prepare(`SELECT s.petugas_id,s.app,s.expires_at,a.nama,a.username,a.peran,a.mode,a.wilayah,a.status,a.candidate_code
     FROM identity_sessions s JOIN identity_accounts a ON a.petugas_id=s.petugas_id
     WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>unixepoch() AND lower(a.status)='aktif'`)
     .bind(hash).first<Record<string, unknown>>();
@@ -136,7 +158,9 @@ export default {
         const role = normalize(account.peran);
         if (appForRole(role) !== app) return response(req, env, { error: "role_not_allowed_for_app" }, 403);
         await clearLoginFailures(env, bucket);
-        await syncAccount(env, account);
+        const candidateCode = app === "monitor" ? await candidateCodeForAccount(env, account) : null;
+        if (app === "monitor" && candidateCode === null) return response(req, env, { error: "candidate_assignment_required", message: "Akun pemantau belum memiliki penugasan calon yang aktif dan valid. Hubungi Admin Pusat." }, 403);
+        await syncAccount(env, account, candidateCode);
         // Expired sessions do not occupy the account's single active-device slot.
         await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL AND expires_at<=unixepoch()").bind(account.id).run();
         const active = await env.DB.prepare("SELECT app,expires_at FROM identity_sessions WHERE petugas_id=? AND revoked_at IS NULL AND expires_at>unixepoch() LIMIT 1").bind(account.id).first<{app:string;expires_at:number}>();
@@ -159,13 +183,13 @@ export default {
           console.warn("identity-single-device-session-conflict", account.id, error);
           return response(req, env, { error: "account_active_on_another_device", message: "Akun sedang aktif di perangkat lain. Percobaan login ini tidak membatalkan sesi perangkat aktif." }, 409);
         }
-        return response(req, env, { token, expires_in: ttl, account: { id: account.id, nama: account.nama, username: account.username, peran: account.peran, mode: account.mode, wilayah: account.wilayah, app } });
+        return response(req, env, { token, expires_in: ttl, account: { id: account.id, nama: account.nama, username: account.username, peran: account.peran, mode: account.mode, wilayah: account.wilayah, candidate_code: candidateCode, app } });
       }
       if (url.pathname === "/v1/session/check") {
         const body = await req.json() as { app?: string };
         const session = await currentSession(req, env);
         if (!session || (body.app !== "team" && body.app !== "monitor") || session.app !== body.app || appForRole(normalize(session.peran)) !== session.app) return response(req, env, { valid: false }, 401);
-        return response(req, env, { valid: true, app: session.app, account: { id: session.petugas_id, nama: session.nama, username: session.username, peran: session.peran, mode: session.mode, wilayah: session.wilayah } });
+        return response(req, env, { valid: true, app: session.app, account: { id: session.petugas_id, nama: session.nama, username: session.username, peran: session.peran, mode: session.mode, wilayah: session.wilayah, candidate_code: session.candidate_code || null } });
       }
       if (url.pathname === "/v1/logout") {
         const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
