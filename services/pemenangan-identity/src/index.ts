@@ -87,7 +87,8 @@ export default {
       if (url.pathname === "/v1/login") {
         const body = await req.json() as { username?: string; password?: string; app?: string };
         const username = String(body.username || "").trim().toLowerCase();
-        const password = typeof body.password === "string" ? body.password : "";
+        // Generated petugas passwords are alphanumeric; discard accidental surrounding whitespace from mobile input.
+        const password = typeof body.password === "string" ? body.password.trim() : "";
         const app = body.app === "team" || body.app === "monitor" ? body.app : "";
         if (!/^[a-z0-9._-]{3,40}$/.test(username) || !password || !app) return response(req, env, { error: "credentials_and_app_required" }, 400);
         const account = await supabaseAccount(env, username);
