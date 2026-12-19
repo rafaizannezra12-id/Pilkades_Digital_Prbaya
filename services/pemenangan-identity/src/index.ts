@@ -81,14 +81,14 @@ const candidateCodes: Record<string,string> = {
 async function candidateCodeForAccount(env: Env, account: Account): Promise<string | null> {
   const role = normalize(account.peran);
   if (role === "admin pusat" || role === "pemantau" || role === "pemantau pemenangan") return "semua";
-  const expectedAssignment = role === "calon kepala desa" || role === "pemantau calon" ? "pemantau_calon" : role === "koordinator team pemenangan" ? "koordinator_team_pemenangan" : null;
+  const expectedAssignment = role === "tim pemenangan" ? "team_pemenangan" : role === "calon kepala desa" || role === "pemantau calon" ? "pemantau_calon" : role === "koordinator team pemenangan" ? "koordinator_team_pemenangan" : null;
   if (!expectedAssignment) return null;
   const base = env.SUPABASE_URL.replace(/\/$/, "");
   const query = new URLSearchParams({ select: "calon_id,jenis_penugasan,tps_id", petugas_id: "eq." + account.id, status: "eq.Aktif", limit: "10" });
   const r = await fetch(base + "/rest/v1/pilkades_petugas_penugasan_calon?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY } });
   if (!r.ok) throw new Error("identity_assignment_lookup_failed");
   const assignments = await r.json() as Array<{calon_id:string;jenis_penugasan:string;tps_id:string|null}>;
-  const scoped = assignments.filter(x => x.jenis_penugasan === expectedAssignment && x.tps_id === null);
+  const scoped = assignments.filter(x => x.jenis_penugasan === expectedAssignment && (role === "tim pemenangan" ? x.tps_id !== null : x.tps_id === null));
   const codes = [...new Set(scoped.map(x => candidateCodes[x.calon_id]).filter(Boolean))];
   return codes.length === 1 && scoped.length === 1 ? codes[0] : null;
 }
@@ -158,8 +158,8 @@ export default {
         const role = normalize(account.peran);
         if (appForRole(role) !== app) return response(req, env, { error: "role_not_allowed_for_app" }, 403);
         await clearLoginFailures(env, bucket);
-        const candidateCode = app === "monitor" ? await candidateCodeForAccount(env, account) : null;
-        if (app === "monitor" && candidateCode === null) return response(req, env, { error: "candidate_assignment_required", message: "Akun pemantau belum memiliki penugasan calon yang aktif dan valid. Hubungi Admin Pusat." }, 403);
+        const candidateCode = await candidateCodeForAccount(env, account);
+        if (candidateCode === null) return response(req, env, { error: "candidate_assignment_required", message: "Akun belum memiliki penugasan calon/TPS yang aktif dan valid. Hubungi Admin Pusat." }, 403);
         await syncAccount(env, account, candidateCode);
         // Expired sessions do not occupy the account's single active-device slot.
         await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL AND expires_at<=unixepoch()").bind(account.id).run();
