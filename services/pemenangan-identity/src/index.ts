@@ -104,8 +104,14 @@ export default {
         // Expired sessions do not occupy the account's single active-device slot.
         await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL AND expires_at<=unixepoch()").bind(account.id).run();
         const active = await env.DB.prepare("SELECT app,expires_at FROM identity_sessions WHERE petugas_id=? AND revoked_at IS NULL AND expires_at>unixepoch() LIMIT 1").bind(account.id).first<{app:string;expires_at:number}>();
-        if (active) {
-          return response(req, env, { error: "account_active_on_another_device", message: "Akun sedang aktif di perangkat lain. Keluar dari perangkat tersebut sebelum login di perangkat baru.", active_app: active.app }, 409);
+        const takeover = body.takeover === true;
+        if (active && !takeover) {
+          return response(req, env, { error: "account_active_on_another_device", message: "Akun sedang aktif di perangkat lain. Konfirmasi pengambilalihan sesi diperlukan jika perangkat lama sudah tidak digunakan.", active_app: active.app, takeover_available: true }, 409);
+        }
+        // Session takeover is permitted only after the same username/password verification above.
+        // Revoke every previous device session before creating the new single active session.
+        if (active && takeover) {
+          await env.DB.prepare("UPDATE identity_sessions SET revoked_at=unixepoch() WHERE petugas_id=? AND revoked_at IS NULL").bind(account.id).run();
         }
         const token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
         const ttl = 12 * 60 * 60;
