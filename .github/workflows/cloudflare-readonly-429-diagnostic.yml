@@ -1,6 +1,7 @@
 name: Cloudflare read-only login 429 diagnostic
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -38,7 +39,7 @@ jobs:
             status="$(curl --silent --show-error --output "$body_file" --write-out '%{http_code}' \
               --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               --header "Content-Type: application/json" \
-              "https://api.cloudflare.com/client/v4/$endpoint")"
+              "https://api.cloudflare.com/client/v4/$endpoint")
             echo "===== GET $endpoint (HTTP $status) ====="
             if jq -e . "$body_file" >/dev/null 2>&1; then
               if [[ "$status" == "200" ]]; then
