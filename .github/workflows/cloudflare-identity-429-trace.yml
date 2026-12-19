@@ -1,0 +1,38 @@
+name: Cloudflare Identity Worker 429 trace
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/cloudflare-identity-429-trace.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Query Identity Worker response statuses (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          START="$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+          QUERY='query { viewer { accounts(filter: { accountTag: "'"${CLOUDFLARE_ACCOUNT_ID}"'" }) { workersInvocationsAdaptive(limit: 1000, filter: { datetime_geq: "'"${START}"'", scriptName: "pilkades-pemenangan-identity" }) { sum { requests errors } dimensions { datetime scriptName status httpResponseStatus coloCode } } } } }'
+          RESPONSE="$(jq -n --arg query "$QUERY" '{query:$query}' | curl --silent --show-error --max-time 40 \
+            --request POST \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @- \
+            https://api.cloudflare.com/client/v4/graphql)"
+          echo "$RESPONSE" | jq .
+          if [[ "$(echo "$RESPONSE" | jq -r '(.errors // []) | length')" != "0" ]]; then
+            echo "Cloudflare GraphQL returned an error; inspect the message above."
+            exit 1
+          fi
+          echo "Read-only query complete. No user accounts, sessions, or Worker settings were changed."
