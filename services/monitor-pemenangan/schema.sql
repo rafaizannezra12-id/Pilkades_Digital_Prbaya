@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS monitor_activity (
   actor_region TEXT,
   action TEXT NOT NULL,
   tps_id TEXT,
+  candidate_code TEXT,
   changed_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS monitor_activity_changed ON monitor_activity(changed_at DESC);
