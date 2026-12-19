@@ -82,11 +82,23 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    try{return reply(req,env,JSON.parse(raw));}catch(error){console.error("monitor-candidate-voters-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
   }
   if(body.action==="monitor_summary"){
-   let row:{summary_json:string;updated_at:number}|null;
-   try{row=await env.DB.prepare("SELECT summary_json,updated_at FROM monitor_snapshots WHERE snapshot_id=1").first<{summary_json:string;updated_at:number}>();}
-   catch(error){console.error("monitor-summary-storage-read-failed",error);throw new ApiFailure("monitor_storage_unavailable",503);}
-   if(!row)return reply(req,env,{error:"monitor_snapshot_not_ready"},503);
-   try{return reply(req,env,JSON.parse(row.summary_json));}catch(error){console.error("monitor-summary-snapshot-invalid-json",error);throw new ApiFailure("monitor_snapshot_invalid",503);}
+   let cached:Record<string,unknown>={};
+   try{
+    const row=await env.DB.prepare("SELECT summary_json FROM monitor_snapshots WHERE snapshot_id=1").first<{summary_json:string}>();
+    if(row)cached=JSON.parse(row.summary_json) as Record<string,unknown>;
+   }catch(error){console.error("monitor-summary-cache-read-failed",error);throw new ApiFailure("monitor_storage_unavailable",503);}
+   const candidate=String(body.candidate||"semua");
+   if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
+   const internalBody=JSON.stringify({candidate});
+   const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
+   let upstream:Response;
+   try{upstream=await env.TEAM.fetch("https://team.internal/internal/monitor/summary",{method:"POST",headers:{"content-type":"application/json","x-monitor-signature":signature},body:internalBody});}
+   catch(error){console.error("monitor-live-summary-fetch-failed",error);throw new ApiFailure("team_service_unreachable",502);}
+   const raw=await upstream.text();
+   if(!upstream.ok){console.error("monitor-live-summary-rejected",{status:upstream.status,body:raw.slice(0,300)});throw new ApiFailure("team_summary_unavailable",upstream.status>=500?503:upstream.status);}
+   let live:Record<string,unknown>;
+   try{live=JSON.parse(raw) as Record<string,unknown>;}catch(error){console.error("monitor-live-summary-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
+   return reply(req,env,{...live,petugas:cached.petugas||[]});
   }
   if(body.action==="monitor_activity"){
    const limit=Math.max(1,Math.min(100,Number(body.limit)||50)),offset=Math.max(0,Number(body.offset)||0);
