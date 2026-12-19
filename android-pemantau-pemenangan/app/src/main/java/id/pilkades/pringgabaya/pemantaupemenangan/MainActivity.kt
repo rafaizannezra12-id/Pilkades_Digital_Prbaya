@@ -185,23 +185,35 @@ class MainActivity : Activity() {
         val info=label(message,12f,RED); page.addView(u,LinearLayout.LayoutParams(-1,dp(52)))
         page.addView(passwordRow,LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(9)}); page.addView(info)
         lateinit var loginButton: Button
-        loginButton = button("Masuk",NAVY){
-            if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return@button}
-            // Prevent rapid repeated taps from queuing multiple authentication requests.
-            loginButton.isEnabled = false
-            info.text="Memverifikasi akun..."
+        fun attemptLogin(takeover:Boolean){
+            if(u.text.isBlank()||p.text.isBlank()){info.text="Username dan password wajib diisi.";return}
+            loginButton.isEnabled=false
+            info.text=if(takeover) "Memulihkan sesi perangkat lama..." else "Memverifikasi akun..."
+            val username=u.text.toString().trim()
+            val password=p.text.toString()
             io.execute{try{
-                val res=post(IDENTITY.trimEnd('/')+"/v1/login",JSONObject().put("username",u.text.toString().trim()).put("password",p.text.toString()).put("app","monitor"),"")
+                val payload=JSONObject().put("username",username).put("password",password).put("app","monitor").put("takeover",takeover)
+                val res=post(IDENTITY.trimEnd('/')+"/v1/login",payload,"")
                 token=res.getString("token")
                 val candidate=res.getJSONObject("account")
                 requireMonitorRole(candidate);user=candidate
                 getSharedPreferences("pemantau_pemenangan",MODE_PRIVATE).edit().putString("token",token).apply()
                 runOnUiThread{loadData()}
             }catch(e:Exception){runOnUiThread{
-                info.text=networkMessage(e)
-                loginButton.isEnabled = true
+                loginButton.isEnabled=true
+                if(!takeover && (e.message ?: "").contains("account_active_on_another_device")){
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Pulihkan sesi akun?")
+                        .setMessage("Server masih menyimpan sesi perangkat lama. Jika perangkat lama memang sudah tidak digunakan, pilih LANJUTKAN. Sesi lama akan dicabut dan akun dipindahkan ke perangkat ini.")
+                        .setNegativeButton("Batal",null)
+                        .setPositiveButton("Lanjutkan"){_,_->attemptLogin(true)}
+                        .show()
+                }else{
+                    info.text=networkMessage(e)
+                }
             }}}
         }
+        loginButton = button("Masuk",NAVY){attemptLogin(false)}
         page.addView(loginButton,LinearLayout.LayoutParams(-1,dp(50)).apply{topMargin=dp(12)})
         setContentView(page)
     }
