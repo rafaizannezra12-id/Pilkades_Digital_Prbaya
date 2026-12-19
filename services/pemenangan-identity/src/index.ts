@@ -36,7 +36,7 @@ async function recordLoginFailure(env: Env, key: string) {
     ON CONFLICT(bucket_key) DO UPDATE SET
       failures=CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-600 THEN 1 ELSE identity_login_attempts.failures+1 END,
       window_started_at=CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-600 THEN unixepoch() ELSE identity_login_attempts.window_started_at END,
-      blocked_until=CASE WHEN (CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-600 THEN 1 ELSE identity_login_attempts.failures+1 END)>=8 THEN unixepoch()+120 ELSE identity_login_attempts.blocked_until END`)
+      blocked_until=CASE WHEN (CASE WHEN identity_login_attempts.window_started_at<=unixepoch()-600 THEN 1 ELSE identity_login_attempts.failures+1 END)>=30 THEN unixepoch()+30 ELSE identity_login_attempts.blocked_until END`)
     .bind(key).run();
 }
 async function clearLoginFailures(env: Env, key: string) {
