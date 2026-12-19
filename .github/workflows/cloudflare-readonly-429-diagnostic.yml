@@ -1,0 +1,55 @@
+name: Cloudflare read-only login 429 diagnostic
+
+on:
+  push:
+    branches:
+      - diagnostic/cloudflare-readonly-429
+    paths:
+      - .github/workflows/cloudflare-readonly-429-diagnostic.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Validate credentials are present
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Cloudflare API token secret is missing"; exit 1; }
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[A-Fa-f0-9]{32}$ ]] || { echo "::error::Cloudflare account ID is missing or malformed"; exit 1; }
+
+      - name: Verify token identity (read-only)
+        run: |
+          npm install --global wrangler@4
+          wrangler whoami
+
+      - name: Inspect account Worker scripts and account rulesets (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for endpoint in \
+            "accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts" \
+            "accounts/$CLOUDFLARE_ACCOUNT_ID/rulesets"; do
+            echo "===== GET $endpoint ====="
+            response="$(curl --silent --show-error --get \
+              --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              --header "Content-Type: application/json" \
+              --write-out $'\\nHTTP_STATUS:%{http_code}' \
+              "https://api.cloudflare.com/client/v4/$endpoint")"
+            status="${response##*HTTP_STATUS:}"
+            body="${response%$'\\n'HTTP_STATUS:*}"
+            echo "HTTP status: $status"
+            if [[ "$status" == "200" ]]; then
+              printf '%s' "$body" | jq -r '.result[]? | if has("id") then {id, name, phase, kind, version} else . end'
+            else
+              printf '%s' "$body" | jq -r '.errors[]? | {code, message}'
+            fi
+          done
+          echo "READ-ONLY: no Worker, ruleset, account, session, or Supabase data was changed."
