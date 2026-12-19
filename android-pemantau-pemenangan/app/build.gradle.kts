@@ -9,8 +9,8 @@ android {
         applicationId = "id.pilkades.pringgabaya.pemantaupemenangan"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         buildConfigField("String", "IDENTITY_API_URL", "\"$identityApiUrl\"")
         buildConfigField("String", "MONITOR_API_URL", "\"$appApiUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
