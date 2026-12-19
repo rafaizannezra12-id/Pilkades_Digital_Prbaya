@@ -216,7 +216,7 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db = self.dbs["identity"]
         db.execute("INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,updated_at) VALUES('PTG-1','Nama','User01','Tim Pemenangan','team-pemenangan','TPS 001','Aktif',1)")
         with self.assertRaises(sqlite3.IntegrityError):
-            db.execute("INSERT INTO identity_accounts VALUES('PTG-2','Nama 2','user01','Tim Pemenangan','team-pemenangan','TPS 002','Aktif',1)")
+            db.execute("INSERT INTO identity_accounts (petugas_id,nama,username,peran,mode,wilayah,status,updated_at) VALUES('PTG-2','Nama 2','user01','Tim Pemenangan','team-pemenangan','TPS 002','Aktif',1)")
 
 if __name__ == "__main__":
     unittest.main()
