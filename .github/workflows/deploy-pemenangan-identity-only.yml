@@ -24,6 +24,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PILKADES_SUPABASE_SERVICE_ROLE_KEY }}
       IDENTITY_EVENT_SECRET: ${{ secrets.PILKADES_IDENTITY_EVENT_SECRET }}
+      MONITOR_EVENT_SECRET: ${{ secrets.PILKADES_MONITOR_EVENT_SECRET }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_SERVICE_ROLE_KEY IDENTITY_EVENT_SECRET; do
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_SERVICE_ROLE_KEY IDENTITY_EVENT_SECRET MONITOR_EVENT_SECRET; do
             if [[ -z "${!name:-}" ]]; then
               echo "::error::Missing required cloudflare-production secret mapped to $name"
               exit 1
@@ -85,6 +86,7 @@ jobs:
           wrangler deploy
           printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | wrangler secret put SUPABASE_SERVICE_ROLE_KEY
           printf '%s' "$IDENTITY_EVENT_SECRET" | wrangler secret put IDENTITY_EVENT_SECRET
+          printf '%s' "$MONITOR_EVENT_SECRET" | wrangler secret put MONITOR_EVENT_SECRET
 
       - name: Deployment summary
         if: success()
