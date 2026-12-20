@@ -14,7 +14,7 @@ export const normalize = (value: unknown) =>
 
 export function appForRole(role: string): IdentityApp | null {
   if (normalize(role) === "tim pemenangan") return "team";
-  if (["koordinator team pemenangan", "calon kepala desa", "admin pusat", "pemantau", "pemantau calon", "pemantau pemenangan"].includes(normalize(role))) return "monitor";
+  if (["koordinator team pemenangan", "koordinator team pemantau", "calon kepala desa", "admin pusat", "pemantau", "pemantau calon", "pemantau pemenangan"].includes(normalize(role))) return "monitor";
   return null;
 }
 
