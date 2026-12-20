@@ -292,7 +292,7 @@ class MainActivity : Activity() {
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val nav=LinearLayout(this).apply{setBackgroundColor(Color.WHITE);gravity=Gravity.CENTER}
         listOf("home" to "Beranda","tps" to "TPS","petugas" to "Petugas","riwayat" to "Rekap Hasil","hasil" to "Hasil").forEach{(k,t)->
-            nav.addView(TextView(this).apply{text=t;gravity=Gravity.CENTER;textSize=10f;setTextColor(if(tab==k)Color.WHITE else MUTED);setBackgroundColor(if(tab==k)BLUE else Color.TRANSPARENT);setPadding(dp(2),dp(10),dp(2),dp(10));setOnClickListener{tab=k;render()}},LinearLayout.LayoutParams(0,dp(52),1f))
+            nav.addView(TextView(this).apply{text=t;gravity=Gravity.CENTER;textSize=10f;setTextColor(if(tab==k)Color.WHITE else MUTED);setBackgroundColor(if(tab==k)BLUE else Color.TRANSPARENT);setPadding(dp(2),dp(10),dp(2),dp(10));setOnClickListener{tab=k;if(k=="petugas")loadData() else render()}},LinearLayout.LayoutParams(0,dp(52),1f))
         }
         root.addView(nav);setContentView(root);render()
     }
