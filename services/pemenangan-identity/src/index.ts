@@ -162,10 +162,15 @@ async function monitorTeamAccounts(env: Env, candidate: string) {
       normalize(item.status) === "aktif" &&
       !!item.tps_id
     );
-    if (assigned.length !== 1) return [];
-    const assignment = assigned[0];
+    if (assigned.length === 0) return [];
+    // Duplicate active assignment rows must not hide a valid team account from
+    // the monitor directory (for example, accounts assigned around TPS 19/20).
+    const assignment = assigned.find(item => {
+      const assignedCode = candidateCodes[item.calon_id];
+      return !!assignedCode && (candidate === "semua" || candidate === assignedCode);
+    });
+    if (!assignment) return [];
     const code = candidateCodes[assignment.calon_id];
-    if (!code || (candidate !== "semua" && candidate !== code)) return [];
     return [{
       id: account.id,
       nama: account.nama,
