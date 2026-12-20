@@ -32,7 +32,7 @@ export function safeVoter(input:Record<string,unknown>){const tps=String(input.t
 async function assignedTps(env:Env,session:Session){const match=String(session.wilayah||"").trim().match(/^TPS\s*0*(\d+)$/i);const number=match?Number(match[1]):0;if(!Number.isSafeInteger(number)||number<1)return null;return env.DB.prepare("SELECT tps_id,tps_number,tps_label FROM tps_reference WHERE tps_number=?").bind(number).first<{tps_id:string;tps_number:number;tps_label:string}>();}
 async function makeSummary(env:Env){
  const totals=await env.DB.prepare("SELECT count(*) total,sum(CASE WHEN json_extract(data_json,'$.jenisKelamin')='L' THEN 1 ELSE 0 END) laki,sum(CASE WHEN json_extract(data_json,'$.jenisKelamin')='P' THEN 1 ELSE 0 END) perempuan FROM voters").first<{total:number;laki:number;perempuan:number}>();
- const picked=await env.DB.prepare("SELECT count(*) total,sum(CASE WHEN json_extract(v.data_json,'$.jenisKelamin')='L' THEN 1 ELSE 0 END) laki,sum(CASE WHEN json_extract(v.data_json,'$.jenisKelamin')='P' THEN 1 ELSE 0 END) perempuan FROM team_choices c JOIN voters v ON v.record_key=c.record_key").first<{total:number;laki:number;perempuan:number}>();
+ const picked=await env.DB.prepare("SELECT count(*) total,sum(CASE WHEN EXISTS(SELECT 1 FROM team_choices c WHERE c.record_key=v.record_key) AND json_extract(v.data_json,'$.jenisKelamin')='L' THEN 1 ELSE 0 END) laki,sum(CASE WHEN EXISTS(SELECT 1 FROM team_choices c WHERE c.record_key=v.record_key) AND json_extract(v.data_json,'$.jenisKelamin')='P' THEN 1 ELSE 0 END) perempuan FROM voters v WHERE EXISTS(SELECT 1 FROM team_choices c WHERE c.record_key=v.record_key)").first<{total:number;laki:number;perempuan:number}>();
  const cand=await env.DB.prepare("SELECT candidate calon,count(*) jumlah FROM team_choices GROUP BY candidate ORDER BY candidate").all<{calon:string;jumlah:number}>();
  const candTps=await env.DB.prepare("SELECT tps_id,candidate calon,count(*) jumlah FROM team_choices GROUP BY tps_id,candidate ORDER BY tps_id,candidate").all<{tps_id:string;calon:string;jumlah:number}>();
  const tps=await env.DB.prepare(`SELECT r.tps_id,r.tps_label label,count(v.record_key) total_pemilih,
@@ -41,7 +41,7 @@ async function makeSummary(env:Env){
  sum(CASE WHEN json_extract(v.data_json,'$.jenisKelamin')='P' THEN 1 ELSE 0 END) pemilih_p,
  sum(CASE WHEN c.record_key IS NOT NULL AND json_extract(v.data_json,'$.jenisKelamin')='L' THEN 1 ELSE 0 END) terdata_l,
  sum(CASE WHEN c.record_key IS NOT NULL AND json_extract(v.data_json,'$.jenisKelamin')='P' THEN 1 ELSE 0 END) terdata_p
- FROM tps_reference r LEFT JOIN voters v ON v.tps_id=r.tps_id LEFT JOIN team_choices c ON c.record_key=v.record_key GROUP BY r.tps_id,r.tps_label,r.tps_number ORDER BY r.tps_number`).all<Record<string,number|string>>();
+ FROM tps_reference r LEFT JOIN voters v ON v.tps_id=r.tps_id LEFT JOIN (SELECT record_key,1 AS is_done FROM team_choices GROUP BY record_key) c ON c.record_key=v.record_key GROUP BY r.tps_id,r.tps_label,r.tps_number ORDER BY r.tps_number`).all<Record<string,number|string>>();
  const petugas=await env.DB.prepare(`SELECT actor_id id,actor_name nama,actor_username username,actor_region wilayah,candidate,count(DISTINCT record_key) sudah_didata,count(*) jumlah_perubahan,max(changed_at) terakhir_aktivitas
  FROM team_activity GROUP BY actor_id,actor_name,actor_username,actor_region,candidate ORDER BY terakhir_aktivitas DESC LIMIT 100`).all<Record<string,unknown>>();
  const total=Number(totals?.total||0), selected=Number(picked?.total||0);
@@ -202,23 +202,23 @@ export default {
    const voters=await env.DB.prepare("SELECT record_key,tps_id,data_json FROM voters ORDER BY record_key").all<{record_key:string;tps_id:string;data_json:string}>();
    const choices=await env.DB.prepare("SELECT record_key,candidate,tps_id FROM team_choices"+(candidate==="semua"?"":" WHERE owner_candidate=?")).bind(...(candidate==="semua"?[]:[candidate])).all<{record_key:string;candidate:string;tps_id:string}>();
    const tpsRows=await env.DB.prepare("SELECT tps_id,tps_number,tps_label FROM tps_reference ORDER BY tps_number").all<{tps_id:string;tps_number:number;tps_label:string}>();
-   const voterByKey=new Map(voters.results.map(v=>[v.record_key,v]));
-   const choiceByKey=new Map(choices.results.map(c=>[c.record_key,c]));
+   const choicesByKey=new Map<string,Array<{candidate:string;tps_id:string}>>();
+   for(const choice of choices.results){const list=choicesByKey.get(choice.record_key)||[];list.push(choice);choicesByKey.set(choice.record_key,list);}
    const totals:Record<string,number>={"01":0,"02":0,"03":0,"04":0,"05":0};
    const tps=tpsRows.results.map(t=>{
     const pool=voters.results.filter(v=>v.tps_id===t.tps_id);
     const counts:Record<string,number>={"01":0,"02":0,"03":0,"04":0,"05":0};
     let terdataL=0,terdataP=0;
-    for(const v of pool){const c=choiceByKey.get(v.record_key);if(!c)continue;const g=String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase();if(g==="L")terdataL++;if(g==="P")terdataP++;counts[c.candidate]=(counts[c.candidate]||0)+1;totals[c.candidate]=(totals[c.candidate]||0)+1;}
-    const unique=pool.filter(v=>choiceByKey.has(v.record_key)).length;
+    for(const v of pool){const ownedChoices=choicesByKey.get(v.record_key)||[];if(!ownedChoices.length)continue;const g=String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase();if(g==="L")terdataL++;if(g==="P")terdataP++;for(const c of ownedChoices){counts[c.candidate]=(counts[c.candidate]||0)+1;totals[c.candidate]=(totals[c.candidate]||0)+1;}}
+    const unique=pool.filter(v=>choicesByKey.has(v.record_key)).length;
     const l=pool.filter(v=>String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="L").length;
     const p=pool.filter(v=>String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="P").length;
     return {id:t.tps_id,label:t.tps_label,total_pemilih:pool.length,sudah_didata:unique,belum_didata:Math.max(0,pool.length-unique),progres:pool.length?Number((unique*100/pool.length).toFixed(1)):0,pemilih_l:l,pemilih_p:p,terdata_l:terdataL,terdata_p:terdataP,calon_counts:counts};
    });
-   const total=voters.results.length,done=choices.results.length;
+   const total=voters.results.length,done=choicesByKey.size;
    const allL=voters.results.filter(v=>String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="L").length;
    const allP=voters.results.filter(v=>String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="P").length;
-   const doneKeys=new Set(choices.results.map(c=>c.record_key));
+   const doneKeys=new Set(choicesByKey.keys());
    const terdataL=voters.results.filter(v=>doneKeys.has(v.record_key)&&String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="L").length;
    const terdataP=voters.results.filter(v=>doneKeys.has(v.record_key)&&String(JSON.parse(v.data_json).jenisKelamin||"").toUpperCase()==="P").length;
    return reply(req,env,{candidate,total_pemilih:total,sudah_didata:done,belum_didata:Math.max(0,total-done),progres:total?Number((done*100/total).toFixed(1)):0,total_laki:allL,total_perempuan:allP,terdata_laki:terdataL,terdata_perempuan:terdataP,tps_terdata:tps.filter(x=>x.sudah_didata>0).length,tps_selesai:tps.filter(x=>x.progres===100).length,jumlah_tps:tps.length,tps,calon:Object.keys(totals).map(c=>({calon:c,jumlah:totals[c],persentase:done?Number((totals[c]*100/done).toFixed(1)):0})),petugas});
@@ -266,9 +266,9 @@ export default {
    const searchPattern=search?"%"+search.replace(/[%_]/g," ")+"%":"";
    const searchCountSql=search?" AND v.data_json LIKE ?":"";
    const searchRowsSql=search?" AND ranked.data_json LIKE ?":"";
-   const countQuery=env.DB.prepare("SELECT count(*) total FROM voters v LEFT JOIN team_choices c ON c.record_key=v.record_key WHERE v.tps_id=?"+filterSql+searchCountSql);
+   const countQuery=env.DB.prepare("SELECT count(*) total FROM voters v LEFT JOIN (SELECT record_key FROM team_choices GROUP BY record_key) c ON c.record_key=v.record_key WHERE v.tps_id=?"+filterSql+searchCountSql);
    const count=await (search?countQuery.bind(tpsId,searchPattern):countQuery.bind(tpsId)).first<{total:number}>();
-   const rowsQuery=env.DB.prepare("WITH ranked AS (SELECT record_key,data_json,row_number() OVER (ORDER BY record_key) nomor_urut FROM voters WHERE tps_id=?) SELECT ranked.data_json,ranked.nomor_urut,CASE WHEN c.record_key IS NULL THEN 0 ELSE 1 END AS terdata FROM ranked LEFT JOIN team_choices c ON c.record_key=ranked.record_key WHERE 1=1"+filterSql+searchRowsSql+" ORDER BY ranked.nomor_urut LIMIT ? OFFSET ?");
+   const rowsQuery=env.DB.prepare("WITH ranked AS (SELECT record_key,data_json,row_number() OVER (ORDER BY record_key) nomor_urut FROM voters WHERE tps_id=?), owned AS (SELECT record_key FROM team_choices GROUP BY record_key) SELECT ranked.data_json,ranked.nomor_urut,CASE WHEN c.record_key IS NULL THEN 0 ELSE 1 END AS terdata FROM ranked LEFT JOIN owned c ON c.record_key=ranked.record_key WHERE 1=1"+filterSql+searchRowsSql+" ORDER BY ranked.nomor_urut LIMIT ? OFFSET ?");
    const rows=await (search?rowsQuery.bind(tpsId,searchPattern,limit,offset):rowsQuery.bind(tpsId,limit,offset)).all<{data_json:string;nomor_urut:number;terdata:number}>();
    const records=rows.results.map(row=>({nomor_urut:Number(row.nomor_urut),status:Number(row.terdata)===1?"terdata":"belum_terdata",data:JSON.parse(row.data_json)}));
    return reply(req,env,{tps:{id:tps.tps_id,nomor:tps.tps_number,label:tps.tps_label},status,total:Number(count?.total||0),limit,offset,records});
