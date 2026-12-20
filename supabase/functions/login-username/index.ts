@@ -117,8 +117,29 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Sesi tidak valid atau akun tidak aktif." }, 401);
     }
     if (action === "logout") {
-      await db.from("pilkades_petugas_sessions").delete().eq("petugas_id", identity.sub).eq("session_id", identity.sid);
-      return reply({ success: true });
+      // A logout is successful only after the matching device session is removed.
+      const { error: logoutError } = await db.from("pilkades_petugas_sessions")
+        .delete()
+        .eq("petugas_id", identity.sub)
+        .eq("session_id", identity.sid);
+      if (logoutError) {
+        console.error("Delete device session during logout:", logoutError.message);
+        return reply({ error: "Sesi perangkat gagal dihapus dari server. Silakan coba logout kembali." }, 500);
+      }
+
+      // Verify that this exact session is no longer active; never remove a newer login.
+      const { data: remainingSession, error: verifyLogoutError } = await db.from("pilkades_petugas_sessions")
+        .select("session_id")
+        .eq("petugas_id", identity.sub)
+        .maybeSingle();
+      if (verifyLogoutError) {
+        console.error("Verify device logout:", verifyLogoutError.message);
+        return reply({ error: "Status logout belum dapat diverifikasi oleh server." }, 500);
+      }
+      if (remainingSession?.session_id === identity.sid) {
+        return reply({ error: "Sesi perangkat masih aktif di server. Silakan ulangi logout." }, 500);
+      }
+      return reply({ success: true, session_released: true });
     }
     if (action === "me") {
       const { data: assignment } = await db.from("pilkades_petugas_penugasan_calon")
