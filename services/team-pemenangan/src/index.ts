@@ -192,7 +192,9 @@ export default {
    const candidate=String(body.candidate||"semua");
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
    const staffWhere=candidate==="semua"?"":" WHERE candidate=?";
-   const staffQuery=env.DB.prepare("SELECT actor_id id,(SELECT actor_name FROM team_activity latest WHERE latest.actor_id=team_activity.actor_id AND latest.candidate=team_activity.candidate ORDER BY changed_at DESC LIMIT 1) nama,(SELECT actor_username FROM team_activity latest WHERE latest.actor_id=team_activity.actor_id AND latest.candidate=team_activity.candidate ORDER BY changed_at DESC LIMIT 1) username,(SELECT actor_region FROM team_activity latest WHERE latest.actor_id=team_activity.actor_id AND latest.candidate=team_activity.candidate ORDER BY changed_at DESC LIMIT 1) wilayah,candidate,count(DISTINCT record_key) sudah_didata,count(*) jumlah_perubahan,max(changed_at) terakhir_aktivitas FROM team_activity"+staffWhere+" GROUP BY actor_id,candidate ORDER BY terakhir_aktivitas DESC LIMIT 100");
+   // Count current saved assignments, not the append-only activity log. A record belongs
+   // to the latest team_choices.actor_id, matching the Team Pemenangan app's saved dataset.
+   const staffQuery=env.DB.prepare("SELECT actor_id id,candidate,count(DISTINCT record_key) sudah_didata,count(*) jumlah_perubahan,max(updated_at) terakhir_aktivitas FROM team_choices"+staffWhere+" GROUP BY actor_id,candidate ORDER BY terakhir_aktivitas DESC LIMIT 100");
    const staffRows=await (candidate==="semua"?staffQuery.bind():staffQuery.bind(candidate)).all<Record<string,unknown>>();
    const petugas=staffRows.results.map(x=>({...x,terakhir_aktivitas:new Date(Number(x.terakhir_aktivitas||0)*1000).toISOString()}));
    const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();
@@ -238,7 +240,7 @@ export default {
    const body=JSON.parse(raw) as {actor_id?:string;candidate?:string;limit?:number;offset?:number;search?:string;from_date?:string;to_date?:string};
    const actorId=String(body.actor_id||"").trim(),candidate=String(body.candidate||""),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
    const search=String(body.search||"").trim().slice(0,80),fromDate=String(body.from_date||""),toDate=String(body.to_date||"");
-   if(!actorId||actorId.length>300||!["semua","01","02","03","04","05"].includes(candidate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(fromDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
+   if(!actorId||actorId.length>300||!["semua","01","02","03","04","05"].includes(candidate)||!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)||!/^\d{4}-\d{2}-\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
    const candidateSql=candidate==="semua"?"":" AND c.candidate=?";
    const where=" FROM team_choices c JOIN voters v ON v.record_key=c.record_key WHERE c.actor_id=?"+candidateSql+" AND date(c.updated_at,'unixepoch','+7 hours') BETWEEN ? AND ?";
    const pattern=search?"%"+search.replace(/[%_]/g," ")+"%":"";
