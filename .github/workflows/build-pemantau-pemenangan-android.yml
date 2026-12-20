@@ -61,7 +61,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Publish APK to Pages (manual opt-in only)
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_apk
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_apk)
         shell: bash
         run: |
           git fetch origin main
