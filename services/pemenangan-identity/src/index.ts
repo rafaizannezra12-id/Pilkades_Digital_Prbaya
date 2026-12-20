@@ -66,7 +66,7 @@ function response(req: Request, env: Env, data: unknown, status = 200) {
 async function supabaseAccount(env: Env, username: string): Promise<Account | null> {
   const base = env.SUPABASE_URL.replace(/\/$/, "");
   const query = new URLSearchParams({ select: "id,nama,username,peran,mode,wilayah,status", username: "ilike." + username.replaceAll("_", "\\_"), limit: "2" });
-  const r = await fetch(base + "/rest/v1/petugas?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY } });
+  const r = await fetch(base + "/rest/v1/petugas?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY } });
   if (!r.ok) throw new Error("identity_source_lookup_failed");
   const rows = await r.json() as Account[];
   if (!Array.isArray(rows) || rows.length !== 1) return null;
@@ -86,7 +86,7 @@ async function candidateCodeForAccount(env: Env, account: Account): Promise<stri
   if (!expectedAssignment) return null;
   const base = env.SUPABASE_URL.replace(/\/$/, "");
   const query = new URLSearchParams({ select: "calon_id,jenis_penugasan,tps_id", petugas_id: "eq." + account.id, status: "eq.Aktif", limit: "10" });
-  const r = await fetch(base + "/rest/v1/pilkades_petugas_penugasan_calon?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY } });
+  const r = await fetch(base + "/rest/v1/pilkades_petugas_penugasan_calon?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY } });
   if (!r.ok) throw new Error("identity_assignment_lookup_failed");
   const assignments = await r.json() as Array<{calon_id:string;jenis_penugasan:string;tps_id:string|null}>;
   const scoped = assignments.filter(x => x.jenis_penugasan === expectedAssignment && (role === "tim pemenangan" ? x.tps_id !== null : x.tps_id === null));
@@ -95,7 +95,7 @@ async function candidateCodeForAccount(env: Env, account: Account): Promise<stri
 }
 async function verifyPassword(env: Env, id: string, password: string) {
   const r = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/verifikasi_password_petugas", {
-    method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "content-type": "application/json" },
+    method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, "content-type": "application/json" },
     body: JSON.stringify({ p_petugas_id: id, p_password: password }),
   });
   if (!r.ok) throw new Error("identity_source_verification_failed");
