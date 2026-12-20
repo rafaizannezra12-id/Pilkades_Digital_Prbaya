@@ -138,6 +138,21 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = rounded(WHITE, 12)
         }
+        val showPassword = CheckBox(this).apply {
+            text = "Tampilkan password"
+            textSize = 13f
+            setTextColor(MUTED)
+            buttonTintList = android.content.res.ColorStateList.valueOf(BLUE)
+            setOnCheckedChangeListener { _, visible ->
+                val cursor = pass.selectionStart
+                pass.transformationMethod = if (visible) {
+                    android.text.method.HideReturnsTransformationMethod.getInstance()
+                } else {
+                    android.text.method.PasswordTransformationMethod.getInstance()
+                }
+                pass.setSelection(cursor.coerceIn(0, pass.text.length))
+            }
+        }
         val info = text(message, 13f, RED)
         val login = button("Masuk ke Aplikasi", NAVY) {
             val username = user.text.toString().trim()
@@ -169,7 +184,8 @@ class MainActivity : Activity() {
         page.addView(title, margin(0, 8, 0, 6))
         page.addView(subtitle, margin(0, 0, 0, 28))
         page.addView(user, fullWidth(54))
-        page.addView(pass, marginFull(0, 12, 0, 12, 54))
+        page.addView(pass, marginFull(0, 12, 0, 4, 54))
+        page.addView(showPassword, margin(0, 0, 0, 8))
         page.addView(info, margin(0, 0, 0, 12))
         page.addView(login, fullWidth(52))
         page.addView(text("Terhubung ke data pusat Pilkades Pringgabaya", 12f, MUTED), margin(0, 20, 0, 0))
