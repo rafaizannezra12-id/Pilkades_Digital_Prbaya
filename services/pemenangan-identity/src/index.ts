@@ -171,12 +171,14 @@ async function monitorTeamAccounts(env: Env, candidate: string) {
     });
     if (!assignment) return [];
     const code = candidateCodes[assignment.calon_id];
-    // Active assignment is authoritative; the profile wilayah may be stale
-    // after reassignment (for example TPS-019 while profile still says TPS 012).
+    // Kelola Akun Petugas is the source of truth for the TPS label shown to admins.
+    // Its tps_id is an opaque internal key (not necessarily "TPS-019"), so never
+    // derive the displayed TPS number from that key. Use the saved account wilayah
+    // first; retain a canonical-ID fallback only for older accounts without wilayah.
     const assignedTpsNumber = String(assignment.tps_id || "").match(/^TPS-0*(\d+)$/i);
-    const assignedWilayah = assignedTpsNumber
+    const assignedWilayah = account.wilayah || (assignedTpsNumber
       ? "TPS " + String(Number(assignedTpsNumber[1])).padStart(3, "0")
-      : account.wilayah || "TPS belum tercantum";
+      : "TPS belum tercantum");
     return [{
       id: account.id,
       nama: account.nama,
