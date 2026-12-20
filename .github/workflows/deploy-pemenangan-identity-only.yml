@@ -95,3 +95,5 @@ jobs:
             echo "- Existing D1 database reused; no database creation or migrations executed."
             echo "- Supabase service-role and identity event secrets updated."
           } >> "$GITHUB_STEP_SUMMARY"
+
+# Restore production Identity Worker from the reviewed main-branch source.
