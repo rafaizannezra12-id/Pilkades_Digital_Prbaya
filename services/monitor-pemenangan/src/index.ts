@@ -12,6 +12,7 @@ async function validSig(raw:string,sig:string,secret:string){if(!secret||!/^[a-f
 function cors(req:Request,env:Env){const origin=req.headers.get("Origin")||"";const allowed=(env.ALLOWED_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);const h=new Headers({"Vary":"Origin","Access-Control-Allow-Headers":"authorization,content-type,x-monitor-signature","Access-Control-Allow-Methods":"POST,OPTIONS"});if(allowed.includes(origin))h.set("Access-Control-Allow-Origin",origin);return h;}
 function reply(req:Request,env:Env,data:unknown,status=200){const h=cors(req,env);h.set("content-type","application/json; charset=utf-8");h.set("cache-control","no-store");const ray=req.headers.get("cf-ray");if(ray)h.set("x-cloudflare-ray",ray);return new Response(JSON.stringify(data),{status,headers:h});}
 function candidateAllowed(session:Session,candidate:string){const assigned=String(session.candidate_code||"");return assigned==="semua"||assigned===candidate;}
+function canReviewAllCandidates(session:Session){const role=String(session.peran||"").trim().toLowerCase();return role==="admin pusat"||role==="pemantau"||role==="pemantau pemenangan"||role==="koordinator team pemenangan"||role==="koordinator team pemantau";}
 async function readSession(req:Request,env:Env):Promise<Session|null>{
  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();if(!token)return null;
  let r:Response;
@@ -74,7 +75,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(body.action==="monitor_candidate_voters"){
    const candidate=String(body.candidate||session.candidate_code||""),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
-   if(!candidateAllowed(session,candidate))return reply(req,env,{error:"candidate_scope_forbidden"},403);
+   if(!candidateAllowed(session,candidate)&&!canReviewAllCandidates(session))return reply(req,env,{error:"candidate_scope_forbidden"},403);
    const internalBody=JSON.stringify({candidate,limit,offset});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
    let upstream:Response;
@@ -88,7 +89,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const candidate=String(body.candidate||session.candidate_code||"");
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
    // Aggregate candidate totals are read-only and may be shown across all candidates.
-   // Individual voter/team endpoints remain restricted to the account's assigned candidate.
+   // Team detail remains candidate-scoped; coordinators may review voter results for all five candidates.
    if(candidate!=="semua"&&!candidateAllowed(session,candidate))return reply(req,env,{error:"candidate_scope_forbidden"},403);
    const internalBody=JSON.stringify({candidate});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
@@ -99,8 +100,26 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(!upstream.ok){console.error("monitor-live-summary-rejected",{status:upstream.status,body:raw.slice(0,300)});throw new ApiFailure("team_summary_unavailable",upstream.status>=500?503:upstream.status);}
    let live:Record<string,unknown>;
    try{live=JSON.parse(raw) as Record<string,unknown>;}catch(error){console.error("monitor-live-summary-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
-   const globalScope=String(session.candidate_code||"")==="semua"||String(session.peran||"").trim().toLowerCase()==="admin pusat";
-   const petugas=Array.isArray(live.petugas)?live.petugas.filter((item:any)=>globalScope||String(item?.candidate||"")===String(session.candidate_code||"")):[];
+   const globalScope=String(session.candidate_code||"")==="semua"||["admin pusat","pemantau","pemantau pemenangan"].includes(String(session.peran||"").trim().toLowerCase());
+   const accountCandidate=globalScope?"semua":String(session.candidate_code||"");
+   const directoryBody=JSON.stringify({candidate:accountCandidate});
+   const directorySignature=await sign(directoryBody,env.MONITOR_EVENT_SECRET);
+   let directoryResponse:Response;
+   try{directoryResponse=await env.IDENTITY.fetch("https://identity.internal/internal/monitor/team-accounts",{method:"POST",headers:{"content-type":"application/json","x-monitor-signature":directorySignature},body:directoryBody});}
+   catch(error){console.error("monitor-team-account-directory-fetch-failed",error);throw new ApiFailure("team_account_directory_unavailable",503);}
+   const directoryRaw=await directoryResponse.text();
+   if(!directoryResponse.ok){console.error("monitor-team-account-directory-rejected",{status:directoryResponse.status,body:directoryRaw.slice(0,250)});throw new ApiFailure("team_account_directory_unavailable",503);}
+   let directory:{petugas?:Array<Record<string,unknown>>};
+   try{directory=JSON.parse(directoryRaw) as {petugas?:Array<Record<string,unknown>>};}catch(error){console.error("monitor-team-account-directory-invalid-json",error);throw new ApiFailure("team_account_directory_invalid_response",503);}
+   const activityByAccount=new Map<string,Record<string,unknown>>();
+   for(const item of Array.isArray(live.petugas)?live.petugas as Array<Record<string,unknown>>:[]){
+    const key=String(item.id||"")+"|"+String(item.candidate||"");
+    activityByAccount.set(key,item);
+   }
+   const petugas=(Array.isArray(directory.petugas)?directory.petugas:[]).map(account=>{
+    const activity=activityByAccount.get(String(account.id||"")+"|"+String(account.candidate||""));
+    return {...account,sudah_didata:Number(activity?.sudah_didata||0),jumlah_perubahan:Number(activity?.jumlah_perubahan||0),terakhir_aktivitas:activity?.terakhir_aktivitas??null};
+   });
    return reply(req,env,{...live,petugas});
   }
   if(body.action==="monitor_activity"){

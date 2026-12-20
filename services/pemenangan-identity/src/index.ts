@@ -13,6 +13,7 @@ export interface Env {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   IDENTITY_EVENT_SECRET: string;
+  MONITOR_EVENT_SECRET: string;
   ALLOWED_ORIGINS?: string;
   IDENTITY_DISPATCH_ENABLED?: string;
 }
@@ -129,6 +130,58 @@ async function currentSession(req: Request, env: Env) {
   return session;
 }
 
+
+async function monitorTeamAccounts(env: Env, candidate: string) {
+  const base = env.SUPABASE_URL.replace(/\/$/, "");
+  const accountQuery = new URLSearchParams({
+    select: "id,nama,username,peran,mode,wilayah,status",
+    status: "eq.Aktif",
+    order: "username.asc",
+    limit: "1000",
+  });
+  const assignmentQuery = new URLSearchParams({
+    select: "petugas_id,calon_id,jenis_penugasan,tps_id,status",
+    status: "eq.Aktif",
+    jenis_penugasan: "eq.team_pemenangan",
+    limit: "3000",
+  });
+  const [accountResponse, assignmentResponse] = await Promise.all([
+    fetch(base + "/rest/v1/petugas?" + accountQuery, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY } }),
+    fetch(base + "/rest/v1/pilkades_petugas_penugasan_calon?" + assignmentQuery, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY } }),
+  ]);
+  if (!accountResponse.ok || !assignmentResponse.ok) throw new Error("team_account_directory_lookup_failed");
+  const accounts = await accountResponse.json() as Account[];
+  const assignments = await assignmentResponse.json() as Array<{ petugas_id: string; calon_id: string; jenis_penugasan: string; tps_id: string | null; status: string }>;
+  const result = accounts.flatMap(account => {
+    if (normalize(account.status) !== "aktif" || normalize(account.peran) !== "tim pemenangan") return [];
+    // Keep legacy team01/team02 accounts without an explicit candidate + TPS assignment out of candidate-scoped views.
+    if (!/^team0[1-5]-\d+$/i.test(account.username)) return [];
+    const assigned = assignments.filter(item =>
+      item.petugas_id === account.id &&
+      item.jenis_penugasan === "team_pemenangan" &&
+      normalize(item.status) === "aktif" &&
+      !!item.tps_id
+    );
+    if (assigned.length !== 1) return [];
+    const assignment = assigned[0];
+    const code = candidateCodes[assignment.calon_id];
+    if (!code || (candidate !== "semua" && candidate !== code)) return [];
+    return [{
+      id: account.id,
+      nama: account.nama,
+      username: account.username,
+      peran: account.peran,
+      wilayah: account.wilayah || "TPS belum tercantum",
+      candidate: code,
+      tps_id: assignment.tps_id,
+      sudah_didata: 0,
+      jumlah_perubahan: 0,
+      terakhir_aktivitas: null,
+    }];
+  });
+  return result.sort((a, b) => a.username.localeCompare(b.username, "en", { numeric: true }));
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const requestPath = new URL(req.url).pathname;
@@ -140,6 +193,20 @@ export default {
     if (req.method !== "POST") return response(req, env, { error: "method_not_allowed" }, 405);
     const url = new URL(req.url);
     try {
+
+      if (url.pathname === "/internal/monitor/team-accounts") {
+        const raw = await req.text();
+        if (!(await verifyEventSignature(raw, req.headers.get("x-monitor-signature") || "", env.MONITOR_EVENT_SECRET))) {
+          return response(req, env, { error: "unauthorized" }, 401);
+        }
+        const body = JSON.parse(raw) as { candidate?: string };
+        const candidate = String(body.candidate || "semua");
+        if (!["semua", "01", "02", "03", "04", "05"].includes(candidate)) {
+          return response(req, env, { error: "invalid_candidate_filter" }, 400);
+        }
+        const petugas = await monitorTeamAccounts(env, candidate);
+        return response(req, env, { candidate, petugas });
+      }
       if (url.pathname === "/v1/login") {
         const body = await req.json() as { username?: string; password?: string; app?: string; takeover?: boolean };
         const username = String(body.username || "").trim().toLowerCase();
