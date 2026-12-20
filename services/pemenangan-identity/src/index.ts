@@ -133,49 +133,63 @@ async function currentSession(req: Request, env: Env) {
 
 async function monitorTeamAccounts(env: Env, candidate: string) {
   const base = env.SUPABASE_URL.replace(/\/$/, "");
-  const accountQuery = new URLSearchParams({
-    select: "id,nama,username,peran,mode,wilayah,status",
-    order: "username.asc",
-    limit: "1000",
-  });
-  const assignmentQuery = new URLSearchParams({
-    select: "petugas_id,calon_id,jenis_penugasan,tps_id,status",
-    // Do not filter assignment type in PostgREST: legacy rows may differ in case
-    // or spacing. Normalize the complete result below, just like account status.
-    limit: "3000",
-  });
-  const [accountResponse, assignmentResponse] = await Promise.all([
-    fetch(base + "/rest/v1/petugas?" + accountQuery, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY } }),
-    fetch(base + "/rest/v1/pilkades_petugas_penugasan_calon?" + assignmentQuery, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY } }),
-  ]);
-  if (!accountResponse.ok || !assignmentResponse.ok) throw new Error("team_account_directory_lookup_failed");
-  const accounts = await accountResponse.json() as Account[];
-  const assignments = await assignmentResponse.json() as Array<{ petugas_id: string; calon_id: string; jenis_penugasan: string; tps_id: string | null; status: string }>;
-  const result = accounts.flatMap(account => {
-    // Do not use PostgREST status=eq.Aktif: stored values may be "aktif" or "Aktif".
-    // Fetch the directory rows and normalize status consistently in application code.
-    if (normalize(account.status) !== "aktif" || normalize(account.peran) !== "tim pemenangan") return [];
-    // Keep legacy team01/team02 accounts without an explicit candidate + TPS assignment out of candidate-scoped views.
-    if (!/^team0[1-5]-\d+$/i.test(account.username)) return [];
+  const headers = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, "Range-Unit": "items" };
+  // PostgREST can cap responses at its configured max_rows even when a larger
+  // limit is requested. Page the account directory so later team05 accounts
+  // cannot silently disappear from the monitor list.
+  const accounts: Account[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const query = new URLSearchParams({
+      select: "id,nama,username,peran,mode,wilayah,status",
+      order: "username.asc",
+      limit: "500",
+      offset: String(offset),
+    });
+    const r = await fetch(base + "/rest/v1/petugas?" + query, { headers });
+    if (!r.ok) throw new Error("team_account_directory_lookup_failed");
+    const page = await r.json() as Account[];
+    if (!Array.isArray(page)) throw new Error("team_account_directory_invalid_response");
+    accounts.push(...page);
+    if (page.length < 500) break;
+  }
+
+  const eligible = accounts.filter(account =>
+    normalize(account.status) === "aktif" &&
+    normalize(account.peran) === "tim pemenangan" &&
+    /^team0[1-5]-\d+$/i.test(String(account.username || ""))
+  );
+  const assignments: Array<{ petugas_id: string; calon_id: string; jenis_penugasan: string; tps_id: string | null; status: string }> = [];
+  // Fetch assignments only for eligible team accounts. This avoids truncation
+  // of the entire assignment table (the previous unscoped limit was 3000).
+  for (let offset = 0; offset < eligible.length; offset += 100) {
+    const ids = eligible.slice(offset, offset + 100).map(account => String(account.id).trim()).filter(Boolean);
+    if (!ids.length) continue;
+    const query = new URLSearchParams({
+      select: "petugas_id,calon_id,jenis_penugasan,tps_id,status",
+      petugas_id: "in.(" + ids.join(",") + ")",
+      limit: "1000",
+    });
+    const r = await fetch(base + "/rest/v1/pilkades_petugas_penugasan_calon?" + query, { headers });
+    if (!r.ok) throw new Error("team_account_directory_lookup_failed");
+    const rows = await r.json() as Array<{ petugas_id: string; calon_id: string; jenis_penugasan: string; tps_id: string | null; status: string }>;
+    if (!Array.isArray(rows)) throw new Error("team_account_directory_invalid_response");
+    assignments.push(...rows);
+  }
+
+  const result = eligible.flatMap(account => {
     const assigned = assignments.filter(item =>
       String(item.petugas_id || "").trim() === String(account.id || "").trim() &&
-      normalize(item.jenis_penugasan).replace(/[\\s-]+/g, "_") === "team_pemenangan" &&
+      normalize(item.jenis_penugasan).replace(/[\s-]+/g, "_") === "team_pemenangan" &&
       normalize(item.status) === "aktif" &&
       !!String(item.tps_id || "").trim()
     );
     if (assigned.length === 0) return [];
-    // Duplicate active assignment rows must not hide a valid team account from
-    // the monitor directory (for example, accounts assigned around TPS 19/20).
     const assignment = assigned.find(item => {
       const assignedCode = candidateCodes[item.calon_id];
       return !!assignedCode && (candidate === "semua" || candidate === assignedCode);
     });
     if (!assignment) return [];
     const code = candidateCodes[assignment.calon_id];
-    // Kelola Akun Petugas is the source of truth for the TPS label shown to admins.
-    // Its tps_id is an opaque internal key (not necessarily "TPS-019"), so never
-    // derive the displayed TPS number from that key. Use the saved account wilayah
-    // first; retain a canonical-ID fallback only for older accounts without wilayah.
     const assignedTpsNumber = String(assignment.tps_id || "").match(/^TPS-0*(\d+)$/i);
     const assignedWilayah = account.wilayah || (assignedTpsNumber
       ? "TPS " + String(Number(assignedTpsNumber[1])).padStart(3, "0")
