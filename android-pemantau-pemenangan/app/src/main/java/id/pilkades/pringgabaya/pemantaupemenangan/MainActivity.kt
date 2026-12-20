@@ -406,14 +406,15 @@ class MainActivity : Activity() {
         body.addView(label("Team Pemenangan",21f,NAVY,true))
         body.addView(label("Pilih panel team untuk melihat daftar pemilih hasil pendataannya.",11f,MUTED))
         val a=summary.optJSONArray("petugas")?:JSONArray()
+        if(a.length()==0)body.addView(label("Belum ada akun Team Pemenangan aktif dengan penugasan calon dan TPS yang sesuai.",11f,MUTED))
         for(i in 0 until a.length()){
             val x=a.optJSONObject(i)?:continue
             val c=card()
-            c.addView(label(x.optString("nama","Nama akun tidak tersedia"),14f,NAVY,true))
-            c.addView(label("Akun resmi: @"+x.optString("username","—"),11f,INK,true))
-            c.addView(label("@${x.optString("username")} • ${x.optString("wilayah")}",10f,MUTED))
+            c.addView(label("AKUN TEAM: @"+x.optString("username","—"),14f,NAVY,true))
+            c.addView(label("Nama petugas: "+x.optString("nama","Nama akun tidak tersedia"),11f,INK,true))
+            c.addView(label("Penugasan: "+x.optString("wilayah","TPS belum tercantum")+" • Calon "+x.optString("candidate","—"),10f,MUTED))
             c.addView(label("${x.optInt("sudah_didata")} pemilih terdata",12f,GREEN,true))
-            c.addView(label("Ketuk untuk membuka hasil pendataan →",10f,BLUE,true))
+            c.addView(label("Ketuk untuk membuka hasil pendataan akun ini →",10f,BLUE,true))
             c.setOnClickListener{openTeam(x)}
             body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
         }
@@ -484,6 +485,11 @@ class MainActivity : Activity() {
         if(teamVoterOffset<teamVoterTotal&&!teamLoading)body.addView(button("Muat data berikutnya"){loadTeamVoters(false)})
         body.addView(label("Menampilkan ${teamVoterRows.length()} dari $teamVoterTotal pemilih.",10f,MUTED))
     }
+    private fun canReviewAllCandidates():Boolean {
+        val role=user.optString("peran").trim().lowercase(Locale.ROOT)
+        val candidate=user.optString("candidate_code").trim()
+        return candidate.isBlank()||candidate=="semua"||role in setOf("admin pusat","pemantau","pemantau pemenangan","koordinator team pemenangan","koordinator team pemantau")
+    }
     private fun riwayat(){
         body.addView(label("Rekap Hasil Pendataan",18f,NAVY,true))
         body.addView(label("Rekap seluruh TPS • tanpa gulir halaman.",9f,MUTED))
@@ -547,7 +553,7 @@ class MainActivity : Activity() {
         val totalPercent=if(allL+allP>0) "%.1f%%".format(Locale.ROOT,(doneL+doneP)*100.0/(allL+allP)) else ""
         dataRow(listOf("TOTAL",allL.toString(),allP.toString(),(allL+allP).toString(),doneL.toString(),doneP.toString(),(doneL+doneP).toString(),totalPercent),true)
         body.addView(table,LinearLayout.LayoutParams(-1,-2))
-        body.addView(button("REVIEW"){reviewCandidate=user.optString("candidate_code").ifBlank{"semua"};reviewRows=JSONArray();reviewTotal=0;reviewOffset=0;reviewError="";tab="review";render();loadCandidateReview(true)},LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(9)})
+        body.addView(button("REVIEW"){reviewCandidate=if(canReviewAllCandidates())"semua" else user.optString("candidate_code").ifBlank{"semua"};reviewRows=JSONArray();reviewTotal=0;reviewOffset=0;reviewError="";tab="review";render();loadCandidateReview(true)},LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(9)})
     }
     private fun loadCandidateReview(reset:Boolean){
         if(reviewLoading)return
@@ -578,7 +584,8 @@ class MainActivity : Activity() {
         val allOptions=listOf("Semua Calon","01 — MUSTAKIM","02 — SUTIMAN, SH","03 — GUPRAN, A.Md.Kep","04 — LL HERMAN SUGANDI, ST.SH","05 — LALU SUDI, S.Pd")
         val allValues=listOf("semua","01","02","03","04","05")
         val assignedCode=user.optString("candidate_code")
-        val isGlobalScope=assignedCode.isBlank()||assignedCode=="semua"
+        val role=user.optString("peran").trim().lowercase(Locale.ROOT)
+        val isGlobalScope=assignedCode.isBlank()||assignedCode=="semua"||role in setOf("admin pusat","pemantau","pemantau pemenangan","koordinator team pemenangan","koordinator team pemantau")
         val options=if(isGlobalScope)allOptions else allOptions.filterIndexed{index,_->index==allValues.indexOf(assignedCode)}
         val values=if(isGlobalScope)allValues else listOf(assignedCode)
         if(!isGlobalScope&&reviewCandidate!=assignedCode)reviewCandidate=assignedCode
