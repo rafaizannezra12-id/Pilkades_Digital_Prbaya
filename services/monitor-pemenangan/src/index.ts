@@ -87,7 +87,9 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(body.action==="monitor_summary"){
    const candidate=String(body.candidate||session.candidate_code||"");
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
-   if(!candidateAllowed(session,candidate))return reply(req,env,{error:"candidate_scope_forbidden"},403);
+   // Aggregate candidate totals are read-only and may be shown across all candidates.
+   // Individual voter/team endpoints remain restricted to the account's assigned candidate.
+   if(candidate!=="semua"&&!candidateAllowed(session,candidate))return reply(req,env,{error:"candidate_scope_forbidden"},403);
    const internalBody=JSON.stringify({candidate});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
    let upstream:Response;
@@ -97,7 +99,9 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(!upstream.ok){console.error("monitor-live-summary-rejected",{status:upstream.status,body:raw.slice(0,300)});throw new ApiFailure("team_summary_unavailable",upstream.status>=500?503:upstream.status);}
    let live:Record<string,unknown>;
    try{live=JSON.parse(raw) as Record<string,unknown>;}catch(error){console.error("monitor-live-summary-invalid-json",error);throw new ApiFailure("team_service_invalid_response",502);}
-   return reply(req,env,{...live,petugas:Array.isArray(live.petugas)?live.petugas:[]});
+   const globalScope=String(session.candidate_code||"")==="semua"||String(session.peran||"").trim().toLowerCase()==="admin pusat";
+   const petugas=Array.isArray(live.petugas)?live.petugas.filter((item:any)=>globalScope||String(item?.candidate||"")===String(session.candidate_code||"")):[];
+   return reply(req,env,{...live,petugas});
   }
   if(body.action==="monitor_activity"){
    const limit=Math.max(1,Math.min(100,Number(body.limit)||50)),offset=Math.max(0,Number(body.offset)||0);
