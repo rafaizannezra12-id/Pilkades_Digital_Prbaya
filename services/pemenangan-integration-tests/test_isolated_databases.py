@@ -151,8 +151,8 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
                    ("old-voter", '{"nama":"Lama"}', "tps-a", "old-batch"))
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
                    ("new-voter", '{"nama":"Baru"}', "tps-a", "new-batch"))
-        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                      VALUES(?,?,?,?,?,?,1)""", ("old-voter", "01", "01", "tps-a", "PTG-1", "Petugas", 1))
+        db.execute("""INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,?,1)""", ("old-voter", "01", "01", "tps-a", "PTG-1", "Petugas", 1))
         db.execute("DELETE FROM team_choices WHERE record_key IN (SELECT record_key FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?)",
                    ("new-batch",))
         db.execute("DELETE FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?", ("new-batch",))
@@ -163,8 +163,8 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db = self.dbs["team"]
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
                    ("voter-1", '{"nama":"Pemilih"}', "new-tps", "new-batch"))
-        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                      VALUES(?,?,?,?,?,?,1)""", ("voter-1", "01", "02", "old-tps", "PTG-1", "Petugas", 1))
+        db.execute("""INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,?,1)""", ("voter-1", "01", "01", "02", "old-tps", "PTG-1", "Petugas", 1))
         db.execute("""UPDATE team_choices
                       SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key)
                       WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)""")
@@ -177,8 +177,8 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("old-tps", 1, "TPS 001"))
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
                    ("voter-1", '{"nama":"Versi lama"}', "old-tps"))
-        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                      VALUES(?,?,?,?,?,?,1)""", ("voter-1", "02", "old-tps", "PTG-1", "Petugas", 1))
+        db.execute("""INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,?,1)""", ("voter-1", "01", "02", "old-tps", "PTG-1", "Petugas", 1))
         db.execute("INSERT INTO tps_import_staging VALUES(?,?,?,?)",
                    ("new-batch", "new-tps", 2, "TPS 002"))
         db.execute("INSERT INTO voter_import_staging VALUES(?,?,?,?)",
