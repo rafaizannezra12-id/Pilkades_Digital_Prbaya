@@ -53,7 +53,7 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         self.assertEqual(db.execute("SELECT candidate,version FROM team_choices").fetchone(), ("01", 1))
         with self.assertRaises(sqlite3.IntegrityError):
             db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                          VALUES(?,?,?,?,?,?,1)""", ("DPT-2", "01", "06", "TPS 001", "PTG-1", "Petugas", 1))
+                          VALUES(?,?,?,?,?,?,1)""", ("DPT-2", "01", "TPS 001", "PTG-1", "Petugas", 1))
 
     def test_candidate_teams_can_store_independent_choices_for_same_voter(self):
         db = self.dbs["team"]
