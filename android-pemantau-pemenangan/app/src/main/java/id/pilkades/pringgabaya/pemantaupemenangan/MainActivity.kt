@@ -430,7 +430,7 @@ class MainActivity : Activity() {
         render()
         io.execute{
             try{
-                val response=post(DATA,JSONObject().put("action","monitor_team_voters").put("actor_id",selectedPetugas.optString("id")).put("candidate",user.optString("candidate_code").ifBlank{"semua"}).put("limit",100).put("offset",offset).put("search",teamSearch).put("from_date",teamFromDate).put("to_date",teamToDate),token)
+                val response=post(DATA,JSONObject().put("action","monitor_team_voters").put("actor_id",selectedPetugas.optString("id")).put("candidate",selectedPetugas.optString("candidate").ifBlank{"semua"}).put("limit",100).put("offset",offset).put("search",teamSearch).put("from_date",teamFromDate).put("to_date",teamToDate),token)
                 val incoming=response.optJSONArray("records")?:JSONArray()
                 runOnUiThread{
                     if(tab=="team_detail"&&selectedPetugas.optString("id")==response.optString("actor_id")){
@@ -580,6 +580,11 @@ class MainActivity : Activity() {
         body.addView(button("← Kembali ke Rekap Hasil",NAVY){tab="riwayat";render()})
         body.addView(label("Hasil Pendataan",21f,NAVY,true))
         body.addView(label("Daftar pemilih berdasarkan calon yang dipilih.",11f,MUTED))
+        val reviewCount=card()
+        reviewCount.addView(label("TOTAL HASIL PENDATAAN",10f,MUTED,true))
+        reviewCount.addView(label(reviewTotal.toString(),25f,GREEN,true))
+        reviewCount.addView(label("Jumlah record sesuai filter calon yang dipilih",10f,MUTED))
+        body.addView(reviewCount,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
         body.addView(label("Filter Calon",11f,NAVY,true))
         val allOptions=listOf("Semua Calon","01 — MUSTAKIM","02 — SUTIMAN, SH","03 — GUPRAN, A.Md.Kep","04 — LL HERMAN SUGANDI, ST.SH","05 — LALU SUDI, S.Pd")
         val allValues=listOf("semua","01","02","03","04","05")
@@ -680,6 +685,11 @@ class MainActivity : Activity() {
             found.takeIf{it>0}?.toString()?:""
         }
         addDataRow("TOTAL",totalValues,true)
+        val allSelections=totals.let{rows->(0 until rows.length()).sumOf{index->rows.optJSONObject(index)?.optInt("jumlah")?:0}}
+        val grandTotalRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setBackgroundColor(0xFFE1EAF7.toInt());minimumHeight=dp(25)}
+        grandTotalRow.addView(TextView(this).apply{text="TOTAL SELURUH HASIL PENDATAAN";textSize=8f;setTextColor(NAVY);setTypeface(typeface,Typeface.BOLD);gravity=Gravity.CENTER;setPadding(dp(2),dp(3),dp(2),dp(3))},LinearLayout.LayoutParams(0,-2,4.05f))
+        grandTotalRow.addView(TextView(this).apply{text=allSelections.toString();textSize=10f;setTextColor(NAVY);setTypeface(typeface,Typeface.BOLD);gravity=Gravity.CENTER;setPadding(dp(1),dp(3),dp(1),dp(3))},LinearLayout.LayoutParams(0,-2,1f))
+        table.addView(grandTotalRow)
         body.addView(table,LinearLayout.LayoutParams(-1,-2))
         if(tps.length()==0)body.addView(label("Data TPS belum tersedia.",10f,MUTED))
     }
