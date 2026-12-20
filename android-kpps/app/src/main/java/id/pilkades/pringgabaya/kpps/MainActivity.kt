@@ -135,24 +135,37 @@ class MainActivity : Activity() {
             hint = "Password"
             setSingleLine(true)
             inputType = 129
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = rounded(WHITE, 12)
+            setPadding(dp(14), dp(12), dp(8), dp(12))
+            background = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
         }
-        val showPassword = CheckBox(this).apply {
-            text = "Tampilkan password"
-            textSize = 13f
-            setTextColor(MUTED)
-            buttonTintList = android.content.res.ColorStateList.valueOf(BLUE)
-            setOnCheckedChangeListener { _, visible ->
+        val passwordRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(WHITE, 12)
+            addView(pass, LinearLayout.LayoutParams(0, dp(54), 1f))
+        }
+        val passwordToggle = TextView(this).apply {
+            text = "👁"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(NAVY)
+            contentDescription = "Tampilkan password"
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(8), 0, dp(12), 0)
+            setOnClickListener {
+                val visible = pass.transformationMethod is android.text.method.PasswordTransformationMethod
                 val cursor = pass.selectionStart
                 pass.transformationMethod = if (visible) {
                     android.text.method.HideReturnsTransformationMethod.getInstance()
                 } else {
                     android.text.method.PasswordTransformationMethod.getInstance()
                 }
+                contentDescription = if (visible) "Sembunyikan password" else "Tampilkan password"
                 pass.setSelection(cursor.coerceIn(0, pass.text.length))
             }
         }
+        passwordRow.addView(passwordToggle, LinearLayout.LayoutParams(dp(52), dp(54)))
         val info = text(message, 13f, RED)
         val login = button("Masuk ke Aplikasi", NAVY) {
             val username = user.text.toString().trim()
@@ -184,8 +197,7 @@ class MainActivity : Activity() {
         page.addView(title, margin(0, 8, 0, 6))
         page.addView(subtitle, margin(0, 0, 0, 28))
         page.addView(user, fullWidth(54))
-        page.addView(pass, marginFull(0, 12, 0, 4, 54))
-        page.addView(showPassword, margin(0, 0, 0, 8))
+        page.addView(passwordRow, marginFull(0, 12, 0, 12, 54))
         page.addView(info, margin(0, 0, 0, 12))
         page.addView(login, fullWidth(52))
         page.addView(text("Terhubung ke data pusat Pilkades Pringgabaya", 12f, MUTED), margin(0, 20, 0, 0))
