@@ -322,7 +322,7 @@ class MainActivity : Activity() {
         top.addView(identity, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(button("REFRESH", BLUE) { loadAssignmentAndData() },
             LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(6) })
-        top.addView(button("CLOSE", RED) { finish() }, LinearLayout.LayoutParams(-2, dp(38)))
+        top.addView(button("KELUAR", RED) { logout() }, LinearLayout.LayoutParams(-2, dp(38)))
         root!!.addView(top)
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
