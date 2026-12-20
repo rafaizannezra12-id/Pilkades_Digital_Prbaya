@@ -171,12 +171,18 @@ async function monitorTeamAccounts(env: Env, candidate: string) {
     });
     if (!assignment) return [];
     const code = candidateCodes[assignment.calon_id];
+    // Active assignment is authoritative; the profile wilayah may be stale
+    // after reassignment (for example TPS-019 while profile still says TPS 012).
+    const assignedTpsNumber = String(assignment.tps_id || "").match(/^TPS-0*(\\d+)$/i);
+    const assignedWilayah = assignedTpsNumber
+      ? "TPS " + String(Number(assignedTpsNumber[1])).padStart(3, "0")
+      : account.wilayah || "TPS belum tercantum";
     return [{
       id: account.id,
       nama: account.nama,
       username: account.username,
       peran: account.peran,
-      wilayah: account.wilayah || "TPS belum tercantum",
+      wilayah: assignedWilayah,
       candidate: code,
       tps_id: assignment.tps_id,
       sudah_didata: 0,
