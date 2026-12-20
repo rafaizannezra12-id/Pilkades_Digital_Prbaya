@@ -292,7 +292,7 @@ class MainActivity : Activity() {
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val nav=LinearLayout(this).apply{setBackgroundColor(Color.WHITE);gravity=Gravity.CENTER}
         listOf("home" to "Beranda","tps" to "TPS","petugas" to "Petugas","riwayat" to "Rekap Hasil","hasil" to "Hasil").forEach{(k,t)->
-            nav.addView(TextView(this).apply{text=t;gravity=Gravity.CENTER;textSize=10f;setTextColor(if(tab==k)Color.WHITE else MUTED);setBackgroundColor(if(tab==k)BLUE else Color.TRANSPARENT);setPadding(dp(2),dp(10),dp(2),dp(10));setOnClickListener{tab=k;render()}},LinearLayout.LayoutParams(0,dp(52),1f))
+            nav.addView(TextView(this).apply{text=t;gravity=Gravity.CENTER;textSize=10f;setTextColor(if(tab==k)Color.WHITE else MUTED);setBackgroundColor(if(tab==k)BLUE else Color.TRANSPARENT);setPadding(dp(2),dp(10),dp(2),dp(10));setOnClickListener{tab=k;if(k=="riwayat"){reviewCandidate=user.optString("candidate_code").ifBlank{"semua"};loadCandidateReview(true)}else render()}},LinearLayout.LayoutParams(0,dp(52),1f))
         }
         root.addView(nav);setContentView(root);render()
     }
@@ -547,7 +547,24 @@ class MainActivity : Activity() {
         val totalPercent=if(allL+allP>0) "%.1f%%".format(Locale.ROOT,(doneL+doneP)*100.0/(allL+allP)) else ""
         dataRow(listOf("TOTAL",allL.toString(),allP.toString(),(allL+allP).toString(),doneL.toString(),doneP.toString(),(doneL+doneP).toString(),totalPercent),true)
         body.addView(table,LinearLayout.LayoutParams(-1,-2))
-        body.addView(button("REVIEW"){tab="review";reviewRows=JSONArray();reviewTotal=0;reviewOffset=0;reviewError="";render();loadCandidateReview(true)},LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(9)})
+        body.addView(View(this).apply{setBackgroundColor(0xFFDCE4EF.toInt())},LinearLayout.LayoutParams(-1,dp(1)).apply{topMargin=dp(12);bottomMargin=dp(10)})
+        body.addView(label("RINCIAN SELURUH HASIL PENDATAAN",14f,NAVY,true))
+        body.addView(label("Daftar seluruh pemilih yang sudah didata oleh Team Pemenangan pada cakupan calon akun ini.",10f,MUTED))
+        if(reviewError.isNotBlank())body.addView(label("Gagal memuat hasil pendataan: $reviewError",11f,RED))
+        for(i in 0 until reviewRows.length()){
+            val x=reviewRows.optJSONObject(i)?:continue
+            val d=x.optJSONObject("data")?:JSONObject()
+            val c=card()
+            c.addView(label(x.optInt("nomor_urut").toString().padStart(3,'0')+". "+d.optString("nama","Tanpa nama"),13f,NAVY,true))
+            c.addView(label("NIK: "+d.optString("nik","—"),10f,MUTED))
+            c.addView(label((x.optString("candidate").let{if(it.isBlank()) "" else "Calon "+it+" • "})+x.optString("tps",""),10f,INK))
+            c.addView(label("Tanggal dan waktu pendataan: "+formatDate(x.optString("changed_at")),10f,INK))
+            body.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(6)})
+        }
+        if(reviewLoading)body.addView(ProgressBar(this))
+        if(reviewRows.length()==0&&!reviewLoading&&reviewError.isBlank())body.addView(label("Belum ada hasil pendataan pada cakupan calon ini.",11f,MUTED))
+        if(reviewOffset<reviewTotal&&!reviewLoading)body.addView(button("MUAT HASIL BERIKUTNYA"){loadCandidateReview(false)},LinearLayout.LayoutParams(-1,dp(42)).apply{topMargin=dp(7)})
+        body.addView(label("Menampilkan ${reviewRows.length()} dari $reviewTotal hasil pendataan.",10f,MUTED))
     }
     private fun loadCandidateReview(reset:Boolean){
         if(reviewLoading)return
