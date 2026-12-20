@@ -89,7 +89,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const candidate=String(body.candidate||session.candidate_code||"");
    if(!["semua","01","02","03","04","05"].includes(candidate))return reply(req,env,{error:"invalid_candidate_filter"},400);
    // Aggregate candidate totals are read-only and may be shown across all candidates.
-   // Individual voter/team endpoints remain restricted to the account's assigned candidate.
+   // Team detail remains candidate-scoped; coordinators may review voter results for all five candidates.
    if(candidate!=="semua"&&!candidateAllowed(session,candidate))return reply(req,env,{error:"candidate_scope_forbidden"},403);
    const internalBody=JSON.stringify({candidate});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
