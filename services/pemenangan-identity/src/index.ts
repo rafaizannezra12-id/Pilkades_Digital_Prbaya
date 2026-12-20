@@ -81,7 +81,7 @@ const candidateCodes: Record<string,string> = {
 async function candidateCodeForAccount(env: Env, account: Account): Promise<string | null> {
   const role = normalize(account.peran);
   if (role === "admin pusat" || role === "pemantau" || role === "pemantau pemenangan") return "semua";
-  const expectedAssignment = role === "tim pemenangan" ? "team_pemenangan" : role === "calon kepala desa" || role === "pemantau calon" ? "pemantau_calon" : role === "koordinator team pemenangan" ? "koordinator_team_pemenangan" : null;
+  const expectedAssignment = role === "tim pemenangan" ? "team_pemenangan" : role === "calon kepala desa" || role === "pemantau calon" ? "pemantau_calon" : (role === "koordinator team pemenangan" || role === "koordinator team pemantau") ? "koordinator_team_pemenangan" : null;
   if (!expectedAssignment) return null;
   const base = env.SUPABASE_URL.replace(/\/$/, "");
   const query = new URLSearchParams({ select: "calon_id,jenis_penugasan,tps_id", petugas_id: "eq." + account.id, status: "eq.Aktif", limit: "10" });
