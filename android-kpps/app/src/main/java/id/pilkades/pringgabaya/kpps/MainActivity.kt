@@ -1278,11 +1278,39 @@ class MainActivity : Activity() {
         }
     }
 
+    private var logoutInProgress = false
+
     private fun logout() {
-        // Token bersifat stateless; logout cukup menghapus kredensial lokal perangkat ini.
-        token = ""
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply()
-        showLogin("Anda sudah keluar dari aplikasi.")
+        if (logoutInProgress) return
+        val sessionToken = token
+        if (sessionToken.isBlank()) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply()
+            showLogin("Anda sudah keluar dari aplikasi.")
+            return
+        }
+
+        logoutInProgress = true
+        showLoading("Mengakhiri sesi login di server...")
+        io.execute {
+            try {
+                // Hapus sesi aktif di server sebelum menghapus token lokal.
+                post(LOGIN_URL, JSONObject().put("action", "logout"), sessionToken)
+                token = ""
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply()
+                runOnUiThread {
+                    logoutInProgress = false
+                    showLogin("Anda sudah keluar. Sesi perangkat telah dilepas.")
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("PilkadesNetwork", "Logout server gagal: ${networkDiagnostic(e)}", e)
+                runOnUiThread {
+                    logoutInProgress = false
+                    toast("Belum berhasil mengakhiri sesi di server. Periksa koneksi lalu tekan KELUAR lagi.")
+                    // Pertahankan token agar perintah logout dapat dicoba ulang.
+                    renderTab()
+                }
+            }
+        }
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
