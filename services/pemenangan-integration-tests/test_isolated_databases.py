@@ -55,6 +55,27 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
             db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
                           VALUES(?,?,?,?,?,?,1)""", ("DPT-2", "01", "06", "TPS 001", "PTG-1", "Petugas", 1))
 
+    def test_candidate_teams_can_store_independent_choices_for_same_voter(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
+                   ("DPT-SHARED", '{"nama":"Pemilih"}', "TPS 001"))
+        insert = """INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                    VALUES(?,?,?,?,?,?,?,1)"""
+        db.execute(insert, ("DPT-SHARED", "01", "05", "TPS 001", "TEAM-01", "Tim 01", 1))
+        db.execute(insert, ("DPT-SHARED", "05", "02", "TPS 001", "TEAM-05", "Tim 05", 1))
+        self.assertEqual(
+            db.execute("SELECT owner_candidate,candidate FROM team_choices WHERE record_key=? ORDER BY owner_candidate",
+                       ("DPT-SHARED",)).fetchall(),
+            [("01", "05"), ("05", "02")]
+        )
+        db.execute("""UPDATE team_choices SET candidate='03',version=2
+                      WHERE record_key=? AND owner_candidate='01'""", ("DPT-SHARED",))
+        self.assertEqual(
+            db.execute("SELECT owner_candidate,candidate FROM team_choices WHERE record_key=? ORDER BY owner_candidate",
+                       ("DPT-SHARED",)).fetchall(),
+            [("01", "03"), ("05", "02")]
+        )
+
     def test_team_choice_version_write_is_atomic(self):
         db = self.dbs["team"]
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
