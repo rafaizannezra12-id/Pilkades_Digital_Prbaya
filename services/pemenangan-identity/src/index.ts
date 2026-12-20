@@ -140,7 +140,8 @@ async function monitorTeamAccounts(env: Env, candidate: string) {
   });
   const assignmentQuery = new URLSearchParams({
     select: "petugas_id,calon_id,jenis_penugasan,tps_id,status",
-    jenis_penugasan: "eq.team_pemenangan",
+    // Do not filter assignment type in PostgREST: legacy rows may differ in case
+    // or spacing. Normalize the complete result below, just like account status.
     limit: "3000",
   });
   const [accountResponse, assignmentResponse] = await Promise.all([
@@ -157,10 +158,10 @@ async function monitorTeamAccounts(env: Env, candidate: string) {
     // Keep legacy team01/team02 accounts without an explicit candidate + TPS assignment out of candidate-scoped views.
     if (!/^team0[1-5]-\d+$/i.test(account.username)) return [];
     const assigned = assignments.filter(item =>
-      item.petugas_id === account.id &&
-      normalize(item.jenis_penugasan) === "team_pemenangan" &&
+      String(item.petugas_id || "").trim() === String(account.id || "").trim() &&
+      normalize(item.jenis_penugasan).replace(/[\\s-]+/g, "_") === "team_pemenangan" &&
       normalize(item.status) === "aktif" &&
-      !!item.tps_id
+      !!String(item.tps_id || "").trim()
     );
     if (assigned.length === 0) return [];
     // Duplicate active assignment rows must not hide a valid team account from
