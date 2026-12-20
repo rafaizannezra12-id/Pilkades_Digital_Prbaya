@@ -60,6 +60,8 @@ function cors(req: Request, env: Env) {
   return headers;
 }
 function response(req: Request, env: Env, data: unknown, status = 200) {
+  const path = new URL(req.url).pathname;
+  console.info("identity-http-response", { method: req.method, path, status });
   const headers = cors(req, env); headers.set("content-type", "application/json; charset=utf-8"); headers.set("cache-control", "no-store");
   return new Response(JSON.stringify(data), { status, headers });
 }
@@ -129,7 +131,12 @@ async function currentSession(req: Request, env: Env) {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req, env) });
+    const requestPath = new URL(req.url).pathname;
+    console.info("identity-http-request", { method: req.method, path: requestPath });
+    if (req.method === "OPTIONS") {
+      console.info("identity-http-response", { method: req.method, path: requestPath, status: 204 });
+      return new Response(null, { status: 204, headers: cors(req, env) });
+    }
     if (req.method !== "POST") return response(req, env, { error: "method_not_allowed" }, 405);
     const url = new URL(req.url);
     try {
