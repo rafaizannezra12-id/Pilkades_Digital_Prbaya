@@ -225,7 +225,7 @@ class MainActivity : Activity() {
     private fun requireMonitorRole(p:JSONObject) {
         val role=p.optString("peran").trim().lowercase(Locale.ROOT)
         val mode=p.optString("mode").trim().lowercase(Locale.ROOT)
-        if(!(role=="admin pusat" || role=="calon kepala desa" || role=="koordinator team pemenangan" || role=="pemantau calon" || role=="pemantau" || role=="pemantau pemenangan" || mode=="pemantau-pemenangan"))
+        if(!(role=="admin pusat" || role=="calon kepala desa" || (role=="koordinator team pemenangan" || role=="koordinator team pemantau") || role=="pemantau calon" || role=="pemantau" || role=="pemantau pemenangan" || mode=="pemantau-pemenangan"))
             throw Exception("Aplikasi ini khusus akun Pemantau Pemenangan.")
     }
     private fun verify(){io.execute{try{user=post(IDENTITY.trimEnd('/')+"/v1/session/check",JSONObject().put("app","monitor"),token).getJSONObject("account");requireMonitorRole(user);runOnUiThread{loadData()}}catch(e:Exception){clearSession();runOnUiThread{login("Sesi berakhir atau akun tidak memiliki akses pemantau.")}}}}
