@@ -164,7 +164,7 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
                    ("voter-1", '{"nama":"Pemilih"}', "new-tps", "new-batch"))
         db.execute("""INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                      VALUES(?,?,?,?,?,?,?,1)""", ("voter-1", "01", "01", "02", "old-tps", "PTG-1", "Petugas", 1))
+                      VALUES(?,?,?,?,?,?,?,1)""", ("voter-1", "01", "01", "old-tps", "PTG-1", "Petugas", 1))
         db.execute("""UPDATE team_choices
                       SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key)
                       WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)""")
