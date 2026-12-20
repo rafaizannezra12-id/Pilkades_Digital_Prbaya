@@ -76,6 +76,27 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
             [("01", "03"), ("05", "02")]
         )
 
+    def test_combined_monitor_counts_each_voter_once_across_candidate_owners(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
+                   ("DPT-MONITOR", '{"nama":"Pemilih","jenisKelamin":"L"}', "tps-a"))
+        insert = """INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                    VALUES(?,?,?,?,?,?,?,1)"""
+        db.execute(insert, ("DPT-MONITOR", "01", "03", "tps-a", "TEAM-01", "Tim 01", 1))
+        db.execute(insert, ("DPT-MONITOR", "05", "02", "tps-a", "TEAM-05", "Tim 05", 1))
+        count = db.execute(
+            """SELECT count(*) FROM voters v
+               LEFT JOIN (SELECT record_key FROM team_choices GROUP BY record_key) c
+               ON c.record_key=v.record_key
+               WHERE v.tps_id=? AND c.record_key IS NOT NULL""",
+            ("tps-a",),
+        ).fetchone()[0]
+        unique_done = db.execute(
+            "SELECT count(DISTINCT record_key) FROM team_choices"
+        ).fetchone()[0]
+        self.assertEqual(count, 1)
+        self.assertEqual(unique_done, 1)
+
     def test_team_choice_version_write_is_atomic(self):
         db = self.dbs["team"]
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
