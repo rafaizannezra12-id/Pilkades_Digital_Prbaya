@@ -135,13 +135,11 @@ async function monitorTeamAccounts(env: Env, candidate: string) {
   const base = env.SUPABASE_URL.replace(/\/$/, "");
   const accountQuery = new URLSearchParams({
     select: "id,nama,username,peran,mode,wilayah,status",
-    status: "eq.Aktif",
     order: "username.asc",
     limit: "1000",
   });
   const assignmentQuery = new URLSearchParams({
     select: "petugas_id,calon_id,jenis_penugasan,tps_id,status",
-    status: "eq.Aktif",
     jenis_penugasan: "eq.team_pemenangan",
     limit: "3000",
   });
@@ -153,12 +151,14 @@ async function monitorTeamAccounts(env: Env, candidate: string) {
   const accounts = await accountResponse.json() as Account[];
   const assignments = await assignmentResponse.json() as Array<{ petugas_id: string; calon_id: string; jenis_penugasan: string; tps_id: string | null; status: string }>;
   const result = accounts.flatMap(account => {
+    // Do not use PostgREST status=eq.Aktif: stored values may be "aktif" or "Aktif".
+    // Fetch the directory rows and normalize status consistently in application code.
     if (normalize(account.status) !== "aktif" || normalize(account.peran) !== "tim pemenangan") return [];
     // Keep legacy team01/team02 accounts without an explicit candidate + TPS assignment out of candidate-scoped views.
     if (!/^team0[1-5]-\d+$/i.test(account.username)) return [];
     const assigned = assignments.filter(item =>
       item.petugas_id === account.id &&
-      item.jenis_penugasan === "team_pemenangan" &&
+      normalize(item.jenis_penugasan) === "team_pemenangan" &&
       normalize(item.status) === "aktif" &&
       !!item.tps_id
     );
