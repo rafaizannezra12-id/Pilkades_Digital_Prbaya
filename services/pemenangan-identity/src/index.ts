@@ -13,6 +13,7 @@ export interface Env {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   IDENTITY_EVENT_SECRET: string;
+  MONITOR_EVENT_SECRET: string;
   ALLOWED_ORIGINS?: string;
   IDENTITY_DISPATCH_ENABLED?: string;
 }
