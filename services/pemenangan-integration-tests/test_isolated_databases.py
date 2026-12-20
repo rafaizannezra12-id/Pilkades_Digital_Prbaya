@@ -48,23 +48,65 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db = self.dbs["team"]
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
                    ("DPT-1", '{"nama":"Pemilih","nik":"5201********1234","tpsId":"TPS 001"}', "TPS 001"))
-        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                      VALUES(?,?,?,?,?,?,1)""", ("DPT-1", "01", "TPS 001", "PTG-1", "Petugas", 1))
+        db.execute("""INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,?,1)""", ("DPT-1", "01", "01", "TPS 001", "PTG-1", "Petugas", 1))
         self.assertEqual(db.execute("SELECT candidate,version FROM team_choices").fetchone(), ("01", 1))
         with self.assertRaises(sqlite3.IntegrityError):
             db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                          VALUES(?,?,?,?,?,?,1)""", ("DPT-2", "06", "TPS 001", "PTG-1", "Petugas", 1))
+                          VALUES(?,?,?,?,?,?,1)""", ("DPT-2", "01", "TPS 001", "PTG-1", "Petugas", 1))
+
+    def test_candidate_teams_can_store_independent_choices_for_same_voter(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
+                   ("DPT-SHARED", '{"nama":"Pemilih"}', "TPS 001"))
+        insert = """INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                    VALUES(?,?,?,?,?,?,?,1)"""
+        db.execute(insert, ("DPT-SHARED", "01", "05", "TPS 001", "TEAM-01", "Tim 01", 1))
+        db.execute(insert, ("DPT-SHARED", "05", "02", "TPS 001", "TEAM-05", "Tim 05", 1))
+        self.assertEqual(
+            db.execute("SELECT owner_candidate,candidate FROM team_choices WHERE record_key=? ORDER BY owner_candidate",
+                       ("DPT-SHARED",)).fetchall(),
+            [("01", "05"), ("05", "02")]
+        )
+        db.execute("""UPDATE team_choices SET candidate='03',version=2
+                      WHERE record_key=? AND owner_candidate='01'""", ("DPT-SHARED",))
+        self.assertEqual(
+            db.execute("SELECT owner_candidate,candidate FROM team_choices WHERE record_key=? ORDER BY owner_candidate",
+                       ("DPT-SHARED",)).fetchall(),
+            [("01", "03"), ("05", "02")]
+        )
+
+    def test_combined_monitor_counts_each_voter_once_across_candidate_owners(self):
+        db = self.dbs["team"]
+        db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
+                   ("DPT-MONITOR", '{"nama":"Pemilih","jenisKelamin":"L"}', "tps-a"))
+        insert = """INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                    VALUES(?,?,?,?,?,?,?,1)"""
+        db.execute(insert, ("DPT-MONITOR", "01", "03", "tps-a", "TEAM-01", "Tim 01", 1))
+        db.execute(insert, ("DPT-MONITOR", "05", "02", "tps-a", "TEAM-05", "Tim 05", 1))
+        count = db.execute(
+            """SELECT count(*) FROM voters v
+               LEFT JOIN (SELECT record_key FROM team_choices GROUP BY record_key) c
+               ON c.record_key=v.record_key
+               WHERE v.tps_id=? AND c.record_key IS NOT NULL""",
+            ("tps-a",),
+        ).fetchone()[0]
+        unique_done = db.execute(
+            "SELECT count(DISTINCT record_key) FROM team_choices"
+        ).fetchone()[0]
+        self.assertEqual(count, 1)
+        self.assertEqual(unique_done, 1)
 
     def test_team_choice_version_write_is_atomic(self):
         db = self.dbs["team"]
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
                    ("DPT-1", '{"nama":"Pemilih"}', "tps-a"))
-        sql = """INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                 VALUES(?,?,?,?,?,?,1)
-                 ON CONFLICT(record_key) DO UPDATE SET candidate=excluded.candidate,version=excluded.version
+        sql = """INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                 VALUES(?,?,?,?,?,?,?,1)
+                 ON CONFLICT(record_key,owner_candidate) DO UPDATE SET candidate=excluded.candidate,version=excluded.version
                  WHERE team_choices.version=?"""
-        first = db.execute(sql, ("DPT-1", "01", "tps-a", "PTG-1", "Petugas", 1, 0))
-        second = db.execute(sql, ("DPT-1", "02", "tps-a", "PTG-2", "Petugas 2", 1, 0))
+        first = db.execute(sql, ("DPT-1", "01", "01", "tps-a", "PTG-1", "Petugas", 1, 0))
+        second = db.execute(sql, ("DPT-1", "01", "02", "tps-a", "PTG-2", "Petugas 2", 1, 0))
         self.assertEqual(first.rowcount, 1)
         self.assertEqual(second.rowcount, 0)
         self.assertEqual(db.execute("SELECT candidate,version FROM team_choices").fetchone(), ("01", 1))
@@ -130,8 +172,8 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
                    ("old-voter", '{"nama":"Lama"}', "tps-a", "old-batch"))
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
                    ("new-voter", '{"nama":"Baru"}', "tps-a", "new-batch"))
-        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                      VALUES(?,?,?,?,?,?,1)""", ("old-voter", "01", "tps-a", "PTG-1", "Petugas", 1))
+        db.execute("""INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,?,1)""", ("old-voter", "01", "01", "tps-a", "PTG-1", "Petugas", 1))
         db.execute("DELETE FROM team_choices WHERE record_key IN (SELECT record_key FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?)",
                    ("new-batch",))
         db.execute("DELETE FROM voters WHERE import_batch_id IS NULL OR import_batch_id<>?", ("new-batch",))
@@ -142,8 +184,8 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db = self.dbs["team"]
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,import_batch_id,updated_at) VALUES(?,?,?,?,1)",
                    ("voter-1", '{"nama":"Pemilih"}', "new-tps", "new-batch"))
-        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                      VALUES(?,?,?,?,?,?,1)""", ("voter-1", "02", "old-tps", "PTG-1", "Petugas", 1))
+        db.execute("""INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,?,1)""", ("voter-1", "01", "01", "old-tps", "PTG-1", "Petugas", 1))
         db.execute("""UPDATE team_choices
                       SET tps_id=(SELECT voters.tps_id FROM voters WHERE voters.record_key=team_choices.record_key)
                       WHERE EXISTS (SELECT 1 FROM voters WHERE voters.record_key=team_choices.record_key)""")
@@ -156,8 +198,8 @@ class IsolatedPemenanganDatabaseTests(unittest.TestCase):
         db.execute("INSERT INTO tps_reference VALUES(?,?,?)", ("old-tps", 1, "TPS 001"))
         db.execute("INSERT INTO voters(record_key,data_json,tps_id,updated_at) VALUES(?,?,?,1)",
                    ("voter-1", '{"nama":"Versi lama"}', "old-tps"))
-        db.execute("""INSERT INTO team_choices(record_key,candidate,tps_id,actor_id,actor_name,version,updated_at)
-                      VALUES(?,?,?,?,?,?,1)""", ("voter-1", "02", "old-tps", "PTG-1", "Petugas", 1))
+        db.execute("""INSERT INTO team_choices(record_key,owner_candidate,candidate,tps_id,actor_id,actor_name,version,updated_at)
+                      VALUES(?,?,?,?,?,?,?,1)""", ("voter-1", "01", "02", "old-tps", "PTG-1", "Petugas", 1))
         db.execute("INSERT INTO tps_import_staging VALUES(?,?,?,?)",
                    ("new-batch", "new-tps", 2, "TPS 002"))
         db.execute("INSERT INTO voter_import_staging VALUES(?,?,?,?)",
