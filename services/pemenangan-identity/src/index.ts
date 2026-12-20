@@ -65,7 +65,7 @@ function response(req: Request, env: Env, data: unknown, status = 200) {
 }
 async function supabaseAccount(env: Env, username: string): Promise<Account | null> {
   const base = env.SUPABASE_URL.replace(/\/$/, "");
-  const query = new URLSearchParams({ select: "id,nama,username,peran,mode,wilayah,status", username: "ilike." + username.replaceAll("_", "\\_"), limit: "2" });
+  const query = new URLSearchParams({ select: "id,nama,username,peran,mode,wilayah,status", username: "eq." + username, limit: "2" });
   const r = await fetch(base + "/rest/v1/petugas?" + query, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY } });
   if (!r.ok) throw new Error("identity_source_lookup_failed");
   const rows = await r.json() as Account[];
@@ -148,11 +148,14 @@ export default {
           return limited;
         }
         const account = await supabaseAccount(env, username);
+        console.info("identity-login-account-lookup", { found: !!account, active: !!account && normalize(account.status) === "aktif" });
         if (!account || normalize(account.status) !== "aktif") {
           await recordLoginFailure(env, bucket);
           return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
         }
-        if (!(await verifyPassword(env, account.id, password))) {
+        const passwordValid = await verifyPassword(env, account.id, password);
+        console.info("identity-login-password-check", { valid: passwordValid });
+        if (!passwordValid) {
           await recordLoginFailure(env, bucket);
           return response(req, env, { error: "invalid_credentials_or_inactive_account" }, 401);
         }
