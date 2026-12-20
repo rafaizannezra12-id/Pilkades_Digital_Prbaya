@@ -2,11 +2,6 @@ name: Deploy Pemenangan Identity Worker only
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "services/pemenangan-identity/**"
-      - ".github/workflows/deploy-pemenangan-identity-only.yml"
 
 permissions:
   contents: read
