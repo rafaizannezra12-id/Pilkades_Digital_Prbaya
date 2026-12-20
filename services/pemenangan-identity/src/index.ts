@@ -22,6 +22,7 @@ type Account = {
   mode: string | null; wilayah: string | null; status: string;
 };
 
+// Accept the dedicated Koordinator Team Pemantau role while retaining legacy assignments.
 const encoder = new TextEncoder();
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
 async function sha256(value: string) { return hex(await crypto.subtle.digest("SHA-256", encoder.encode(value))); }
