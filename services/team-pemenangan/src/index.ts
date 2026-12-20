@@ -200,7 +200,7 @@ export default {
    const state=await env.DB.prepare("SELECT ready FROM dataset_state WHERE dataset_key=?").bind("dpt_aktif").first<{ready:number}>();
    if(Number(state?.ready||0)!==1)return reply(req,env,{error:"dataset_not_ready"},503);
    const voters=await env.DB.prepare("SELECT record_key,tps_id,data_json FROM voters ORDER BY record_key").all<{record_key:string;tps_id:string;data_json:string}>();
-   const choices=await env.DB.prepare("SELECT record_key,candidate,tps_id FROM team_choices"+(candidate==="semua"?"":" WHERE candidate=?")).bind(...(candidate==="semua"?[]:[candidate])).all<{record_key:string;candidate:string;tps_id:string}>();
+   const choices=await env.DB.prepare("SELECT record_key,candidate,tps_id FROM team_choices"+(candidate==="semua"?"":" WHERE owner_candidate=?")).bind(...(candidate==="semua"?[]:[candidate])).all<{record_key:string;candidate:string;tps_id:string}>();
    const tpsRows=await env.DB.prepare("SELECT tps_id,tps_number,tps_label FROM tps_reference ORDER BY tps_number").all<{tps_id:string;tps_number:number;tps_label:string}>();
    const voterByKey=new Map(voters.results.map(v=>[v.record_key,v]));
    const choiceByKey=new Map(choices.results.map(c=>[c.record_key,c]));
