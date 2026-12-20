@@ -63,7 +63,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const actorId=String((body as any).actor_id||"").trim(),candidate=String(body.candidate||session.candidate_code||""),limit=Math.max(1,Math.min(200,Number(body.limit)||100)),offset=Math.max(0,Math.min(100000,Number(body.offset)||0));
    const search=String(body.search||"").trim().slice(0,80),fromDate=String((body as any).from_date||"").trim(),toDate=String((body as any).to_date||"").trim();
    if(!actorId||actorId.length>300||!["01","02","03","04","05"].includes(candidate)||(!candidateAllowed(session,candidate)&&!canReviewAllCandidates(session)))return reply(req,env,{error:"candidate_scope_forbidden"},403);
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(fromDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)||!/^\d{4}-\d{2}-\d{2}$/.test(toDate)||fromDate>toDate)return reply(req,env,{error:"invalid_team_or_date_filter"},400);
    const internalBody=JSON.stringify({actor_id:actorId,candidate,limit,offset,search,from_date:fromDate,to_date:toDate});
    const signature=await sign(internalBody,env.MONITOR_EVENT_SECRET);
    let upstream:Response;
